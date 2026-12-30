@@ -82,7 +82,11 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
       cx.fillStyle = 'rgba(255,236,210,.07)';
       for (const x of marks) cx.fillRect(X(x), l.top, 1, l.height);
       if (l.id === 'soil') for (const o of of('soil')) drawSamples(cx, o, strip('soil'));
-      if (l.id === 'rad') for (const o of of('rad')) drawGamma(cx, o, strip('rad'));
+      if (l.id === 'rad') {
+        const all = of('rad'),
+          end = Math.max(...all.map((o) => o.pts[o.pts.length - 1][0]));
+        for (const o of all) drawGamma(cx, o, strip('rad'), o.pts[o.pts.length - 1][0] === end);
+      }
       if (l.id === 'mag' || l.id === 'grav') {
         const all = g.readings.filter((o) => o.id === l.id),
           f = strip(l.id),

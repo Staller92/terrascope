@@ -37,8 +37,10 @@ const build = (o: Reading): number[][] => {
   return line;
 };
 
-/* что прибор показал в этом месте. Берём последний снимок, который его накрыл */
+/* что прибор показал в этом месте. Берём последний снимок, который его накрыл,
+   а у ERT и IP тот, что достал здесь глубже: у края съёмка видит только верх */
 export const pick = (readings: Reading[], id: ToolId, x: number): number[] | null => {
+  let found: number[] | null = null;
   for (let i = readings.length - 1; i >= 0; i--) {
     const o = readings[i];
     if (o.id !== id) continue;
@@ -51,9 +53,11 @@ export const pick = (readings: Reading[], id: ToolId, x: number): number[] | nul
         best = p;
       }
     }
-    if (best) return best;
+    if (!best) continue;
+    if (id !== 'cur' && id !== 'ip') return best;
+    if (!found || best[4] > found[4]) found = best;
   }
-  return null;
+  return found;
 };
 /* какой элемент выше всех */
 export const topElement = (p: number[]) =>

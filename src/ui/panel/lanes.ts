@@ -31,7 +31,7 @@ export const drawSamples = (cx: CanvasRenderingContext2D, o: Reading, f: Strip) 
 const HEAT = ['#15304e', '#1c6f7d', '#3fae5a', '#d9d63c', '#f28b26', '#e8321c'];
 const heat = (v: number) => HEAT[Math.min(5, Math.max(0, Math.floor(((v - 0.8) / 2.6) * 6)))];
 export const ELEMENT = ['U', 'Th', 'K'];
-export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip) => {
+export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip, last: boolean) => {
   const pts = o.pts as number[][],
     row = f.height / 3,
     n = Math.max(2, Math.ceil(pts.length * f.part(o))),
@@ -45,7 +45,8 @@ export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip) =>
     cx.fillStyle = 'rgba(255,244,228,.8)';
     cx.textAlign = 'left';
     cx.font = '600 9.5px system-ui, sans-serif';
-    if (f.part(o) >= 1 && row >= 8) cx.fillText(ELEMENT[e], to + 5, f.top + e * row + row - 1);
+    if (last && f.part(o) >= 1 && row >= 8)
+      cx.fillText(ELEMENT[e], to + 5, f.top + e * row + row - 1);
   }
 };
 
