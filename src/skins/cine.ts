@@ -1,4 +1,5 @@
 /* основной облик: кино-реализм, выбран автором. Моды накладываются поверх */
+import { DEPTHS, units, upTo } from '../content/depths';
 import { ICON } from '../ui/icons';
 import { sting } from '../ui/drillsound';
 import { SOUNDS } from '../ui/sound';
@@ -49,9 +50,33 @@ export const CINE: Skin = {
       step: 36,
       reach: 90,
     },
-    cur: { kind: 'field', gear: 'station', size: 1.7, from: 0.5, lift: 0, count: 17, reach: 600 },
-    ip: { kind: 'field', gear: 'station', size: 1.7, from: 0.5, lift: 0, count: 17, reach: 700 },
-    snd: { kind: 'wave', gear: 'truck', size: 1.5, from: 0.5, lift: 0, count: 13, reach: 900 },
+    cur: {
+      kind: 'field',
+      gear: 'station',
+      size: 1.7,
+      from: 0.5,
+      lift: 0,
+      count: 17,
+      reach: units(DEPTHS.cur[1]),
+    },
+    ip: {
+      kind: 'field',
+      gear: 'station',
+      size: 1.7,
+      from: 0.5,
+      lift: 0,
+      count: 17,
+      reach: units(DEPTHS.ip[1]),
+    },
+    snd: {
+      kind: 'wave',
+      gear: 'truck',
+      size: 1.5,
+      from: 0.5,
+      lift: 0,
+      count: 13,
+      reach: units(DEPTHS.snd[1]),
+    },
   },
   /* один цвет на прибор: он же у кнопки, у дорожки и у сцены. Взяты с картинки автора */
   tone: {
@@ -71,8 +96,8 @@ export const CINE: Skin = {
     grav: 'Вверх: порода плотнее соседей, вниз: легче. Глубину точно не скажет',
     soil: 'Следы руды в почве. Подскажет, что искать, но не как глубоко',
     rad: 'Уран, торий и калий у самой поверхности',
-    cur: 'До 1 500 м. Фиолетовое проводит ток, жёлтое нет. Вода и руда бывают похожи',
-    ip: 'До 1 700 м. Горячее держит заряд: сульфиды и графит. Вода не держит',
+    cur: `${upTo('cur')}. Фиолетовое проводит ток, жёлтое нет. Вода и руда бывают похожи`,
+    ip: `${upTo('ip')}. Горячее держит заряд: сульфиды и графит. Вода не держит`,
     snd: 'Линии это границы пород и эхо от твёрдого. Мельче 250 м не слышит',
   },
   word: {

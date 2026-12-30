@@ -1,10 +1,11 @@
 /* общий разрез: место по горизонтали, глубина вниз.
    ERT закрашивает фон от фиолетового (проводит) до жёлтого (не проводит), IP ложится сверху жаром,
    сейсмика белыми линиями, разломы пунктиром там, где их пересекла сейсмика */
+import { DEPTHS, units } from '../../content/depths';
 import { METRE } from '../../content/scale';
 import type { Reading } from '../../core/types';
 
-export const DEPTH = 900;
+export const DEPTH = units(DEPTHS.map);
 const FINE = 4;
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 type Stop = [number, string];

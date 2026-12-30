@@ -7,7 +7,7 @@ import type { Session } from '../../core/types';
 import { keep, material, noise, ramp, time, type Node } from '../art';
 
 export const UP = 230,
-  DOWN = 900;
+  DOWN = 920;
 const num = (v: number): Node => uniform(v);
 /* ручки: место, вес каждого рисунка, масштаб экрана */
 export const knob = {
