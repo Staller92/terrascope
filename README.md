@@ -12,7 +12,7 @@ npm run check
 npm run dev
 ```
 
-Blender ставится как модуль Python: `pip install bpy numpy`. Можно и через обычный Blender: `blender -b -P art/blender/slice.py -- day art/out/day.png`.
+Blender ставится как модуль Python: `pip install bpy numpy scipy`. Можно и через обычный Blender: `blender -b -P art/blender/slice.py -- day art/out/day.png`.
 
 Сейчас `npm run dev` показывает серую коробку: новое ядро на новой сцене, без красоты. Прежняя красивая версия открывается двойным щелчком: `prototype/terrascope-2.html`.
 
