@@ -1,0 +1,8 @@
+node_modules
+dist
+shots/current
+art/out
+.claude/settings.local.json
+.claude/worktrees
+__pycache__
+.DS_Store

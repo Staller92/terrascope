@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm run check *)",
+      "Bash(npm run types *)",
+      "Bash(npm test *)",
+      "Bash(npm run lab *)",
+      "Bash(npm run play *)",
+      "Bash(npm run world *)",
+      "Bash(npm run shots *)",
+      "Bash(npm run locks *)",
+      "Bash(npm run build *)",
+      "Bash(python3 art/blender/*)"
+    ],
+    "ask": [
+      "Bash(npm run unlock *)",
+      "Bash(npm run golden *)",
+      "Bash(git push *main*)",
+      "Bash(git merge *)",
+      "Edit(/locks.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/tests/golden-core.json)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/start.mjs"]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs"]
+          }
+        ]
+      }
+    ]
+  }
+}
