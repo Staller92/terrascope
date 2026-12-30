@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Reading, Session } from '../../core/types';
+import { skin } from '../../skins/skin';
 import { keep, material, noise, ORDER, picture, ramp, time, type Node } from '../art';
 
 /* одна сцена: живёт, пока прибор работает. p идёт от 0 до 1 */
@@ -15,24 +16,15 @@ export interface Act {
 }
 export type Survey = (s: Session, o: Reading) => Act;
 
-/* кадр из art/blender/gear.py: ширина, выше и ниже земли, сдвиг середины */
-const GEAR = {
-  drone: [140, 96, 4, 0],
-  heli: [204, 84, 4, 0],
-  truck: [190, 88, 6, 0],
-  gravimeter: [64, 82, 6, 0],
-  auger: [84, 116, 6, 24],
-  station: [104, 48, 6, 8],
-  peg: [14, 32, 20, 0],
-  geophone: [18, 22, 12, 0],
-} as const;
-export type Gear = keyof typeof GEAR;
+export type Gear = string;
 const art = new Map<string, THREE.Texture>();
 const skins = new Map<string, { m: THREE.Material; alpha: Node }>();
 export const loadGear = async () => {
-  await Promise.all(Object.keys(GEAR).map(async (id) => art.set(id, await picture(`gear/${id}`))));
+  await Promise.all(
+    Object.keys(skin().frame).map(async (id) => art.set(id, await picture(`gear/${id}`))),
+  );
 };
-const skin = (id: Gear) => {
+const dye = (id: Gear) => {
   if (!skins.has(id)) {
     const alpha: Node = uniform(1),
       t: Node = texture(art.get(id)!, vec2(uv().x, uv().y.oneMinus()));
@@ -41,7 +33,7 @@ const skin = (id: Gear) => {
   return skins.get(id)!;
 };
 const plane = (id: Gear, size: number) => {
-  const [w, high, low, cx] = GEAR[id];
+  const [w, high, low, cx] = skin().frame[id];
   return new THREE.PlaneGeometry(w * size, (high + low) * size).translate(
     cx * size,
     ((high - low) / 2) * size,
@@ -49,7 +41,7 @@ const plane = (id: Gear, size: number) => {
   );
 };
 export const sprite = (id: Gear, size = 1, order = ORDER.rig) => {
-  const { m, alpha } = skin(id),
+  const { m, alpha } = dye(id),
     mesh = new THREE.Mesh(plane(id, size), m);
   mesh.renderOrder = order;
   return {
@@ -63,7 +55,7 @@ export const sprite = (id: Gear, size = 1, order = ORDER.rig) => {
 };
 /* ряд одинаковых вещей вдоль земли. up задаёт, насколько каждая вылезла и подпрыгнула */
 export const row = (id: Gear, xs: number[], s: Session, size = 1) => {
-  const { m, alpha } = skin(id),
+  const { m, alpha } = dye(id),
     mesh = new THREE.InstancedMesh(plane(id, size), m, xs.length),
     t = new THREE.Matrix4();
   mesh.renderOrder = ORDER.rig + 1;

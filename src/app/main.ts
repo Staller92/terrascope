@@ -7,9 +7,10 @@ import { ORES } from '../content/ores';
 import { FIRST_TASKS } from '../content/tasks';
 import { TOOLS } from '../content/tools';
 import { listenTo } from '../signal/signal';
+import { choose } from '../skins';
+import { skin } from '../skins/skin';
 import { createGraph } from '../ui/graph';
 import { createHud, type HudState } from '../ui/hud';
-import { TONE } from '../ui/icons';
 import { say } from '../ui/profile';
 import { isMute, scan, setMute, tick, wake } from '../ui/sound';
 import { createShow } from '../view/show';
@@ -25,17 +26,14 @@ addEventListener('error', (e) => trouble(e.error));
 addEventListener('unhandledrejection', (e) => trouble(e.reason));
 
 const query = new URLSearchParams(location.search);
+/* облик выбирается один раз при запуске: ?skin=имя */
+choose(query.get('skin'));
+const nameOf = (id: ToolId) => skin().name[id] ?? TOOLS[id].n;
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
 /* каротаж автор убрал: в игре его нет ни на кнопках, ни в сессии */
 const KIT: ToolId[] = ['mag', 'grav', 'cur', 'ip', 'snd', 'soil', 'rad'];
 const UNDER = new Set<ToolId>(['cur', 'ip', 'snd']);
-/* подсказки под новый вид сигнала: в списке приборов под замком ещё старые слова */
-const HINT: Partial<Record<ToolId, string>> = {
-  ip: 'Облако там, где земля держит заряд: руда с сульфидами или графит. Вода не держит',
-  cur: 'Голубое проводит ток, рыжее не проводит. Чем глубже, тем размытее',
-  snd: 'Светлые линии: границы пород и эхо от чего-то твёрдого',
-};
 const stage = await createStage(canvas),
   show = createShow(stage);
 let task = +(query.get('task') ?? 0);
@@ -59,7 +57,7 @@ const state = (): HudState => {
     graph: readings.length > 0,
     layers: KIT.filter((id) => readings.some((o) => o.id === id)).map((id) => ({
       id,
-      name: TOOLS[id].n,
+      name: nameOf(id),
       value: say(done, id, cursor),
       on: !show.hidden.has(id),
       active: tool === id,
@@ -69,7 +67,7 @@ const state = (): HudState => {
         ? [
             ...KIT.map((id) => ({
               id,
-              name: TOOLS[id].n,
+              name: nameOf(id),
               price: `$${session.price(id)}`,
               pressed: tool === id,
               disabled: busy || money < session.price(id),
@@ -131,7 +129,7 @@ const aim = () => {
           x: Math.round(cursor / 10) * 10,
           half: session.half(id),
           under: UNDER.has(id),
-          tone: TONE[id],
+          tone: skin().tone[id],
         }
       : null,
   );
@@ -149,7 +147,7 @@ const hud = createHud(root, {
       ? 'Выбери прибор и нажми на землю'
       : id === 'drill'
         ? 'Нажми под землёй, куда должен прийти бур'
-        : (HINT[id] ?? TOOLS[id].hint);
+        : (skin().hint[id] ?? TOOLS[id].hint);
     aim();
     draw();
   },

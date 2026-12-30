@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, positionWorld, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Reading, Session, ToolId } from '../core/types';
+import { skin } from '../skins/skin';
 import { material, noise, ORDER, ramp, time, type Node } from './art';
 import { ribbon } from './ribbon';
 import { ELEMENTS } from './survey/gamma';
@@ -229,13 +230,13 @@ const strip = (s: Session, o: Reading): Layer => {
   return { group, show: (p) => (front.value = p >= 1 ? 1e5 : a - 60 + (b - a + 120) * p) };
 };
 
-const LAYERS: Partial<Record<ToolId, (s: Session, o: Reading) => Layer>> = {
+/* основные следы. Магнитка и гравика под землёй ничего не рисуют: их ответ это кривая на графике */
+export const TRACES: Partial<Record<ToolId, (s: Session, o: Reading) => Layer>> = {
   cur: field,
   ip: field,
   snd: echoes,
   soil: vials,
   rad: strip,
 };
-/* магнитка и гравика под землёй ничего не рисуют: их ответ это кривая на графике */
 export const buildLayer = (s: Session, o: Reading): Layer =>
-  LAYERS[o.id]?.(s, o) ?? { group: new THREE.Group(), show: () => {} };
+  skin().trace[o.id]?.(s, o) ?? { group: new THREE.Group(), show: () => {} };

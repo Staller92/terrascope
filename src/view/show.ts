@@ -8,7 +8,8 @@ import { createGhost } from './ghost';
 import { buildLayer, type Layer } from './marks';
 import type { Stage, Tween } from './stage';
 import { buildRegion, buildTruth, loadRocks } from './strata';
-import { loadGear, SURVEYS } from './survey';
+import { skin } from '../skins/skin';
+import { loadGear } from './survey/kit';
 import { buildPipe, buildRig, loadRig, pointAt } from './well';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -75,7 +76,7 @@ export const createShow = (stage: Stage) => {
     async read(o: Reading) {
       work?.finish();
       const layer = buildLayer(session, o),
-        act = SURVEYS[o.id]!(session, o);
+        act = skin().scene[o.id]!(session, o);
       layers.set(o, layer);
       hidden.delete(o.id);
       layer.show(0);

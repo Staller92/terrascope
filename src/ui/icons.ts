@@ -1,6 +1,4 @@
-/* значки кнопок. Один цвет на прибор: он же у кривой, у слоя и у следа под землёй */
-import type { ToolId } from '../core/types';
-
+/* основные значки кнопок */
 const svg = (p: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 export const ICON: Record<string, string> = {
@@ -22,14 +20,4 @@ export const ICON: Record<string, string> = {
   ),
   on: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>'),
   off: svg('<path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/>'),
-};
-export const TONE: Record<ToolId, string> = {
-  mag: '#ff7a5c',
-  grav: '#b79dff',
-  cur: '#4fdcff',
-  ip: '#ff7be0',
-  snd: '#f1f6fb',
-  soil: '#8ff08a',
-  rad: '#ffe96b',
-  log: '#a9c7ff',
 };

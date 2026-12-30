@@ -2,6 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { positionWorld, texture, uniform } from 'three/tsl';
 
+import { skin } from '../skins/skin';
+
 /* TSL собирает шейдер из узлов. Точные типы узлов длиннее самого кода, поэтому узел это просто Node */
 export type Node = any;
 
@@ -22,7 +24,7 @@ export const picture = (path: string, wrap: 'both' | 'x' | 'none' = 'none', colo
   if (!cache.has(key))
     cache.set(
       key,
-      loader.loadAsync(`${base}${path}.webp`).then((t) => {
+      loader.loadAsync(`${base}${skin().art[path] ?? path}.webp`).then((t) => {
         t.flipY = false; /* верх картинки это v = 0: глубина растёт вниз, как в карте */
         t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.wrapS = wrap === 'none' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;

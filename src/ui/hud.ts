@@ -1,6 +1,6 @@
 /* надписи и кнопки. Ничего не знает о правилах: получает готовые строки, отдаёт выбор */
 import type { ToolId } from '../core/types';
-import { ICON, TONE } from './icons';
+import { skin } from '../skins/skin';
 
 export type Pick = ToolId | 'drill' | 'next';
 export interface HudState {
@@ -20,7 +20,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 };
 const icon = (name: string) => {
   const e = el('i');
-  e.innerHTML = ICON[name] ?? '';
+  e.innerHTML = skin().icon[name] ?? '';
   return e;
 };
 
@@ -47,7 +47,7 @@ export const createHud = (
   graph.setAttribute('aria-label', 'Общий график показаний');
   message.setAttribute('role', 'status');
   const speaker = (mute: boolean) => {
-    sound.innerHTML = ICON[mute ? 'off' : 'on'];
+    sound.innerHTML = skin().icon[mute ? 'off' : 'on'];
     sound.setAttribute('aria-label', mute ? 'Включить звук' : 'Выключить звук');
   };
   sound.onclick = () => speaker(on.sound());
@@ -81,7 +81,7 @@ export const createHud = (
         ...s.layers.map((l) => {
           const button = el('button', 'chip'),
             value = el('em');
-          button.style.setProperty('--tone', TONE[l.id]);
+          button.style.setProperty('--tone', skin().tone[l.id]);
           button.append(el('i'), el('span', '', l.name), value);
           button.onclick = () => on.layer(l.id);
           chips.set(l.id, { button, value });
@@ -101,10 +101,10 @@ export const createHud = (
       ...s.tools.map((t) => {
         const b = el('button', t.id === 'drill' || t.id === 'next' ? 'main' : ''),
           words = el('span');
-        if (t.id in TONE) b.style.setProperty('--tone', TONE[t.id as ToolId]);
+        if (t.id in skin().tone) b.style.setProperty('--tone', skin().tone[t.id as ToolId]);
         words.append(el('b', '', t.name));
         if (t.price) words.append(el('small', '', t.price));
-        if (ICON[t.id]) b.append(icon(t.id));
+        if (skin().icon[t.id]) b.append(icon(t.id));
         b.append(words);
         b.disabled = t.disabled;
         b.setAttribute('aria-pressed', String(t.pressed));

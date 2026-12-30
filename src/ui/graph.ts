@@ -1,7 +1,7 @@
 /* общий график: все кривые на одной оси с картой. Ноль у всех один, это обычный уровень,
    а размах у каждой кривой свой: важно, где она выше соседей, а не сколько в ней единиц */
 import type { Reading, ToolId } from '../core/types';
-import { TONE } from './icons';
+import { skin } from '../skins/skin';
 import { CURVES, pick, profile, topElement } from './profile';
 
 /* меньше этого размаха кривая не растягивается: шум не должен выглядеть находкой */
@@ -98,8 +98,8 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
         cx.lineTo(X(p[0][0]), y0);
         cx.closePath();
         const fill = cx.createLinearGradient(0, top, 0, y0);
-        fill.addColorStop(0, TONE[id] + '55');
-        fill.addColorStop(1, TONE[id] + '08');
+        fill.addColorStop(0, skin().tone[id] + '55');
+        fill.addColorStop(1, skin().tone[id] + '08');
         cx.globalAlpha = bright;
         cx.fillStyle = fill;
         cx.fill();
@@ -120,7 +120,7 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
           cx.lineWidth = w + 2.4;
           cx.stroke();
           cx.setLineDash(dash);
-          cx.strokeStyle = TONE[id];
+          cx.strokeStyle = skin().tone[id];
           cx.lineWidth = w;
           cx.stroke();
         }
@@ -128,7 +128,7 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
         /* перо: где прибор сейчас */
         const tip = p[p.length - 1];
         if (part < 1) {
-          cx.fillStyle = TONE[id];
+          cx.fillStyle = skin().tone[id];
           cx.beginPath();
           cx.arc(X(tip[0]), Y(id, tip[1]), 4.5, 0, 7);
           cx.fill();
@@ -142,7 +142,7 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
           ['уран', 'торий', 'калий'].forEach((name, i) => {
             const best = pts.reduce((a, b) => (b[i + 1] > a[i + 1] ? b : a));
             if (best[i + 1] < 0.7) return;
-            cx.fillStyle = TONE.rad;
+            cx.fillStyle = skin().tone.rad;
             cx.textAlign = 'left';
             cx.fillText(name, X(best[0]) + 7, Math.max(top + 9, Y(id, best[i + 1]) + 4));
           });
@@ -167,7 +167,7 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
       const y = Y(id, q[id === 'rad' ? topElement(q) + 1 : 1]);
       for (const [r, color] of [
         [6, '#14100d'],
-        [4, TONE[id]],
+        [4, skin().tone[id]],
       ] as [number, string][]) {
         cx.fillStyle = color;
         cx.beginPath();

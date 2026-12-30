@@ -1,5 +1,6 @@
 /* звук приборов. Всё синтезируется, файлов нет */
 import type { ToolId } from '../core/types';
+import { skin } from '../skins/skin';
 
 let ac: AudioContext | null = null,
   out: GainNode | null = null,
@@ -20,7 +21,14 @@ export const setMute = (v: boolean) => {
   mute = v;
   if (out) out.gain.value = v ? 0 : 0.45;
 };
-const tone = (f: number, d: number, v = 0.2, type: OscillatorType = 'sine', to = f, at = 0) => {
+export const tone = (
+  f: number,
+  d: number,
+  v = 0.2,
+  type: OscillatorType = 'sine',
+  to = f,
+  at = 0,
+) => {
   if (!ac || !out) return;
   const t = ac.currentTime + at,
     o = ac.createOscillator(),
@@ -35,7 +43,7 @@ const tone = (f: number, d: number, v = 0.2, type: OscillatorType = 'sine', to =
   o.start(t);
   o.stop(t + d + 0.05);
 };
-const hiss = (d: number, v: number, f: number, q = 1, at = 0, to = f) => {
+export const hiss = (d: number, v: number, f: number, q = 1, at = 0, to = f) => {
   if (!ac || !out) return;
   const t = ac.currentTime + at,
     n = ac.createBufferSource(),
@@ -57,7 +65,7 @@ const hiss = (d: number, v: number, f: number, q = 1, at = 0, to = f) => {
 export const tick = () => tone(620, 0.05, 0.07);
 
 /* длится столько же, сколько сцена */
-const PLAY: Partial<Record<ToolId, () => void>> = {
+export const SOUNDS: Partial<Record<ToolId, () => void>> = {
   mag: () => {
     hiss(3.4, 0.05, 420, 3, 0, 520);
     tone(190, 3.3, 0.05, 'triangle', 260);
@@ -94,4 +102,4 @@ const PLAY: Partial<Record<ToolId, () => void>> = {
     for (let i = 0; i < 34; i++) hiss(0.012, 0.3, 2600, 6, 0.3 + Math.random() * 3);
   },
 };
-export const scan = (id: ToolId) => PLAY[id]?.();
+export const scan = (id: ToolId) => skin().sound[id]?.();
