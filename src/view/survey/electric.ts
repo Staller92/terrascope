@@ -15,6 +15,7 @@ import {
   slab,
   spread,
   sprite,
+  toneOf,
   type Act,
   type Survey,
 } from './kit';
@@ -92,5 +93,5 @@ const rig = (s: Session, o: Reading, tone: Node, seconds: number, charge: boolea
     },
   };
 };
-export const resistivity: Survey = (s, o) => rig(s, o, vec3(0.2, 0.72, 1), 4.2, false);
-export const chargeability: Survey = (s, o) => rig(s, o, vec3(1, 0.3, 0.78), 3.8, true);
+export const resistivity: Survey = (s, o) => rig(s, o, toneOf('cur'), 4.2, false);
+export const chargeability: Survey = (s, o) => rig(s, o, toneOf('ip'), 3.8, true);

@@ -72,7 +72,7 @@ export const gamma: Survey = (s, o) => {
   );
   m.positionNode = (attribute('position', 'vec3') as Node).add(vec3(0, age.mul(150).sub(66), 0));
   group.add(add(g, m, ORDER.rig - 1), heli.mesh, main, tail);
-  const where = (t: number) => a - 60 + (b - a + 120) * ease(clamp01((t - 0.03) / 0.94));
+  const where = (t: number) => a + (b - a + 60) * ease(clamp01((t - 0.03) / 0.94));
   return {
     group,
     seconds: 3.8,
@@ -80,7 +80,7 @@ export const gamma: Survey = (s, o) => {
     step(t) {
       const x = where(t),
         out = clamp01(t / 0.07) * clamp01((1 - t) / 0.07),
-        rise = (1 - clamp01(t / 0.1)) * 160 + (1 - clamp01((1 - t) / 0.1)) * 190,
+        rise = (1 - clamp01((1 - t) / 0.1)) * 190,
         y = s.ground(x) - HEIGHT - rise + 3 * Math.sin(time.value * 2.3),
         tilt = -0.06;
       heli.alpha.value = out;

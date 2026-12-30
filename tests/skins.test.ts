@@ -30,6 +30,7 @@ test('мод меняет только то, что назвал', () => {
   const base = {
     art: {},
     frame: { drone: [140, 96, 4, 0], truck: [190, 88, 6, 0] },
+    aim: {},
     scene: {},
     trace: {},
     tone: { mag: '#111111', grav: '#222222' },

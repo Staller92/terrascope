@@ -129,40 +129,51 @@ body {
   visibility: hidden;
 }
 
-/* низ: слои, график, приборы */
+/* низ: панель показаний и приборы */
 #hud footer {
-  padding: 8px 12px 12px;
+  padding: 0 12px 12px;
   background: var(--ground);
   border-top: 1px solid var(--edge);
 }
-.layers {
-  display: none;
-  gap: 6px;
-  padding-bottom: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  pointer-events: auto;
+.panel {
+  position: relative;
+  margin: 0 -12px 8px;
+  transition: height 0.35s ease;
 }
-footer.open .layers {
-  display: flex;
+#graph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 #hud .chip {
-  flex: none;
+  position: absolute;
+  left: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 2px 11px 2px 9px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--panel);
-  font-size: 14px;
+  gap: 6px;
+  min-height: 22px;
+  max-width: 100%;
+  padding: 1px 10px 1px 8px;
+  border: 0;
+  border-radius: 0 7px 7px 0;
+  background: #0d0c10cc;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
 }
-.chip i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--tone);
+#hud .chip svg {
+  width: 15px;
+  height: 15px;
+}
+.chip > i {
+  color: var(--tone);
 }
 .chip em {
   font-style: normal;
@@ -172,26 +183,62 @@ footer.open .layers {
 .chip em:empty {
   display: none;
 }
-.chip.active {
-  border-color: color-mix(in srgb, var(--tone) 60%, transparent);
+.chip.active span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .chip[aria-pressed='false'] {
   opacity: 0.5;
 }
-.chip[aria-pressed='false'] i {
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--tone);
+.chip[aria-pressed='false'] span {
+  text-decoration: line-through;
 }
-#graph {
-  display: none;
-  width: calc(100% + 24px);
-  height: clamp(136px, 24vh, 240px);
-  margin: 0 -12px 8px;
+/* условные обозначения разреза лежат на верхних метрах: глубинные приборы там ничего не слышат */
+.legend {
+  position: absolute;
+  left: 0;
+  right: 62px;
+  display: flex;
+  gap: 1px;
+  overflow-x: auto;
+  scrollbar-width: none;
   pointer-events: auto;
-  touch-action: none;
 }
-footer.open #graph {
-  display: block;
+#hud .legend .chip {
+  position: static;
+  flex: none;
+  border-radius: 0;
+}
+.legend .chip:last-child {
+  border-radius: 0 0 7px 0 !important;
+}
+.swatch {
+  width: 26px;
+  height: 9px;
+  border-radius: 5px;
+}
+.swatch.cur {
+  background: linear-gradient(90deg, #b03df0, #2a35c4, #13809a, #3fbf6a, #ffe54a);
+}
+.swatch.ip {
+  background: linear-gradient(90deg, #ff9a2e, #ff2f1a);
+}
+.swatch.snd {
+  height: 7px;
+  border-radius: 0;
+  border-block: 2px solid #fff;
+}
+.spot {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px #05080cb0,
+    inset 0 0 0 1.5px #05080cb0;
 }
 #tools {
   display: grid;
@@ -267,7 +314,7 @@ footer.open #graph {
 #tools:has(> :only-child) .group {
   grid-column: auto;
 }
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
   #tools {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px 6px;
@@ -284,6 +331,12 @@ footer.open #graph {
   }
   #hud header p {
     font-size: 14px;
+  }
+}
+@media (max-width: 660px) {
+  /* в узком окне все три ответа не помещаются: слова только у выбранного прибора */
+  .legend .chip:not(.active) em {
+    display: none;
   }
 }
 @media (max-width: 560px) {

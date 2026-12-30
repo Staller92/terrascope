@@ -4,7 +4,10 @@ import type { Stage } from '../view/stage';
 export const listen = (
   canvas: HTMLCanvasElement,
   stage: Stage,
-  on: { tap: (px: number, py: number) => void; hover: (px: number | null, touch: boolean) => void },
+  on: {
+    tap: (px: number, py: number) => void;
+    hover: (at: { x: number; y: number } | null) => void;
+  },
 ) => {
   const fingers = new Map<number, { x: number; y: number }>();
   let start: { x: number; y: number } | null = null,
@@ -20,14 +23,17 @@ export const listen = (
     if (fingers.size === 1) {
       start = { x: e.clientX, y: e.clientY };
       moved = false;
+      /* у пальца нет наведения: прибор появляется под ним, пока он прижат */
+      if (e.pointerType === 'touch') on.hover(start);
     } else {
+      on.hover(null);
       moved = true;
       gap = spread();
     }
   };
   canvas.onpointermove = (e) => {
     const was = fingers.get(e.pointerId);
-    if (!was) return on.hover(e.clientX, e.pointerType !== 'mouse');
+    if (!was) return on.hover({ x: e.clientX, y: e.clientY });
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) {
       const [a, b] = [...fingers.values()],
@@ -36,7 +42,10 @@ export const listen = (
       stage.drag((e.clientX - was.x) / 2, (e.clientY - was.y) / 2);
       gap = next;
     } else if (start) {
-      moved ||= Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8;
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+        moved = true;
+        if (e.pointerType === 'touch') on.hover(null);
+      }
       if (moved) stage.drag(e.clientX - was.x, e.clientY - was.y);
     }
     stage.render();
@@ -48,7 +57,7 @@ export const listen = (
   };
   canvas.onpointerup = (e) => up(e, true);
   canvas.onpointercancel = (e) => up(e, false);
-  canvas.onpointerleave = () => !fingers.size && on.hover(null, false);
+  canvas.onpointerleave = () => !fingers.size && on.hover(null);
   canvas.addEventListener(
     'wheel',
     (e) => {

@@ -2,7 +2,7 @@
    Сцена знает только показание прибора: больше ей ничего не дают */
 import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
-import type { Reading, Session } from '../../core/types';
+import type { Reading, Session, ToolId } from '../../core/types';
 import { skin } from '../../skins/skin';
 import { keep, material, noise, ORDER, picture, ramp, time, type Node } from '../art';
 
@@ -138,6 +138,11 @@ export const dust = (r: number) => {
   return { mesh, born };
 };
 
+/* цвет прибора из облика: у сцены, кнопки и дорожки он один */
+export const toneOf = (id: ToolId): Node => {
+  const c = new THREE.Color(skin().tone[id]);
+  return vec3(c.r, c.g, c.b);
+};
 /* значение кривой в точке: ближайший замер */
 export const valueAt = (pts: number[][], x: number, k = 1) => {
   let b = pts[0];

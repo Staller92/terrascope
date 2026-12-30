@@ -2,8 +2,6 @@
    У ERT и IP на графике разрез, а отсюда берётся подпись: сила ответа в столбце и глубины */
 import type { Reading, ToolId } from '../core/types';
 
-/* порядок слоёв на графике снизу вверх */
-export const CURVES: ToolId[] = ['soil', 'rad', 'grav', 'mag'];
 const made = new WeakMap<Reading, number[][]>();
 export const profile = (o: Reading): number[][] => {
   if (!made.has(o)) made.set(o, build(o));
@@ -19,11 +17,13 @@ const build = (o: Reading): number[][] => {
     let best = 0,
       from = 0,
       to = 0,
-      seen = 0;
+      seen = 0,
+      deep = 0;
     for (let j = 3; j < o.ny; j++) {
       const v = o.v[j * o.nx + i];
       if (v !== v) continue;
       seen++;
+      deep = j * o.st;
       if (Math.abs(v) > Math.abs(best)) best = v;
     }
     for (let j = 3; j < o.ny; j++)
@@ -31,7 +31,8 @@ const build = (o: Reading): number[][] => {
         from ||= j * o.st;
         to = j * o.st;
       }
-    if (seen > 9) line.push([o.gx + i * o.st, Math.abs(best) < 0.2 ? best * 0.5 : best, from, to]);
+    if (seen > 9)
+      line.push([o.gx + i * o.st, Math.abs(best) < 0.2 ? best * 0.5 : best, from, to, deep]);
   }
   return line;
 };
@@ -63,6 +64,8 @@ const times = (v: number) => '×' + (v + 1).toFixed(1).replace('.', ',');
 /* глубину прибор знает только примерно, поэтому это всегда промежуток */
 const depths = (a: number, b: number) =>
   `${Math.floor(a / 50) * 50}–${Math.max(Math.floor(a / 50) * 50 + 50, Math.ceil(b / 50) * 50)} м`;
+/* «пусто» честно только до той глубины, куда съёмка достала в этом месте */
+const round = (d: number) => Math.floor(d / 50) * 50;
 /* на каких глубинах вернулось заметное эхо. Округлено до 50 м: точнее по волне не скажешь */
 const echoes = (readings: Reading[], x: number) => {
   const o = readings.findLast((q) => q.id === 'snd' && x >= q.a && x <= q.b);
@@ -89,10 +92,10 @@ export const say = (readings: Reading[], id: ToolId, x: number | null) => {
       return sign(Math.round(v * 100), `${Math.abs(v).toFixed(2).replace('.', ',')} мГал`);
     case 'cur':
       return Math.abs(v) < 0.2
-        ? 'обычно'
+        ? `до ${round(q[4])} м обычно`
         : `${v > 0 ? 'проводит' : 'не проводит'}, ${depths(q[2], q[3])}`;
     case 'ip':
-      return v < 0.17 ? 'нет заряда' : `заряд, ${depths(q[2], q[3])}`;
+      return v < 0.17 ? `до ${round(q[4])} м нет заряда` : `заряд, ${depths(q[2], q[3])}`;
     case 'soil':
       return v < 0.45 ? 'пусто' : times(v);
     case 'rad': {

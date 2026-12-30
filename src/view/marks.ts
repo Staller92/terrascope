@@ -25,7 +25,7 @@ export interface Layer {
 }
 
 /* геохимия: пузырьки с почвой над точками. Цвет и размер это во сколько раз следов больше обычного */
-const HOT = ['#9fb08a', '#dfe65a', '#ffb636', '#ff5f36'];
+const HOT = ['#8b9a84', '#7fca6a', '#5cf045', '#b9ff96'];
 const vials = (s: Session, o: Reading): Layer => {
   const n = o.pts.length,
     q: Node = uv().sub(0.5).mul(2),

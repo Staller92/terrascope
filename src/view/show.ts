@@ -4,7 +4,7 @@ import type { Hole, Reading, Session, ToolId, World } from '../core/types';
 import { lamp, opening, time } from './art';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
-import { createGhost } from './ghost';
+import { createAim } from './aim';
 import { buildLayer, type Layer } from './marks';
 import type { Stage, Tween } from './stage';
 import { buildRegion, buildTruth, loadRocks } from './strata';
@@ -21,11 +21,14 @@ export const createShow = (stage: Stage) => {
   const layers = new Map<Reading, Layer>(),
     parts = new Map<Reading, number>(),
     hidden = new Set<ToolId>();
-  const ghost = createGhost();
+  const aim = createAim();
   let work: Tween | null = null;
   const pipes: ReturnType<typeof buildPipe>[] = [];
   let finds: Promise<void> | undefined;
-  stage.onFrame(() => land?.follow(stage.center()));
+  stage.onFrame((dt) => {
+    land?.follow(stage.center());
+    aim.frame(dt, stage.span() / innerWidth, stage.center());
+  });
   const settle = () => {
     for (const [o, l] of layers) l.group.visible = !hidden.has(o.id);
   };
@@ -43,7 +46,7 @@ export const createShow = (stage: Stage) => {
   return {
     /* породы и пейзаж нужны сразу, руды догружаются, пока игрок думает */
     async load() {
-      await Promise.all([loadRocks(), loadLand(), loadRig(), loadGear()]);
+      await Promise.all([loadRocks(), loadLand(), loadRig(), loadGear(), aim.load()]);
       finds = loadBodies();
     },
     begin(s: Session) {
@@ -63,12 +66,13 @@ export const createShow = (stage: Stage) => {
         land.group,
         buildRegion(s),
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
-        ghost.build(s),
+        aim.build(s),
       );
     },
     /* прибор работает: сцена живёт пару секунд, след под землёй остаётся */
     async read(o: Reading) {
       work?.finish();
+      aim.commit(o.id, o.x);
       const layer = buildLayer(session, o),
         act = skin().scene[o.id]!(session, o);
       layers.set(o, layer);
@@ -117,7 +121,7 @@ export const createShow = (stage: Stage) => {
       if (!hidden.delete(id)) hidden.add(id);
       settle();
     },
-    ghost: ghost.aim,
+    aim: aim.at,
     /* бур идёт вниз с лампой, труба растёт за ним */
     async drill(h: Hole) {
       for (const p of pipes) p.fresh.value = 0;
@@ -147,8 +151,7 @@ export const createShow = (stage: Stage) => {
         ),
         buildBodies(world),
       );
-      for (const o of layers.keys()) hidden.add(o.id);
-      settle();
+      /* показания остаются на панели: рядом с правдой видно, что они говорили */
       await stage.tween(2.6, (t) => {
         opening.r.value = 60 + 4200 * t * t;
         /* у находки остаётся тёплый свет */

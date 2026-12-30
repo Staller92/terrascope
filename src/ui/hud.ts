@@ -1,6 +1,7 @@
 /* надписи и кнопки. Ничего не знает о правилах: получает готовые строки, отдаёт выбор */
 import type { ToolId } from '../core/types';
 import { skin } from '../skins/skin';
+import { IN_SECTION, type Lane } from './panel/layout';
 
 export type Pick = ToolId | 'drill' | 'next';
 export interface HudState {
@@ -8,7 +9,7 @@ export interface HudState {
   hint: string;
   money: string;
   message: string;
-  graph: boolean;
+  panel: { lanes: Lane[]; height: number };
   layers: { id: ToolId; name: string; value: string; on: boolean; active: boolean }[];
   /* приборы стоят по роли: где искать, что искать, на какой глубине */
   groups: {
@@ -41,14 +42,17 @@ export const createHud = (
     sound = el('button', 'round');
   const message = el('p', 'say'),
     foot = el('footer'),
-    layers = el('div', 'layers'),
+    panel = el('div', 'panel'),
+    labels = el('div', 'labels'),
+    legend = el('div', 'legend'),
     graph = el('canvas'),
     tools = el('div'),
     cursor = el('div', 'cursor'),
+    spot = el('div', 'spot'),
     scale = el('div', 'scale');
   tools.id = 'tools';
   graph.id = 'graph';
-  graph.setAttribute('aria-label', 'Общий график показаний');
+  graph.setAttribute('aria-label', 'Показания приборов');
   message.setAttribute('role', 'status');
   const speaker = (mute: boolean) => {
     sound.innerHTML = skin().icon[mute ? 'off' : 'on'];
@@ -59,8 +63,9 @@ export const createHud = (
   left.append(title, hint);
   right.append(money, sound);
   head.append(left, right);
-  foot.append(layers, graph, tools);
-  root.replaceChildren(head, scale, cursor, message, foot);
+  panel.append(graph, labels);
+  foot.append(panel, tools);
+  root.replaceChildren(head, scale, cursor, spot, message, foot);
   const marks = [200, 400, 600, 800].map((d) => {
     const m = el('span', '', `${d} м`);
     m.dataset.d = String(d);
@@ -75,23 +80,37 @@ export const createHud = (
     hint.textContent = s.hint;
     money.textContent = s.money;
     message.textContent = s.message;
-    foot.classList.toggle('open', s.graph);
-    /* слои не пересоздаём на каждое движение курсора: иначе по ним не попасть */
-    const next = s.layers.map((l) => l.id).join();
+    panel.style.height = `${s.panel.height}px`;
+    /* названия дорожек не пересоздаём на каждое движение курсора: иначе по ним не попасть */
+    const next = s.panel.lanes.map((l) => `${l.id}${l.top}`).join() + s.layers.map((l) => l.id);
     if (next !== shape) {
       shape = next;
       chips.clear();
-      layers.replaceChildren(
-        ...s.layers.map((l) => {
-          const button = el('button', 'chip'),
-            value = el('em');
-          button.style.setProperty('--tone', skin().tone[l.id]);
-          button.append(el('i'), el('span', '', l.name), value);
-          button.onclick = () => on.layer(l.id);
-          chips.set(l.id, { button, value });
-          return button;
-        }),
-      );
+      labels.replaceChildren();
+      legend.replaceChildren();
+      const top = (id: string) => s.panel.lanes.find((q) => q.id === id)?.top ?? 0;
+      for (const l of s.layers) {
+        const button = el('button', 'chip'),
+          value = el('em'),
+          inside = IN_SECTION.includes(l.id);
+        button.style.setProperty('--tone', skin().tone[l.id]);
+        button.append(
+          inside ? el('i', `swatch ${l.id}`) : icon(l.id),
+          el('span', '', l.name),
+          value,
+        );
+        button.onclick = () => on.layer(l.id);
+        chips.set(l.id, { button, value });
+        if (inside) legend.append(button);
+        else {
+          button.style.top = `${top(l.id)}px`;
+          labels.append(button);
+        }
+      }
+      if (legend.childElementCount) {
+        legend.style.top = `${top('section')}px`;
+        labels.append(legend);
+      }
     }
     for (const l of s.layers) {
       const c = chips.get(l.id)!;
@@ -137,7 +156,14 @@ export const createHud = (
     /* только числа под курсором: зовётся на каждое движение */
     peek: draw,
     /* линия курсора и метки глубины поверх земли */
-    overlay(c: { x: number; y: number } | null, floor: number, depthY: (d: number) => number) {
+    overlay(
+      c: { x: number; y: number } | null,
+      aim: { x: number; y: number } | null,
+      floor: number,
+      depthY: (d: number) => number,
+    ) {
+      spot.hidden = !aim || aim.y > floor;
+      if (aim) spot.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
       cursor.hidden = !c;
       if (c) {
         cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;

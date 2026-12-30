@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, uniform, uv, vec3 } from 'three/tsl';
 import { ORDER, ramp, time, type Node } from '../art';
-import { add, clamp01, ease, glow, rotor, sprite, valueAt, type Survey } from './kit';
+import { add, clamp01, ease, glow, rotor, sprite, toneOf, valueAt, type Survey } from './kit';
 
 const HEIGHT = 96,
   R = 330,
@@ -28,7 +28,7 @@ export const magnet: Survey = (s, o) => {
     thin = ramp(0.2, 0.03, wave)
       .mul(ramp(R, 40, r))
       .mul(ramp(0.12, 0.45, sin));
-  const color = mix(vec3(1, 0.78, 0.5), vec3(1, 0.24, 0.1), pull);
+  const color = mix(toneOf('mag').mul(0.6).add(0.4), toneOf('mag'), pull);
   const field = add(
     new THREE.PlaneGeometry(2 * R, 2 * R),
     glow(color, thin.mul(pull.mul(0.95).add(0.2)).mul(alive)),
@@ -58,7 +58,7 @@ export const magnet: Survey = (s, o) => {
     step(p) {
       const x = where(p),
         out = clamp01(p / 0.08) * clamp01((1 - p) / 0.07),
-        lift = (1 - clamp01(p / 0.1)) * 180 + (1 - clamp01((1 - p) / 0.08)) * 220,
+        lift = (1 - clamp01((1 - p) / 0.08)) * 220,
         t = time.value,
         y = s.ground(x) - HEIGHT - lift + 4 * Math.sin(t * 3.1),
         tilt = -0.07 + 0.02 * Math.sin(t * 5);

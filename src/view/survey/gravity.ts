@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mix, uniform, vec3 } from 'three/tsl';
 import { ORDER, ramp, time, type Node } from '../art';
-import { add, clamp01, ease, glow, pop, spread, sprite, valueAt, type Survey } from './kit';
+import { add, clamp01, ease, glow, pop, spread, sprite, toneOf, valueAt, type Survey } from './kit';
 
 const STOPS = 9;
 
@@ -56,7 +56,7 @@ export const gravity: Survey = (s, o) => {
     arrow = ramp(0.2, 0.08, run.fract().sub(0.5).abs()),
     side = ramp(26, 20, q.x.abs()),
     fade = ramp(1, 0.55, q.y.div(long.max(1)));
-  const color = mix(vec3(0.42, 0.62, 1), vec3(0.66, 0.46, 1), ramp(-0.05, 0.05, f)),
+  const color = mix(toneOf('grav').mul(0.5).add(0.5), toneOf('grav'), ramp(-0.05, 0.05, f)),
     power = arrow
       .mul(side)
       .mul(fade)

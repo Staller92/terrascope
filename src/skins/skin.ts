@@ -3,6 +3,7 @@
    Мод называет только то, что меняет. Остальное берётся из основного вида */
 import type { Reading, Session, ToolId } from '../core/types';
 import type { Survey } from '../view/survey/kit';
+import type { AimLook } from '../view/aim';
 import type { Layer } from '../view/marks';
 
 type PerTool<T> = Partial<Record<ToolId, T>>;
@@ -11,6 +12,8 @@ export interface Skin {
   art: Record<string, string>;
   /* кадр картинки техники в метрах карты: ширина, выше земли, ниже земли, сдвиг середины */
   frame: Record<string, readonly [number, number, number, number]>;
+  /* как прибор наводится на место: рисунок и голограмма техники */
+  aim: PerTool<AimLook>;
   /* как прибор работает на экране. Сцена получает только показание */
   scene: PerTool<Survey>;
   /* что остаётся под землёй после съёмки */
