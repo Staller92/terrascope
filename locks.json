@@ -12,6 +12,16 @@
         "tests/golden-core.json"
       ],
       "print": "1dbff4deefa06110"
+    },
+    {
+      "id": "style",
+      "words": "Кино-реализм",
+      "since": "2026-12-30",
+      "files": [
+        "art/refs/approved.jpg",
+        "art/blender/look_cine.py"
+      ],
+      "print": "2c2dae328bb5d879"
     }
   ]
 }
