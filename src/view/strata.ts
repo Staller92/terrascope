@@ -5,7 +5,6 @@ import {
   float,
   mix,
   positionWorld,
-  smoothstep,
   texture,
   textureLevel,
   uniform,
@@ -13,7 +12,19 @@ import {
   vec3,
 } from 'three/tsl';
 import type { Session, World } from '../core/types';
-import { edge, keep, lamp, material, noise, opened, ORDER, picture, quiet, type Node } from './art';
+import {
+  edge,
+  keep,
+  lamp,
+  material,
+  noise,
+  opened,
+  ORDER,
+  picture,
+  quiet,
+  type Node,
+  ramp,
+} from './art';
 
 /* имя плитки, её высота в метрах, рисунок идёт вдоль слоя или строго по глубине,
    тише: сколько пестроты убрать, light: общая яркость */
@@ -67,7 +78,7 @@ const skin = (k: number) => {
   const uv = vec2(p.x.add(shift).div(WIDE), wrap === 'x' ? v.clamp(0.004, 0.99) : v);
   /* второй, сдвинутый кусок той же плитки поверх первого: повтора не видно */
   const uv2 = uv.add(vec2(0.37, wrap === 'x' ? 0 : 0.43)),
-    swap = smoothstep(0.47, 0.53, noise(1300, p.add(shift)).b);
+    swap = ramp(0.47, 0.53, noise(1300, p.add(shift)).b);
   const crisp: Node = mix(texture(color, uv), texture(color, uv2), swap).rgb,
     blur = (textureLevel(color, uv, float(6) as Node) as Node).rgb,
     rock = mix(crisp, blur, soft).mul(light);
@@ -78,14 +89,14 @@ const skin = (k: number) => {
   const cut = edge(e);
   /* крупные пятна света, темнота с глубиной, тень под верхним слоем */
   const patch = noise(2100, p.add(shift)).r.mul(0.42).add(0.8);
-  const deepShade = float(1).sub(smoothstep(330, 900, deep).mul(0.34));
-  const lip = k ? mix(float(0.42), float(1), smoothstep(0, 13, e)) : float(1);
+  const deepShade = float(1).sub(ramp(330, 900, deep).mul(0.34));
+  const lip = k ? mix(float(0.42), float(1), ramp(0, 13, e)) : float(1);
   const lit = rock.mul(patch).mul(deepShade).mul(lip);
   const gray = vec3(lit.dot(vec3(0.3, 0.55, 0.15))).mul(vec3(0.86, 0.92, 1));
   const full = mix(lit, mix(lit, gray, 0.34).mul(0.74), quiet).add(
     rock.mul(lampLight(bump)).mul(vec3(1, 0.66, 0.34)),
   );
-  const under = k ? smoothstep(-15, 0, e).mul(0.5) : float(0);
+  const under = k ? ramp(-15, 0, e).mul(0.5) : float(0);
   const side = edge(cuts.x.min(cuts.y).min(cuts.z));
   return material(
     mix(vec3(0.02, 0.012, 0.008), full, cut),

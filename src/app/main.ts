@@ -10,6 +10,14 @@ import { createHud } from '../ui/hud';
 import { createShow } from '../view/show';
 import { createStage } from '../view/stage';
 
+/* игра не запустилась: игрок видит причину, а не пустой экран */
+const trouble = (e: unknown) => {
+  const p = document.querySelector('#wait');
+  if (p && e) p.textContent = `Игра не запустилась: ${e instanceof Error ? e.message : String(e)}`;
+};
+addEventListener('error', (e) => trouble(e.error));
+addEventListener('unhandledrejection', (e) => trouble(e.reason));
+
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
@@ -139,10 +147,12 @@ addEventListener('keydown', (e) => {
   if (d) stage.drag(d * innerWidth * 0.12);
   stage.render();
 });
-addEventListener('resize', () => {
+/* следим за самим холстом: панель, в которой открыта игра, меняет размер и без события resize */
+new ResizeObserver(() => {
+  if (!session) return;
   fit();
   stage.render();
-});
+}).observe(canvas);
 
 await show.load();
 start();

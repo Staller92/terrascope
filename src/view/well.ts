@@ -1,19 +1,8 @@
 /* скважина: борозда, стальная труба, долото и вышка наверху */
 import * as THREE from 'three/webgpu';
-import {
-  attribute,
-  float,
-  mix,
-  smoothstep,
-  step,
-  texture,
-  uniform,
-  uv,
-  vec2,
-  vec3,
-} from 'three/tsl';
+import { attribute, float, mix, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Hole } from '../core/types';
-import { edge, lamp, material, noise, ORDER, picture, type Node } from './art';
+import { edge, lamp, material, noise, ORDER, picture, type Node, ramp } from './art';
 import { ribbon } from './ribbon';
 
 /* как снято в art/blender/rig.py: метры кадра, устье и земля в нём */
@@ -43,7 +32,7 @@ export const buildPipe = (h: Hole) => {
     joint = step(0.9, s.div(46).fract()),
     collar = step(s, 330).mul(1.6).add(step(s, 110).mul(1.8));
   const bit = step(left, BIT),
-    cone = mix(float(5), float(10.5), smoothstep(0, 7, left)).mul(smoothstep(-0.1, 1.5, left));
+    cone = mix(float(5), float(10.5), ramp(0, 7, left)).mul(ramp(-0.1, 1.5, left));
   const radius = mix(collar.add(4.6).add(joint.mul(1.5)), cone, bit),
     q = off.div(radius).clamp(-1, 1);
   /* круглая сталь: свет слева сверху, блик и отражённый низ */
@@ -63,7 +52,7 @@ export const buildPipe = (h: Hole) => {
     .mul(mix(float(0.55), float(1), fresh))
     .add(vec3(1, 0.5, 0.16).mul(bit).mul(lamp.power).mul(0.35));
   const body = edge(radius.sub(off.abs())),
-    groove = smoothstep(19, 5, off.abs().add(noise(40).r.sub(0.5).mul(7))).mul(0.78);
+    groove = ramp(19, 5, off.abs().add(noise(40).r.sub(0.5).mul(7))).mul(0.78);
   const there = step(0, left);
   const mesh = new THREE.Mesh(
     geometry,

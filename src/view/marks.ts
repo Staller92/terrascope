@@ -1,8 +1,8 @@
 /* показания поверх породы. Только то, что пришло из сессии */
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, mix, texture, uv, vec2, vec3 } from 'three/tsl';
 import type { Reading, Session } from '../core/types';
-import { material, ORDER, type Node } from './art';
+import { material, ORDER, type Node, ramp } from './art';
 import { ribbon } from './ribbon';
 
 const rgb = (hex: string) => {
@@ -13,12 +13,12 @@ const rgb = (hex: string) => {
 const line = (pts: number[][], color: string, strength = 1) => {
   const { geometry } = ribbon(pts, 9),
     d: Node = (attribute('off', 'float') as Node).abs(),
-    core = smoothstep(3.4, 1.6, d);
+    core = ramp(3.4, 1.6, d);
   const m = new THREE.Mesh(
     geometry,
     material(
       mix(vec3(0.004, 0.008, 0.014), rgb(color), core),
-      core.max(smoothstep(9, 2.5, d).mul(0.62)).mul(strength),
+      core.max(ramp(9, 2.5, d).mul(0.62)).mul(strength),
     ),
   );
   m.renderOrder = ORDER.mark;
@@ -50,18 +50,18 @@ const field = (s: Session, o: Reading, warm: string, cold: string, hatch: boolea
     ).r,
     a = v.abs();
   const ring = a.mul(5).fract().sub(0.5).abs().sub(0.5).abs().div(a.mul(5).fwidth().max(0.001)),
-    contour = smoothstep(1.6, 0.5, ring).mul(smoothstep(0.16, 0.22, a));
+    contour = ramp(1.6, 0.5, ring).mul(ramp(0.16, 0.22, a));
   const stripes = hatch
-    ? smoothstep(0.38, 0.5, at.x.mul(wide).add(at.y.mul(tall)).div(13).fract().sub(0.5).abs())
+    ? ramp(0.38, 0.5, at.x.mul(wide).add(at.y.mul(tall)).div(13).fract().sub(0.5).abs())
         .mul(0.75)
         .add(0.4)
     : float(1);
-  const color = mix(rgb(cold), rgb(warm), smoothstep(-0.02, 0.02, v));
+  const color = mix(rgb(cold), rgb(warm), ramp(-0.02, 0.02, v));
   const m = new THREE.Mesh(
     g,
     material(
       color.mul(contour.mul(0.5).add(1)),
-      smoothstep(0.14, 0.62, a).mul(0.66).mul(stripes).max(contour.mul(0.85)),
+      ramp(0.14, 0.62, a).mul(0.66).mul(stripes).max(contour.mul(0.85)),
     ),
   );
   m.position.x = o.gx + wide / 2;

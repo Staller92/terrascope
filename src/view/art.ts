@@ -1,9 +1,18 @@
 /* картинки, запечённые в Blender, и общие ручки: время, лампа бура, раскрытие земли */
 import * as THREE from 'three/webgpu';
-import { positionWorld, smoothstep, texture, uniform } from 'three/tsl';
+import { positionWorld, texture, uniform } from 'three/tsl';
 
 /* TSL собирает шейдер из узлов. Точные типы узлов длиннее самого кода, поэтому узел это просто Node */
 export type Node = any;
+
+/* плавный переход от a к b. Свой, а не smoothstep: тот при a > b не определён, и видеокарты расходятся */
+export const ramp = (a: number, b: number, x: Node): Node => {
+  const t = x
+    .sub(a)
+    .div(b - a)
+    .clamp(0, 1);
+  return t.mul(t).mul(t.mul(-2).add(3));
+};
 
 const loader = new THREE.TextureLoader();
 const base = import.meta.env.BASE_URL;
@@ -73,7 +82,7 @@ export const lamp = { at: uniform(new THREE.Vector2()) as Node, power: uniform(0
 /* земля раскрывается кругом от находки */
 export const opening = { at: uniform(new THREE.Vector2()) as Node, r: uniform(0) as Node };
 export const opened = (): Node =>
-  smoothstep(
+  ramp(
     0,
     26,
     opening.r.sub(positionWorld.xy.distance(opening.at)).add(noise(240).r.sub(0.5).mul(120)),

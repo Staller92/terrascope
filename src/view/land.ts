@@ -1,7 +1,7 @@
 /* пейзаж слоями. Чем дальше слой, тем медленнее он едет при прокрутке: отсюда глубина */
 import * as THREE from 'three/webgpu';
-import { mix, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
-import { keep, material, noise, ORDER, picture, time, type Node } from './art';
+import { mix, positionWorld, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { keep, material, noise, ORDER, picture, time, type Node, ramp } from './art';
 
 const WIDE = 4000;
 /* файл, метры ниже и выше линии земли (как в art/blender/land.py), доля движения, порядок */
@@ -38,7 +38,7 @@ const FOGS = [
 ];
 const middle: Node = uniform(0);
 /* солнце стоит за левым краем экрана: слева всё теплее */
-const warm = (): Node => smoothstep(0.15, -1.32, positionWorld.x.sub(middle).div(1300));
+const warm = (): Node => ramp(0.15, -1.32, positionWorld.x.sub(middle).div(1300));
 
 const layerSkin = (id: string) => {
   const map = art.get(id)!,
@@ -55,10 +55,10 @@ const fogSkin = (f: (typeof FOGS)[number]) => {
   const p = positionWorld.xy.mul(vec2(1, 3.4)).sub(vec2(time.mul(f.speed), 0)),
     slow = noise(1500, p).r.mul(0.6),
     fine = noise(520, p.add(vec2(time.mul(4), 90))).g.mul(0.4),
-    band = smoothstep(0, 0.35, uv().y).mul(smoothstep(1, 0.4, uv().y));
+    band = ramp(0, 0.35, uv().y).mul(ramp(1, 0.4, uv().y));
   return material(
     mix(vec3(0.6, 0.67, 0.76), vec3(1, 0.74, 0.46), warm()),
-    smoothstep(0.42, 0.78, slow.add(fine)).mul(band).mul(f.power),
+    ramp(0.42, 0.78, slow.add(fine)).mul(band).mul(f.power),
   );
 };
 const skins = new Map<string, THREE.Material>();

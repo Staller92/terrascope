@@ -1,9 +1,9 @@
 /* руды, вода, пустоты и разломы. Рисуются только из reveal(): до конца задачи их здесь нет.
    Край совпадает с правилами: неровность не больше 5 % */
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { attribute, float, mix, positionWorld, texture, vec2, vec3 } from 'three/tsl';
 import type { Body, World } from '../core/types';
-import { edge, keep, material, noise, opened, ORDER, picture, time, type Node } from './art';
+import { edge, keep, material, noise, opened, ORDER, picture, time, type Node, ramp } from './art';
 import { ribbon } from './ribbon';
 
 const SOLID = ['copper', 'iron', 'gold', 'oil', 'diamond', 'uranium', 'graphite', 'thor', 'hard'];
@@ -37,35 +37,33 @@ const makeSkin = (type: string) => {
       .rgb;
   let color: Node,
     outside: Node = vec3(0.01, 0.008, 0.01),
-    halo: Node = smoothstep(1.2, 1, r).mul(0.5);
+    halo: Node = ramp(1.2, 1, r).mul(0.5);
   if (type === 'water') {
     const level = d.y.add(half.mul(0.3)).add(time.mul(0.8).add(p.x.div(17)).sin().mul(0.5)),
       deep = level.div(half.mul(1.5)).clamp(0, 1);
-    const glint = smoothstep(
-      0.55,
-      0.75,
-      noise(70, p.mul(vec2(1, 4)).add(vec2(time.mul(3), 0))).r,
-    ).mul(deep.oneMinus());
+    const glint = ramp(0.55, 0.75, noise(70, p.mul(vec2(1, 4)).add(vec2(time.mul(3), 0))).r).mul(
+      deep.oneMinus(),
+    );
     const water = mix(vec3(0.09, 0.42, 0.52), vec3(0.004, 0.035, 0.09), deep.pow(0.6)).add(
       glint.mul(0.1),
     );
-    const shine = smoothstep(2.6, 0.6, level.sub(1).abs()).mul(edge(level));
+    const shine = ramp(2.6, 0.6, level.sub(1).abs()).mul(edge(level));
     color = mix(wall(1.6).mul(0.16), water, edge(level)).add(vec3(0.55, 0.8, 0.85).mul(shine));
-    halo = smoothstep(1.55, 1, r).mul(0.62);
+    halo = ramp(1.55, 1, r).mul(0.62);
   } else if (type === 'void') {
-    const low = smoothstep(-0.5, 1, d.y.div(half)),
-      rim = smoothstep(0.86, 0.99, rise).mul(low).mul(0.22);
+    const low = ramp(-0.5, 1, d.y.div(half)),
+      rim = ramp(0.86, 0.99, rise).mul(low).mul(0.22);
     color = wall(1.8)
       .mul(low.mul(0.42).add(0.05))
-      .mul(smoothstep(1.02, 0.7, dip));
+      .mul(ramp(1.02, 0.7, dip));
     color = color.add(vec3(0.95, 0.72, 0.48).mul(rim));
   } else {
     const ore = (
       texture(art.get(type) ?? art.get('hard')!, p.mul(vec2(1, -1)).div(vec2(256, 128))) as Node
     ).rgb;
     /* выступает из стены: верхний левый край ловит солнце, нижний в тени */
-    const sun = smoothstep(0.78, 1.02, dip.mul(-1).add(rise).add(0.85)).mul(smoothstep(0.6, 1, r));
-    color = ore.mul(mix(float(0.62), float(1.12), smoothstep(1, 0.6, r))).add(
+    const sun = ramp(0.78, 1.02, dip.mul(-1).add(rise).add(0.85)).mul(ramp(0.6, 1, r));
+    color = ore.mul(mix(float(0.62), float(1.12), ramp(1, 0.6, r))).add(
       ore
         .mul(vec3(1, 0.85, 0.62))
         .mul(sun)
@@ -75,7 +73,7 @@ const makeSkin = (type: string) => {
     const pulse = time.mul(1.6).sin().mul(0.1).add(0.5);
     color = color.mul(aim.mul(pulse).add(1));
     /* вокруг тела порода пропитана тем же цветом */
-    const stain = smoothstep(1.5, 1, r.add(noise(44).b.sub(0.5).mul(0.9)));
+    const stain = ramp(1.5, 1, r.add(noise(44).b.sub(0.5).mul(0.9)));
     outside = mix(outside, ore.mul(0.55), stain.mul(0.8));
     halo = halo.max(stain.mul(0.62));
   }
@@ -128,9 +126,9 @@ export const buildCrack = (
     off: Node = attribute('off', 'float'),
     along: Node = attribute('along', 'float');
   const m = off.add(noise(120).b.sub(0.5).mul(22)).abs(),
-    core = smoothstep(4.2, 2, m),
-    rim = smoothstep(17, 7, m.add(noise(26).r.sub(0.5).mul(12)));
-  const fade = truth ? opened() : smoothstep(130, 45, along);
+    core = ramp(4.2, 2, m),
+    rim = ramp(17, 7, m.add(noise(26).r.sub(0.5).mul(12)));
+  const fade = truth ? opened() : ramp(130, 45, along);
   const mesh = new THREE.Mesh(
     geometry,
     material(mix(vec3(0.045, 0.032, 0.026), vec3(0.004), core), rim.mul(0.72).max(core).mul(fade)),

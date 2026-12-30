@@ -2,8 +2,8 @@
    ?still в адресе останавливает движение: так снимаются образцы */
 import * as THREE from 'three/webgpu';
 import { quiet, time } from './art';
+import { keepInside, SKY, viewOf } from './frame';
 
-const SKY = 430;
 export const STILL = new URLSearchParams(location.search).has('still');
 
 export interface Stage {
@@ -20,7 +20,12 @@ export interface Stage {
 }
 
 export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGPURenderer({
+    canvas,
+    antialias: true,
+    /* рисуем через WebGL 2: он есть везде и проверен. WebGPU включается для пробы: ?webgpu */
+    forceWebGL: !new URLSearchParams(location.search).has('webgpu'),
+  });
   await renderer.init();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#1a1512');
@@ -28,7 +33,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   camera.position.z = 100;
   camera.near = 0.1;
   camera.far = 200;
-  const size = { width: 1, wide: 1, tall: 1 };
+  const size = { width: 0, wide: 1, tall: 1 };
   let x = 0,
     aim = 0,
     hush = 0,
@@ -43,11 +48,9 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     camera.bottom = SKY - size.tall;
     camera.updateProjectionMatrix();
   };
-  const clamp = (v: number) => {
-    const free = Math.max(0, size.width - size.wide) / 2;
-    return Math.min(size.width / 2 + free, Math.max(size.width / 2 - free, v));
-  };
+  const clamp = (v: number) => keepInside(v, size.width, size.wide);
   const frame = (dt: number) => {
+    if (!size.width) return; /* окна ещё нет */
     time.value = STILL ? 0 : time.value + dt;
     x = STILL ? aim : x + (aim - x) * Math.min(1, dt * 9);
     quiet.value = STILL ? hush : quiet.value + (hush - quiet.value) * Math.min(1, dt * 4);
@@ -74,17 +77,12 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     scene,
     render: () => STILL && frame(0),
     resize(width, depth, footer) {
+      const v = viewOf(width, depth, footer, innerWidth, innerHeight);
+      if (!v) return;
       renderer.setPixelRatio(Math.min(2, devicePixelRatio));
       renderer.setSize(innerWidth, innerHeight, false);
-      const first = size.width === 1;
-      size.tall = (SKY + depth) / (1 - footer / innerHeight);
-      size.wide = (size.tall * innerWidth) / innerHeight;
-      if (size.wide > width) {
-        /* очень широкий экран: карта во всю ширину, низ обрезан не больше запаса */
-        size.wide = width;
-        size.tall = (width * innerHeight) / innerWidth;
-      }
-      size.width = width;
+      const first = !size.width;
+      Object.assign(size, v, { width });
       aim = clamp(first ? width / 2 : aim);
       if (first) x = aim;
     },
