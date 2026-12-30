@@ -35,6 +35,7 @@ test('мод меняет только то, что назвал', () => {
     tone: { mag: '#111111', grav: '#222222' },
     name: {},
     hint: { ip: 'как было' },
+    word: {},
     icon: {},
     sound: {},
   } as unknown as Skin;

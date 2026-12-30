@@ -18,6 +18,8 @@ export interface Skin {
   tone: Record<ToolId, string>;
   name: PerTool<string>;
   hint: PerTool<string>;
+  /* остальные слова на экране */
+  word: Record<string, string>;
   icon: Record<string, string>;
   sound: PerTool<() => void>;
 }

@@ -1,14 +1,14 @@
 /* сейсмика: виброгрузовик бьёт плитой, волна уходит вниз, от каждой линии возвращается эхо.
-   Эхо строится только по линиям из показания: чего прибор не увидел, того и волна не выдаст */
+   Эхо строится только по линиям из показания и у самой границы гаснет: место смотрят на графике */
 import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, uniform, vec3 } from 'three/tsl';
 import { ORDER, ramp, time, type Node } from '../art';
 import { add, clamp01, dust, glow, row, slab, spread, sprite, type Survey } from './kit';
 
-export const SPEED = 1380; /* сколько метров проходит волна за всю сцену */
+const SPEED = 1380; /* сколько метров проходит волна за всю сцену */
 const DEEP = 1000,
   HITS = [0.1, 0.2, 0.3];
-export const waveAt = (p: number) => Math.max(0, (p - HITS[0]) / 0.86) * SPEED;
+const waveAt = (p: number) => Math.max(0, (p - HITS[0]) / 0.86) * SPEED;
 
 export const seismic: Survey = (s, o) => {
   const group = new THREE.Group(),
@@ -37,7 +37,7 @@ export const seismic: Survey = (s, o) => {
   }
   const power = ring
     .mul(amp)
-    .mul(ramp(0, 10, cap))
+    .mul(ramp(0, 170, cap))
     .mul(ramp(0, 90, side))
     .mul(ramp(SPEED, 200, front).mul(0.7).add(0.3))
     .mul(alive);

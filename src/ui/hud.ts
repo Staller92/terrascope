@@ -10,7 +10,11 @@ export interface HudState {
   message: string;
   graph: boolean;
   layers: { id: ToolId; name: string; value: string; on: boolean; active: boolean }[];
-  tools: { id: Pick; name: string; price: string; pressed: boolean; disabled: boolean }[];
+  /* приборы стоят по роли: где искать, что искать, на какой глубине */
+  groups: {
+    title: string;
+    tools: { id: Pick; name: string; price: string; pressed: boolean; disabled: boolean }[];
+  }[];
 }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
   const e = document.createElement(tag);
@@ -96,20 +100,31 @@ export const createHud = (
       c.button.classList.toggle('active', l.active);
     }
   };
+  const button = (t: HudState['groups'][number]['tools'][number]) => {
+    const b = el('button', t.id === 'drill' || t.id === 'next' ? 'main' : ''),
+      words = el('span');
+    if (t.id in skin().tone) b.style.setProperty('--tone', skin().tone[t.id as ToolId]);
+    words.append(el('b', '', t.name));
+    if (t.price) words.append(el('small', '', t.price));
+    if (skin().icon[t.id]) b.append(icon(t.id));
+    b.append(words);
+    b.disabled = t.disabled;
+    b.setAttribute('aria-pressed', String(t.pressed));
+    b.onclick = () => on.pick(t.id);
+    return b;
+  };
   const drawTools = (s: HudState) =>
     tools.replaceChildren(
-      ...s.tools.map((t) => {
-        const b = el('button', t.id === 'drill' || t.id === 'next' ? 'main' : ''),
-          words = el('span');
-        if (t.id in skin().tone) b.style.setProperty('--tone', skin().tone[t.id as ToolId]);
-        words.append(el('b', '', t.name));
-        if (t.price) words.append(el('small', '', t.price));
-        if (skin().icon[t.id]) b.append(icon(t.id));
-        b.append(words);
-        b.disabled = t.disabled;
-        b.setAttribute('aria-pressed', String(t.pressed));
-        b.onclick = () => on.pick(t.id);
-        return b;
+      ...s.groups.map((g) => {
+        const box = el('div', 'group');
+        box.style.setProperty('--n', String(g.tools.length));
+        box.setAttribute('role', 'group');
+        if (g.title) {
+          box.setAttribute('aria-label', g.title);
+          box.append(el('p', '', g.title));
+        }
+        box.append(...g.tools.map(button));
+        return box;
       }),
     );
   return {

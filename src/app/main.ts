@@ -32,7 +32,12 @@ const nameOf = (id: ToolId) => skin().name[id] ?? TOOLS[id].n;
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
 /* каротаж автор убрал: в игре его нет ни на кнопках, ни в сессии */
-const KIT: ToolId[] = ['mag', 'grav', 'cur', 'ip', 'snd', 'soil', 'rad'];
+const ROLES: { word: string; ids: ToolId[] }[] = [
+  { word: 'where', ids: ['mag', 'grav'] },
+  { word: 'what', ids: ['soil', 'rad'] },
+  { word: 'deep', ids: ['cur', 'ip', 'snd'] },
+];
+const KIT = ROLES.flatMap((r) => r.ids);
 const UNDER = new Set<ToolId>(['cur', 'ip', 'snd']);
 const stage = await createStage(canvas),
   show = createShow(stage);
@@ -62,25 +67,38 @@ const state = (): HudState => {
       on: !show.hidden.has(id),
       active: tool === id,
     })),
-    tools:
+    groups:
       play || busy
         ? [
-            ...KIT.map((id) => ({
-              id,
-              name: nameOf(id),
-              price: `$${session.price(id)}`,
-              pressed: tool === id,
-              disabled: busy || money < session.price(id),
+            ...ROLES.map((r) => ({
+              title: skin().word[r.word],
+              tools: r.ids.map((id) => ({
+                id,
+                name: nameOf(id),
+                price: `$${session.price(id)}`,
+                pressed: tool === id,
+                disabled: busy || money < session.price(id),
+              })),
             })),
             {
-              id: 'drill' as const,
-              name: 'Бурить',
-              price: '',
-              pressed: tool === 'drill',
-              disabled: busy,
+              title: skin().word.check,
+              tools: [
+                {
+                  id: 'drill',
+                  name: 'Бурить',
+                  price: '',
+                  pressed: tool === 'drill',
+                  disabled: busy,
+                },
+              ],
             },
           ]
-        : [{ id: 'next', name: 'Дальше', price: '', pressed: false, disabled: false }],
+        : [
+            {
+              title: '',
+              tools: [{ id: 'next', name: 'Дальше', price: '', pressed: false, disabled: false }],
+            },
+          ],
   };
 };
 const draw = () => {

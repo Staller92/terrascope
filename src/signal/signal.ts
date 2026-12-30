@@ -1,8 +1,16 @@
 /* ═══ СИГНАЛ ═══ правило автора: съёмка показывает измеренный сигнал, а не место руды.
    Стоит между правилами и всеми, кто смотрит: и экран, и робот получают одно и то же.
-   ERT и IP расплываются тем сильнее, чем глубже. Сейсмика не обводит тело, а даёт одно эхо с хвостами */
+   ERT и IP расплываются тем сильнее, чем глубже, и до дна не достают. Сейсмика не обводит тело, а даёт одно эхо с хвостами */
 import { noise2d } from '../core/math';
 import type { Reading, Session, ToolId } from '../core/types';
+
+/* на какой глубине прибор вообще слышит, метры от поверхности. Порядок автора: ERT мельче
+   всех, IP чуть глубже, сейсмика до дна. Его числа под карту 2–3 км, эти пересчитаны под наши 920 м */
+export const REACH: Partial<Record<ToolId, [number, number]>> = {
+  cur: [50, 600],
+  ip: [50, 700],
+  snd: [100, 3000],
+};
 
 /* насколько расплывается точка на глубине d, метры */
 export const BLUR = {
@@ -81,16 +89,18 @@ const echo = (o: Reading, ground: (x: number) => number): Reading => {
     ),
     drop = new Set<Line>(),
     tails: Line[] = [];
+  /* две стороны одного тела сходятся концами и вбок, и по глубине. У соседних пластов глубина разная */
+  const joined = (a: Line, b: Line) =>
+    [0, -1].every((k) => {
+      const [x, y] = a.p.at(k)!,
+        [u, v] = b.p.at(k)!;
+      return Math.abs(x - u) < 34 && Math.abs(y - v) < 60;
+    });
   for (const a of arcs)
-    for (const b of arcs) {
-      if (a === b || drop.has(a) || drop.has(b)) continue;
-      const [a0, a1] = span(a),
-        [b0, b1] = span(b);
-      /* две стороны одного тела начинаются и кончаются почти в одном месте */
-      if (Math.abs(a0 - b0) < 34 && Math.abs(a1 - b1) < 34) drop.add(a.s >= b.s ? b : a);
-    }
+    for (const b of arcs)
+      if (a !== b && !drop.has(a) && !drop.has(b) && joined(a, b)) drop.add(a.s >= b.s ? b : a);
   for (const l of arcs) {
-    const twin = arcs.some((q) => q !== l && drop.has(q) && Math.abs(span(q)[0] - span(l)[0]) < 34);
+    const twin = arcs.some((q) => q !== l && drop.has(q) && joined(q, l));
     if (drop.has(l) || !twin) continue;
     for (const end of [0, l.p.length - 1]) {
       const [x0, y0] = l.p[end],
@@ -108,9 +118,39 @@ const echo = (o: Reading, ground: (x: number) => number): Reading => {
   return { ...o, lines: [...lines.filter((l) => !drop.has(l)), ...tails] };
 };
 
+/* глубже и мельче своего предела прибор молчит, у самого предела ответ слабеет */
+const within = (o: Reading): Reading => {
+  const [from, to] = REACH[o.id]!,
+    v = (o.v as Float32Array).map((q, i) => {
+      const d = Math.floor(i / o.nx) * o.st;
+      if (d < from || d > to) return NaN;
+      return q * Math.min(1, (d - from) / 40 + 0.3, (to - d) / 90 + 0.25);
+    });
+  return { ...o, v };
+};
+/* третьим числом у точки идёт глубина от поверхности: графику рельеф знать не нужно */
+const deeper = (o: Reading, ground: (x: number) => number): Reading => {
+  const from = REACH.snd![0],
+    lines: Line[] = [];
+  for (const l of o.lines as Line[]) {
+    let p: number[][] = [];
+    const flush = () => {
+      if (p.length > 3) lines.push({ ...l, p });
+      p = [];
+    };
+    for (const [x, y] of l.p) {
+      const d = y - ground(x);
+      if (d >= from) p.push([x, y, d]);
+      else flush();
+    }
+    flush();
+  }
+  return { ...o, lines };
+};
+
 export const toSignal = (o: Reading, s: Pick<Session, 'seed' | 'ground'>): Reading => {
-  if (o.id === 'cur' || o.id === 'ip') return smear(o, o.id, s.seed);
-  if (o.id === 'snd') return echo(o, s.ground);
+  if (o.id === 'cur' || o.id === 'ip') return within(smear(o, o.id, s.seed));
+  if (o.id === 'snd') return deeper(echo(o, s.ground), s.ground);
   return o;
 };
 

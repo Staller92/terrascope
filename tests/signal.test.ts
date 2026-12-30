@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { OreId, Reading, Session } from '../src/core/types';
 import { cloneConfig } from '../src/core/config';
 import { createSession } from '../src/core/session';
-import { listenTo } from '../src/signal/signal';
+import { listenTo, REACH } from '../src/signal/signal';
 
 const quiet = () => {
   const cfg = cloneConfig();
@@ -60,8 +60,13 @@ test('сейсмика не обводит тело: двух сторон с о
       for (const a of arcs)
         for (const b of arcs)
           if (a !== b)
+            /* стороны тела сходятся концами. У двух пластов концы на разной глубине */
             expect(
-              Math.abs(a.p[0][0] - b.p[0][0]) < 20 && Math.abs(a.p.at(-1)[0] - b.p.at(-1)[0]) < 20,
+              [0, -1].every(
+                (k) =>
+                  Math.abs(a.p.at(k)[0] - b.p.at(k)[0]) < 20 &&
+                  Math.abs(a.p.at(k)[1] - b.p.at(k)[1]) < 50,
+              ),
             ).toBe(false);
     }
 });
@@ -72,4 +77,19 @@ test('экран и робот получают один и тот же сигн
     raw = createSession({ seed: 12, mineral: 'copper', cfg: quiet() }).measure('ip', 1500)!;
   expect(s.readings).toEqual([o]);
   expect(Array.from(o.v as Float32Array)).not.toEqual(Array.from(raw.v as Float32Array));
+});
+
+test('глубже своего предела прибор молчит', () => {
+  const s = open('copper', 12);
+  for (const id of ['cur', 'ip'] as const) {
+    const o = s.measure(id, 1500)!,
+      [from, to] = REACH[id]!;
+    o.v.forEach((v: number, i: number) => {
+      const d = Math.floor(i / o.nx) * o.st;
+      if (d < from || d > to) expect(v).toBeNaN();
+    });
+  }
+  const top = REACH.snd![0];
+  for (const l of s.measure('snd', 1500)!.lines)
+    for (const [x, y] of l.p) expect(y - s.ground(x)).toBeGreaterThanOrEqual(top);
 });

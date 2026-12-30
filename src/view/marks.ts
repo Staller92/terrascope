@@ -1,4 +1,4 @@
-/* что остаётся под землёй после съёмки. Только то, что пришло из сессии.
+/* что остаётся на земле после съёмки. Только то, что пришло из сессии.
    shown идёт от 0 до 1, пока прибор работает: след проявляется вместе со сценой */
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, positionWorld, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
@@ -8,7 +8,6 @@ import { material, noise, ORDER, ramp, time, type Node } from './art';
 import { ribbon } from './ribbon';
 import { ELEMENTS } from './survey/gamma';
 import { soilStep } from './survey/soil';
-import { waveAt } from './survey/seismic';
 
 const rgb = (hex: string) => {
   const c = new THREE.Color(hex);
@@ -24,124 +23,6 @@ export interface Layer {
   group: THREE.Group;
   show: (p: number) => void;
 }
-
-/* ERT и IP: широкое размытое пятно сигнала. Это не тело, а место, где земля отвечает иначе.
-   ERT проявляется сверху вниз вслед за током, IP вспыхивает после выключения и медленно гаснет до ровного */
-const field = (s: Session, o: Reading): Layer => {
-  const ip = o.id === 'ip',
-    half = THREE.DataUtils.toHalfFloat,
-    data = new Uint16Array(o.v.length * 4);
-  for (let i = 0; i < o.v.length; i++) {
-    const ok = Number.isFinite(o.v[i]);
-    data.set([half(ok ? o.v[i] : 0), half(ok ? 1 : 0), 0, half(1)], i * 4);
-  }
-  const t = new THREE.DataTexture(data, o.nx, o.ny, THREE.RGBAFormat, THREE.HalfFloatType);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  const wide = (o.nx - 1) * o.st,
-    tall = (o.ny - 1) * o.st,
-    g = new THREE.PlaneGeometry(wide, tall, 80, 1),
-    p = g.attributes.position;
-  for (let i = 0; i < p.count; i++)
-    p.setY(i, p.getY(i) - tall / 2 - s.ground(p.getX(i) + o.gx + wide / 2));
-  const front: Node = uniform(1e4),
-    flash: Node = uniform(0),
-    born: Node = uniform(1),
-    at = vec2(uv().x, uv().y.oneMinus()),
-    /* край пятна плывёт: у сигнала нет чёткой границы */
-    drift = vec2(noise(210, positionWorld.xy.add(time.mul(3))).r, noise(170).g)
-      .sub(0.5)
-      .mul(0.05),
-    cell: Node = texture(
-      t,
-      at
-        .add(drift)
-        .mul(vec2(1 - 1 / o.nx, 1 - 1 / o.ny))
-        .add(vec2(0.5 / o.nx, 0.5 / o.ny)),
-    ),
-    v = cell.r,
-    a = v.abs(),
-    deep = at.y.mul(tall),
-    /* по краям съёмка достаёт мельче: там сигнал сходит на нет, а не обрывается */
-    reach = float(o.half + 17)
-      .sub(positionWorld.x.sub(uniform(o.x)).abs())
-      .mul(2.4)
-      .sub(deep),
-    seen = ramp(0.2, 0.9, cell.g)
-      .mul(ramp(-20, 130, reach))
-      .mul(ramp(1, 0.86, at.y));
-  let color: Node, alpha: Node;
-  if (ip) {
-    const grain = noise(34).r.mul(0.6).add(noise(13).b.mul(0.4)),
-      k = ramp(0.06, 0.62, a),
-      breath = time.mul(0.9).sin().mul(0.05).add(0.95);
-    color = mix(vec3(0.42, 0.03, 0.34), vec3(1, 0.34, 0.8), k.mul(0.8).add(grain.mul(0.35))).add(
-      flash.mul(0.7).mul(k),
-    );
-    alpha = k
-      .mul(0.5)
-      .mul(grain.mul(0.9).add(0.5))
-      .mul(breath)
-      .add(flash.mul(k).mul(0.5))
-      .mul(born);
-  } else {
-    const step = a.mul(5),
-      ring = step.fract().sub(0.5).abs().sub(0.5).abs().div(step.fwidth().max(0.001)),
-      contour = ramp(1.5, 0.2, ring).mul(ramp(0.17, 0.24, a)),
-      cold = mix(vec3(0.02, 0.3, 0.74), vec3(0.32, 0.88, 1), ramp(0.15, 0.7, a)),
-      warm = mix(vec3(0.62, 0.15, 0.02), vec3(1, 0.62, 0.2), ramp(0.15, 0.7, a)),
-      hot = ramp(90, 0, front.sub(deep)).mul(ramp(0.05, 0.3, a));
-    color = mix(warm, cold, ramp(-0.03, 0.03, v))
-      .add(contour.mul(0.1))
-      .add(hot.mul(0.5));
-    alpha = ramp(0.08, 0.6, a)
-      .mul(0.62)
-      .add(contour.mul(0.16))
-      .add(hot.mul(0.25))
-      .mul(ramp(0, 26, front.sub(deep)));
-  }
-  const m = put(g, material(color, alpha.min(1).mul(seen)), ORDER.field + (ip ? 1 : 0));
-  m.position.x = o.gx + wide / 2;
-  const group = new THREE.Group();
-  group.add(m);
-  return {
-    group,
-    show(q) {
-      front.value = q >= 1 ? 1e4 : Math.max(0, (q - 0.2) / 0.74) * tall;
-      const after = Math.min(1, Math.max(0, (q - 0.57) / 0.43));
-      born.value = Math.min(1, after * 6);
-      flash.value = q < 0.57 ? 0 : (1 - after) ** 1.5;
-    },
-  };
-};
-
-/* сейсмика: линия загорается, когда до неё доходит волна */
-const echoes = (s: Session, o: Reading): Layer => {
-  const group = new THREE.Group(),
-    front: Node = uniform(1e4),
-    src: Node = vec2(uniform(o.x), uniform(-s.ground(o.x)));
-  const d: Node = (attribute('off', 'float') as Node).abs(),
-    amp: Node = attribute('amp', 'float'),
-    gone = front.sub(positionWorld.xy.distance(src)),
-    lit = ramp(150, 0, gone).mul(ramp(-4, 4, gone)),
-    core = ramp(1.5, 0, d.sub(amp.mul(1.3).add(0.7)));
-  const m = material(
-    mix(vec3(0.003, 0.007, 0.012), vec3(0.86, 0.93, 1).mul(amp.mul(0.45).add(0.6)).add(lit), core),
-    core
-      .mul(amp.mul(0.7).add(0.3))
-      .max(ramp(11, 2, d).mul(0.55))
-      .max(lit.mul(ramp(20, 0, d)))
-      .mul(ramp(-4, 6, gone)),
-  );
-  for (const l of o.lines) {
-    if (l.s <= 0.15) continue;
-    const { geometry } = ribbon(l.p, 20),
-      n = geometry.attributes.position.count;
-    geometry.setAttribute('amp', new THREE.BufferAttribute(new Float32Array(n).fill(l.s), 1));
-    group.add(put(geometry, m, ORDER.mark));
-  }
-  return { group, show: (p) => (front.value = p >= 1 ? 1e4 : waveAt(p)) };
-};
 
 /* геохимия: пузырьки с почвой над точками. Цвет и размер это во сколько раз следов больше обычного */
 const HOT = ['#9fb08a', '#dfe65a', '#ffb636', '#ff5f36'];
@@ -230,11 +111,9 @@ const strip = (s: Session, o: Reading): Layer => {
   return { group, show: (p) => (front.value = p >= 1 ? 1e5 : a - 60 + (b - a + 120) * p) };
 };
 
-/* основные следы. Магнитка и гравика под землёй ничего не рисуют: их ответ это кривая на графике */
+/* основные следы на поверхности. Под землёй не остаётся ничего: слово автора, ERT и сейсмика
+   «видят объект», их место на графике. Там же магнитка, гравика и IP */
 export const TRACES: Partial<Record<ToolId, (s: Session, o: Reading) => Layer>> = {
-  cur: field,
-  ip: field,
-  snd: echoes,
   soil: vials,
   rad: strip,
 };

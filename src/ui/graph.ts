@@ -1,15 +1,14 @@
-/* общий график: все кривые на одной оси с картой. Ноль у всех один, это обычный уровень,
+/* общий график: разрезы ERT, IP и сейсмики, а поверх них кривые, всё на одной оси с картой. Ноль у всех один, это обычный уровень,
    а размах у каждой кривой свой: важно, где она выше соседей, а не сколько в ней единиц */
 import type { Reading, ToolId } from '../core/types';
 import { skin } from '../skins/skin';
 import { CURVES, pick, profile, topElement } from './profile';
+import { drawDepths, drawSection, isSection, SECTIONS } from './section';
 
 /* меньше этого размаха кривая не растягивается: шум не должен выглядеть находкой */
 const LEAST: Partial<Record<ToolId, number>> = {
   mag: 90,
   grav: 0.16,
-  cur: 0.7,
-  ip: 0.7,
   soil: 2,
   rad: 2,
 };
@@ -63,6 +62,24 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
       unit = (bottom - top) * zero,
       Y = (id: ToolId, v: number) => Math.min(bottom, y0 - unit * share(id, v));
 
+    const maps = g.readings.filter((o) => isSection(o) && !g.hidden.has(o.id));
+    for (const id of SECTIONS)
+      for (const o of maps) {
+        if (o.id !== id) continue;
+        /* выбранный прибор в полную силу, остальные тише */
+        const calm = g.active && g.active !== id && maps.length + seen.length > 1;
+        cx.save();
+        drawSection(cx, o, {
+          X,
+          top,
+          bottom,
+          part: g.part,
+          tone: skin().tone[o.id],
+          power: calm ? 0.5 : 1,
+        });
+        cx.restore();
+      }
+
     /* сетка метров */
     cx.font = FONT;
     cx.textAlign = 'center';
@@ -75,8 +92,11 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
       cx.fillStyle = 'rgba(255,240,220,.62)';
       if (q > 24 && q < W - 30) cx.fillText(`${x} м`, q, H - 6);
     }
-    cx.fillStyle = 'rgba(255,240,220,.42)';
-    cx.fillRect(0, y0, W, 1);
+    if (maps.length) drawDepths(cx, W, top, bottom);
+    if (seen.length) {
+      cx.fillStyle = 'rgba(255,240,220,.42)';
+      cx.fillRect(0, y0, W, 1);
+    }
 
     cx.lineJoin = cx.lineCap = 'round';
     for (const id of [...CURVES].sort((a, b) => +(a === g.active) - +(b === g.active)))
@@ -149,12 +169,6 @@ export const createGraph = (canvas: HTMLCanvasElement) => {
         cx.globalAlpha = 1;
       }
 
-    if (!all.length) {
-      cx.fillStyle = 'rgba(255,240,220,.62)';
-      cx.textAlign = 'center';
-      cx.font = '500 13px system-ui, sans-serif';
-      cx.fillText('Сейсмика рисует прямо в земле', W / 2, (top + bottom) / 2);
-    }
     if (g.cursor === null) return;
     const done = g.readings.filter((o) => g.part(o) >= 1);
     const c = X(g.cursor);

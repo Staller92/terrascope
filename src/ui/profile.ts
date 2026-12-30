@@ -1,9 +1,9 @@
 /* показание превращается в кривую: место и насколько больше обычного.
-   Картинки ERT и IP сжимаются до силы ответа в столбце и глубин, между которыми он держится */
+   У ERT и IP на графике разрез, а отсюда берётся подпись: сила ответа в столбце и глубины */
 import type { Reading, ToolId } from '../core/types';
 
 /* порядок слоёв на графике снизу вверх */
-export const CURVES: ToolId[] = ['soil', 'rad', 'cur', 'ip', 'grav', 'mag'];
+export const CURVES: ToolId[] = ['soil', 'rad', 'grav', 'mag'];
 const made = new WeakMap<Reading, number[][]>();
 export const profile = (o: Reading): number[][] => {
   if (!made.has(o)) made.set(o, build(o));
@@ -63,8 +63,22 @@ const times = (v: number) => '×' + (v + 1).toFixed(1).replace('.', ',');
 /* глубину прибор знает только примерно, поэтому это всегда промежуток */
 const depths = (a: number, b: number) =>
   `${Math.floor(a / 50) * 50}–${Math.max(Math.floor(a / 50) * 50 + 50, Math.ceil(b / 50) * 50)} м`;
+/* на каких глубинах вернулось заметное эхо. Округлено до 50 м: точнее по волне не скажешь */
+const echoes = (readings: Reading[], x: number) => {
+  const o = readings.findLast((q) => q.id === 'snd' && x >= q.a && x <= q.b);
+  if (!o) return '';
+  const found = new Set<number>();
+  for (const l of o.lines as { s: number; p: number[][] }[]) {
+    if (l.s < 0.32 || x < l.p[0][0] || x > l.p[l.p.length - 1][0]) continue;
+    const q = l.p.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a));
+    found.add(Math.round(q[2] / 50) * 50);
+  }
+  const list = [...found].sort((a, b) => a - b).slice(0, 4);
+  return list.length ? `эхо ≈ ${list.join(', ')} м` : 'эха нет';
+};
 /* то же самое словами: для подписи слоя под курсором */
 export const say = (readings: Reading[], id: ToolId, x: number | null) => {
+  if (id === 'snd') return x === null ? '' : echoes(readings, x);
   const q = x === null ? null : pick(readings, id, x);
   if (!q) return '';
   const v = q[1];

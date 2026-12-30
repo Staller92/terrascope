@@ -26,14 +26,8 @@ export const createShow = (stage: Stage) => {
   const pipes: ReturnType<typeof buildPipe>[] = [];
   let finds: Promise<void> | undefined;
   stage.onFrame(() => land?.follow(stage.center()));
-  /* порода приглушается, только пока на ней лежит хоть одна картинка */
   const settle = () => {
-    let on = false;
-    for (const [o, l] of layers) {
-      l.group.visible = !hidden.has(o.id);
-      on ||= l.group.visible && (o.id === 'cur' || o.id === 'ip' || o.id === 'snd');
-    }
-    stage.calm(on ? 1 : 0);
+    for (const [o, l] of layers) l.group.visible = !hidden.has(o.id);
   };
 
   const clear = () => {
@@ -92,6 +86,8 @@ export const createShow = (stage: Stage) => {
         up: 300 - g,
         deep: g + (under ? 830 : 340),
       });
+      /* пока ток или волна идут вглубь, порода чуть тише, чтобы их было видно */
+      stage.calm(under ? 1 : 0);
       const chase = 2 * o.half > stage.reach() * 0.96;
       const mine = stage.tween(act.seconds, (p) => {
         act.step(p);
@@ -110,6 +106,7 @@ export const createShow = (stage: Stage) => {
       if (work === mine) {
         work = null;
         stage.visit(null);
+        stage.calm(0);
       }
     },
     hurry: () => work?.finish(),

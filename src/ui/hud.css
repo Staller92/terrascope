@@ -185,7 +185,7 @@ footer.open .layers {
 #graph {
   display: none;
   width: calc(100% + 24px);
-  height: clamp(96px, 17vh, 170px);
+  height: clamp(136px, 24vh, 240px);
   margin: 0 -12px 8px;
   pointer-events: auto;
   touch-action: none;
@@ -248,10 +248,29 @@ footer.open #graph {
   grid-template-columns: minmax(200px, 320px);
   justify-content: center;
 }
+.group {
+  grid-column: span var(--n);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: inherit;
+  row-gap: 3px;
+}
+.group p {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 2px;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+#tools:has(> :only-child) .group {
+  grid-column: auto;
+}
 @media (max-width: 1080px) {
   #tools {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px 6px;
   }
   #tools button {
     min-height: 46px;
