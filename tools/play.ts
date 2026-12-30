@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { planWarnings, READ, WARNING_TEXT } from '../src/core/read';
 import { createSession } from '../src/core/session';
+import { listenTo } from '../src/signal/signal';
 import type { OreId, Reading, ToolId, WellPlan } from '../src/core/types';
 import { ORES } from '../src/content/ores';
 import { ROCKS } from '../src/content/rocks';
@@ -27,7 +28,7 @@ if (cmd === 'new') {
   }
   save = JSON.parse(readFileSync(FILE, 'utf8'));
 }
-const g = createSession({ seed: save.seed, mineral: save.ore });
+const g = listenTo(createSession({ seed: save.seed, mineral: save.ore }));
 const planOf = ([x0, x, d, bx, by]: number[]): WellPlan => ({
   x0,
   end: { x, y: g.ground(x) + d },

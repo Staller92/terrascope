@@ -16,6 +16,9 @@ const SCENES = [
     tools: ['Гравика', 'ERT', 'IP', 'Сейсмика'],
   },
   { id: 'found', url: '?still&seed=12&ore=copper', drill: true },
+  { id: 'work-mag', url: '?still&at=0.52&seed=12&ore=iron', tools: ['Магнитка'] },
+  { id: 'work-ert', url: '?still&at=0.6&seed=12&ore=copper&task=2', tools: ['ERT'] },
+  { id: 'work-seismic', url: '?still&at=0.45&seed=12&ore=copper&task=2', tools: ['Сейсмика'] },
   { id: 'hazards', url: '?still&seed=21&ore=uranium&task=3', drill: true },
 ];
 /* браузер из окружения Claude, если Playwright своего не нашёл */
@@ -44,7 +47,10 @@ for (const [size, [width, height]] of Object.entries(SIZES))
     await page.goto(`http://localhost:5199/${scene.url}`);
     await page.waitForSelector('html[data-ready]');
     for (const name of scene.tools ?? []) {
-      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+      await page
+        .locator('#tools')
+        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .click();
       await page.mouse.click(width / 2, height * 0.45);
     }
     if (scene.drill) {

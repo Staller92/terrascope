@@ -1,21 +1,36 @@
-/* ═══ СЦЕНА ═══ камера, прокрутка и кадры. Метры карты: x вправо, глубина вниз.
+/* ═══ СЦЕНА ═══ камера, прокрутка, приближение и кадры. Метры карты: x вправо, глубина вниз.
    ?still в адресе останавливает движение: так снимаются образцы */
 import * as THREE from 'three/webgpu';
 import { quiet, time } from './art';
-import { keepInside, SKY, viewOf } from './frame';
+import { keepInside, SKY, viewOf, zoomAt, type Eye, type View } from './frame';
 
-export const STILL = new URLSearchParams(location.search).has('still');
+const query = new URLSearchParams(location.search);
+export const STILL = query.has('still');
+/* ?still&at=0.5 замирает посреди сцены прибора или бурения */
+const POSE = +(query.get('at') ?? 1);
 
+export interface Tween {
+  finish: () => void;
+  done: Promise<void>;
+}
 export interface Stage {
   scene: THREE.Scene;
   render: () => void;
   resize: (width: number, depth: number, footer: number) => void;
   toWorld: (px: number, py: number) => { x: number; y: number };
+  toScreen: (x: number, y: number) => { x: number; y: number };
   look: (x: number) => void;
-  drag: (px: number) => void;
+  home: () => void;
+  drag: (px: number, py: number) => void;
+  zoom: (k: number, px: number, py: number) => void;
   center: () => number;
+  span: () => number;
+  /* сколько метров по ширине будет видно, когда камера доедет */
+  reach: () => number;
   onFrame: (f: (dt: number) => void) => void;
-  tween: (seconds: number, f: (t: number) => void) => Promise<void>;
+  tween: (seconds: number, f: (t: number) => void) => Tween;
+  /* подъехать к месту съёмки: сколько метров вокруг показать. null возвращает, как было */
+  visit: (v: { x: number; wide: number; up: number; deep: number } | null) => void;
   calm: (v: number) => void;
 }
 
@@ -24,7 +39,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     canvas,
     antialias: true,
     /* рисуем через WebGL 2: он есть везде и проверен. WebGPU включается для пробы: ?webgpu */
-    forceWebGL: !new URLSearchParams(location.search).has('webgpu'),
+    forceWebGL: !query.has('webgpu'),
   });
   await renderer.init();
   const scene = new THREE.Scene();
@@ -33,27 +48,25 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   camera.position.z = 100;
   camera.near = 0.1;
   camera.far = 200;
-  const size = { width: 0, wide: 1, tall: 1 };
-  let x = 0,
-    aim = 0,
+  const map = { width: 0, depth: 0, clear: 1 };
+  /* now то, что видно, aim то, куда плавно едем */
+  let now: Eye & View = { x: 0, top: SKY, z: 1, wide: 1, tall: 1 },
+    aim: Eye & View = { ...now },
     hush = 0,
-    last = 0;
+    last = 0,
+    back: Eye | null = null;
   const each: ((dt: number) => void)[] = [],
     tweens = new Set<{ t: number; seconds: number; f: (t: number) => void; done: () => void }>();
 
-  const place = () => {
-    camera.left = x - size.wide / 2;
-    camera.right = x + size.wide / 2;
-    camera.top = SKY;
-    camera.bottom = SKY - size.tall;
-    camera.updateProjectionMatrix();
+  const point = (e: Eye) => {
+    aim = { ...aim, ...keepInside(e, map.width, map.depth, aim, map.clear) };
   };
-  const clamp = (v: number) => keepInside(v, size.width, size.wide);
   const frame = (dt: number) => {
-    if (!size.width) return; /* окна ещё нет */
-    time.value = STILL ? 0 : time.value + dt;
-    x = STILL ? aim : x + (aim - x) * Math.min(1, dt * 9);
-    quiet.value = STILL ? hush : quiet.value + (hush - quiet.value) * Math.min(1, dt * 4);
+    if (!map.width) return; /* окна ещё нет */
+    if (!STILL) time.value += dt;
+    const k = STILL ? 1 : Math.min(1, dt * 9);
+    for (const q of ['x', 'top', 'z', 'wide', 'tall'] as const) now[q] += (aim[q] - now[q]) * k;
+    quiet.value += (hush - quiet.value) * (STILL ? 1 : Math.min(1, dt * 4));
     for (const w of [...tweens]) {
       w.t = Math.min(1, w.t + dt / w.seconds);
       w.f(w.t);
@@ -62,14 +75,19 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
         w.done();
       }
     }
-    place();
+    const wide = now.wide / now.z;
+    camera.left = now.x - wide / 2;
+    camera.right = now.x + wide / 2;
+    camera.top = now.top;
+    camera.bottom = now.top - now.tall / now.z;
+    camera.updateProjectionMatrix();
     for (const f of each) f(dt);
     renderer.render(scene, camera);
   };
   if (!STILL)
-    renderer.setAnimationLoop((now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-      last = now;
+    renderer.setAnimationLoop((t: number) => {
+      const dt = Math.min(0.1, (t - last) / 1000 || 0.016);
+      last = t;
       frame(dt);
     });
 
@@ -81,23 +99,65 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       if (!v) return;
       renderer.setPixelRatio(Math.min(2, devicePixelRatio));
       renderer.setSize(innerWidth, innerHeight, false);
-      const first = !size.width;
-      Object.assign(size, v, { width });
-      aim = clamp(first ? width / 2 : aim);
-      if (first) x = aim;
+      const first = !map.width;
+      Object.assign(map, { width, depth, clear: 1 - Math.min(0.6, footer / innerHeight) });
+      Object.assign(aim, v);
+      point(first ? { x: width / 2, top: SKY, z: 1 } : aim);
+      if (first) now = { ...aim };
     },
     toWorld: (px, py) => ({
-      x: camera.left + (px / innerWidth) * size.wide,
-      y: -(camera.top - (py / innerHeight) * size.tall),
+      x: now.x + (px / innerWidth - 0.5) * (now.wide / now.z),
+      y: -(now.top - (py / innerHeight) * (now.tall / now.z)),
     }),
-    look: (v) => (aim = clamp(v)),
-    drag: (px) => (aim = clamp(aim - (px / innerWidth) * size.wide)),
-    center: () => x,
+    toScreen: (x, y) => ({
+      x: ((x - now.x) / (now.wide / now.z) + 0.5) * innerWidth,
+      y: ((now.top + y) / (now.tall / now.z)) * innerHeight,
+    }),
+    look: (x) => point({ ...aim, x }),
+    home: () => {
+      back = null;
+      point({ x: map.width / 2, top: SKY, z: 1 });
+    },
+    drag: (px, py) => {
+      back = null; /* игрок сам взялся за карту: больше не возвращаем */
+      point({
+        ...aim,
+        x: aim.x - (px / innerWidth) * (aim.wide / aim.z),
+        top: aim.top + (py / innerHeight) * (aim.tall / aim.z),
+      });
+    },
+    zoom: (k, px, py) => {
+      back = null;
+      point(zoomAt(aim, aim, k, px / innerWidth, py / innerHeight));
+    },
+    visit(v) {
+      if (!v) {
+        if (back) point(back);
+        back = null;
+        return;
+      }
+      back ??= { x: aim.x, top: aim.top, z: aim.z };
+      /* на узком экране место съёмки не должно уехать за край, когда камера вернётся */
+      if (Math.abs(v.x - back.x) > (0.28 * aim.wide) / back.z) back.x = v.x;
+      const z = Math.max(1, Math.min(aim.wide / v.wide, (aim.tall * map.clear) / (v.up + v.deep)));
+      point({ x: v.x, z, top: v.up });
+    },
+    center: () => now.x,
+    span: () => now.wide / now.z,
+    reach: () => aim.wide / aim.z,
     onFrame: (f) => each.push(f),
-    tween: (seconds, f) =>
-      STILL
-        ? (f(1), Promise.resolve())
-        : new Promise((done) => tweens.add({ t: 0, seconds, f, done })),
+    tween(seconds, f) {
+      if (STILL) {
+        time.value = 3.3;
+        f(POSE);
+        return { finish: () => f(1), done: POSE < 1 ? new Promise(() => {}) : Promise.resolve() };
+      }
+      let end = () => {};
+      const done = new Promise<void>((r) => (end = r)),
+        w = { t: 0, seconds, f, done: end };
+      tweens.add(w);
+      return { finish: () => (w.t = 1), done };
+    },
     calm: (v) => (hush = v),
   };
 };

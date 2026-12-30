@@ -1,12 +1,14 @@
 /* собирает кадр: пейзаж, земля, приборы, скважина, раскрытие. Правил не знает, получает готовое */
 import * as THREE from 'three/webgpu';
-import type { Hole, Reading, Session, World } from '../core/types';
+import type { Hole, Reading, Session, ToolId, World } from '../core/types';
 import { lamp, opening, time } from './art';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
-import { buildReading } from './marks';
-import type { Stage } from './stage';
+import { createGhost } from './ghost';
+import { buildLayer, type Layer } from './marks';
+import type { Stage, Tween } from './stage';
 import { buildRegion, buildTruth, loadRocks } from './strata';
+import { loadGear, SURVEYS } from './survey';
 import { buildPipe, buildRig, loadRig, pointAt } from './well';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -15,10 +17,23 @@ export const createShow = (stage: Stage) => {
   let session: Session;
   let land: ReturnType<typeof buildLand> | undefined;
   let rig: THREE.Mesh | undefined;
-  let readings = new THREE.Group();
+  const layers = new Map<Reading, Layer>(),
+    parts = new Map<Reading, number>(),
+    hidden = new Set<ToolId>();
+  const ghost = createGhost();
+  let work: Tween | null = null;
   const pipes: ReturnType<typeof buildPipe>[] = [];
   let finds: Promise<void> | undefined;
   stage.onFrame(() => land?.follow(stage.center()));
+  /* порода приглушается, только пока на ней лежит хоть одна картинка */
+  const settle = () => {
+    let on = false;
+    for (const [o, l] of layers) {
+      l.group.visible = !hidden.has(o.id);
+      on ||= l.group.visible && (o.id === 'cur' || o.id === 'ip' || o.id === 'snd');
+    }
+    stage.calm(on ? 1 : 0);
+  };
 
   const clear = () => {
     stage.scene.traverse((o) => {
@@ -33,7 +48,7 @@ export const createShow = (stage: Stage) => {
   return {
     /* породы и пейзаж нужны сразу, руды догружаются, пока игрок думает */
     async load() {
-      await Promise.all([loadRocks(), loadLand(), loadRig()]);
+      await Promise.all([loadRocks(), loadLand(), loadRig(), loadGear()]);
       finds = loadBodies();
     },
     begin(s: Session) {
@@ -41,7 +56,10 @@ export const createShow = (stage: Stage) => {
       clear();
       pipes.length = 0;
       rig = undefined;
-      readings = new THREE.Group();
+      layers.clear();
+      parts.clear();
+      hidden.clear();
+      work = null;
       opening.r.value = 0;
       lamp.power.value = 0;
       stage.calm(0);
@@ -50,13 +68,58 @@ export const createShow = (stage: Stage) => {
         land.group,
         buildRegion(s),
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
-        readings,
+        ghost.build(s),
       );
     },
-    read(o: Reading) {
-      readings.add(buildReading(session, o));
-      stage.calm(1);
+    /* прибор работает: сцена живёт пару секунд, след под землёй остаётся */
+    async read(o: Reading) {
+      work?.finish();
+      const layer = buildLayer(session, o),
+        act = SURVEYS[o.id]!(session, o);
+      layers.set(o, layer);
+      hidden.delete(o.id);
+      layer.show(0);
+      act.step(0);
+      stage.scene.add(layer.group, act.group);
+      settle();
+      /* если прибор берёт шире экрана, камера едет за ним */
+      const under = o.id === 'cur' || o.id === 'ip' || o.id === 'snd',
+        g = session.ground(o.x);
+      stage.visit({
+        x: o.x,
+        wide: 2 * o.half + 240,
+        up: 300 - g,
+        deep: g + (under ? 830 : 340),
+      });
+      const chase = 2 * o.half > stage.reach() * 0.96;
+      const mine = stage.tween(act.seconds, (p) => {
+        act.step(p);
+        layer.show(p);
+        parts.set(o, p);
+        if (chase && p < 1) stage.look(act.where(p));
+      });
+      work = mine;
+      await mine.done;
+      stage.scene.remove(act.group);
+      act.group.traverse((m) => {
+        if (!(m instanceof THREE.Mesh)) return;
+        m.geometry.dispose();
+        if (!(m.material as THREE.Material).userData.keep) (m.material as THREE.Material).dispose();
+      });
+      if (work === mine) {
+        work = null;
+        stage.visit(null);
+      }
     },
+    hurry: () => work?.finish(),
+    working: () => !!work,
+    part: (o: Reading) => parts.get(o) ?? 0,
+    hidden,
+    toggle(id: ToolId) {
+      if (!hidden.delete(id)) hidden.add(id);
+      settle();
+    },
+    ghost: ghost.aim,
     /* бур идёт вниз с лампой, труба растёт за ним */
     async drill(h: Hole) {
       for (const p of pipes) p.fresh.value = 0;
@@ -86,8 +149,8 @@ export const createShow = (stage: Stage) => {
         ),
         buildBodies(world),
       );
-      stage.calm(0);
-      readings.visible = false;
+      for (const o of layers.keys()) hidden.add(o.id);
+      settle();
       await stage.tween(2.6, (t) => {
         opening.r.value = 60 + 4200 * t * t;
         /* у находки остаётся тёплый свет */

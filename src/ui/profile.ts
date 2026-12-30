@@ -1,0 +1,91 @@
+/* показание превращается в кривую: место и насколько больше обычного.
+   Картинки ERT и IP сжимаются до силы ответа в столбце и глубин, между которыми он держится */
+import type { Reading, ToolId } from '../core/types';
+
+/* порядок слоёв на графике снизу вверх */
+export const CURVES: ToolId[] = ['soil', 'rad', 'cur', 'ip', 'grav', 'mag'];
+const made = new WeakMap<Reading, number[][]>();
+export const profile = (o: Reading): number[][] => {
+  if (!made.has(o)) made.set(o, build(o));
+  return made.get(o)!;
+};
+const build = (o: Reading): number[][] => {
+  if (o.id === 'mag' || o.id === 'grav') return o.pts;
+  if (o.id === 'soil' || o.id === 'rad')
+    return o.pts.map((p: number[]) => [p[0], ...p.slice(1).map((v) => v - 1)]);
+  if (o.id !== 'cur' && o.id !== 'ip') return [];
+  const line: number[][] = [];
+  for (let i = 0; i < o.nx; i++) {
+    let best = 0,
+      from = 0,
+      to = 0,
+      seen = 0;
+    for (let j = 3; j < o.ny; j++) {
+      const v = o.v[j * o.nx + i];
+      if (v !== v) continue;
+      seen++;
+      if (Math.abs(v) > Math.abs(best)) best = v;
+    }
+    for (let j = 3; j < o.ny; j++)
+      if (o.v[j * o.nx + i] / best > 0.68) {
+        from ||= j * o.st;
+        to = j * o.st;
+      }
+    if (seen > 9) line.push([o.gx + i * o.st, Math.abs(best) < 0.2 ? best * 0.5 : best, from, to]);
+  }
+  return line;
+};
+
+/* что прибор показал в этом месте. Берём последний снимок, который его накрыл */
+export const pick = (readings: Reading[], id: ToolId, x: number): number[] | null => {
+  for (let i = readings.length - 1; i >= 0; i--) {
+    const o = readings[i];
+    if (o.id !== id) continue;
+    let best: number[] | null = null,
+      near = 26;
+    for (const p of profile(o)) {
+      const d = Math.abs(p[0] - x);
+      if (d < near) {
+        near = d;
+        best = p;
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+};
+/* какой элемент выше всех */
+export const topElement = (p: number[]) =>
+  p.slice(1).reduce((b, v, i) => (v > p[1 + b] ? i : b), 0);
+
+const sign = (v: number, t: string) => (v > 0 ? '+' : v < 0 ? '−' : '') + t;
+const times = (v: number) => '×' + (v + 1).toFixed(1).replace('.', ',');
+/* глубину прибор знает только примерно, поэтому это всегда промежуток */
+const depths = (a: number, b: number) =>
+  `${Math.floor(a / 50) * 50}–${Math.max(Math.floor(a / 50) * 50 + 50, Math.ceil(b / 50) * 50)} м`;
+/* то же самое словами: для подписи слоя под курсором */
+export const say = (readings: Reading[], id: ToolId, x: number | null) => {
+  const q = x === null ? null : pick(readings, id, x);
+  if (!q) return '';
+  const v = q[1];
+  switch (id) {
+    case 'mag':
+      return sign(Math.round(v), `${Math.abs(Math.round(v))} нТл`);
+    case 'grav':
+      return sign(Math.round(v * 100), `${Math.abs(v).toFixed(2).replace('.', ',')} мГал`);
+    case 'cur':
+      return Math.abs(v) < 0.2
+        ? 'обычно'
+        : `${v > 0 ? 'проводит' : 'не проводит'}, ${depths(q[2], q[3])}`;
+    case 'ip':
+      return v < 0.17 ? 'нет заряда' : `заряд, ${depths(q[2], q[3])}`;
+    case 'soil':
+      return v < 0.45 ? 'пусто' : times(v);
+    case 'rad': {
+      const k = topElement(q);
+      return q[k + 1] < 0.4 ? 'обычно' : `${['уран', 'торий', 'калий'][k]} ${times(q[k + 1])}`;
+    }
+    default:
+      return '';
+  }
+};

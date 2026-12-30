@@ -6,9 +6,15 @@ import type { OreId, Session, ToolId } from '../core/types';
 import { ORES } from '../content/ores';
 import { FIRST_TASKS } from '../content/tasks';
 import { TOOLS } from '../content/tools';
-import { createHud } from '../ui/hud';
+import { listenTo } from '../signal/signal';
+import { createGraph } from '../ui/graph';
+import { createHud, type HudState } from '../ui/hud';
+import { TONE } from '../ui/icons';
+import { say } from '../ui/profile';
+import { isMute, scan, setMute, tick, wake } from '../ui/sound';
 import { createShow } from '../view/show';
 import { createStage } from '../view/stage';
+import { listen } from './input';
 
 /* игра не запустилась: игрок видит причину, а не пустой экран */
 const trouble = (e: unknown) => {
@@ -21,6 +27,15 @@ addEventListener('unhandledrejection', (e) => trouble(e.reason));
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
+/* каротаж автор убрал: в игре его нет ни на кнопках, ни в сессии */
+const KIT: ToolId[] = ['mag', 'grav', 'cur', 'ip', 'snd', 'soil', 'rad'];
+const UNDER = new Set<ToolId>(['cur', 'ip', 'snd']);
+/* подсказки под новый вид сигнала: в списке приборов под замком ещё старые слова */
+const HINT: Partial<Record<ToolId, string>> = {
+  ip: 'Облако там, где земля держит заряд: руда с сульфидами или графит. Вода не держит',
+  cur: 'Голубое проводит ток, рыжее не проводит. Чем глубже, тем размытее',
+  snd: 'Светлые линии: границы пород и эхо от чего-то твёрдого',
+};
 const stage = await createStage(canvas),
   show = createShow(stage);
 let task = +(query.get('task') ?? 0);
@@ -28,59 +43,151 @@ let session: Session;
 let tool: ToolId | 'drill' | null = null;
 let message = '';
 let busy = false;
+let cursor: number | null = null;
 
-const draw = () => {
-  const { mineral, state, money } = session,
+const state = (): HudState => {
+  const { mineral, money, readings } = session,
     ore = ORES[mineral],
-    play = state === 'play';
-  hud({
+    play = session.state === 'play',
+    /* пока прибор не закончил, подпись молчит */
+    done = readings.filter((o) => show.part(o) >= 1);
+  return {
     title: `Найди ${ore.what}`,
     hint: `${ore.look}, ${ore.habit}.`,
     money: `$${money}`,
     message,
+    graph: readings.length > 0,
+    layers: KIT.filter((id) => readings.some((o) => o.id === id)).map((id) => ({
+      id,
+      name: TOOLS[id].n,
+      value: say(done, id, cursor),
+      on: !show.hidden.has(id),
+      active: tool === id,
+    })),
     tools:
       play || busy
         ? [
-            ...session.tools.map((id) => ({
+            ...KIT.map((id) => ({
               id,
-              label: `${TOOLS[id].n} $${session.price(id)}`,
+              name: TOOLS[id].n,
+              price: `$${session.price(id)}`,
               pressed: tool === id,
-              disabled:
-                busy || money < session.price(id) || (id === 'log' && !session.holes.length),
+              disabled: busy || money < session.price(id),
             })),
-            { id: 'drill' as const, label: 'Бурить', pressed: tool === 'drill', disabled: busy },
+            {
+              id: 'drill' as const,
+              name: 'Бурить',
+              price: '',
+              pressed: tool === 'drill',
+              disabled: busy,
+            },
           ]
-        : [{ id: 'next', label: 'Дальше', pressed: true, disabled: false }],
-  });
+        : [{ id: 'next', name: 'Дальше', price: '', pressed: false, disabled: false }],
+  };
+};
+const draw = () => {
+  hud.draw(state());
   stage.render();
 };
-const fit = () =>
-  stage.resize(session.W, session.D, root.querySelector('footer')!.getBoundingClientRect().height);
+const fit = () => stage.resize(session.W, session.D, hud.footer.getBoundingClientRect().height);
 const start = () => {
   const t = FIRST_TASKS[task % FIRST_TASKS.length],
     cfg = cloneConfig();
   Object.assign(cfg.map, t.c);
-  session = createSession({
-    seed: +(query.get('seed') ?? Date.now() % 1e6),
-    mineral: (query.get('ore') as OreId) ?? t.m,
-    cfg,
-  });
+  /* участок каждый раз новый: его зерно случайное, а недра знает только сессия.
+     Экран получает не место руды, а измеренный сигнал */
+  session = listenTo(
+    createSession({
+      seed: +(query.get('seed') ?? Math.floor(Math.random() * 1e6)),
+      mineral: (query.get('ore') as OreId) ?? t.m,
+      cfg,
+      tools: KIT,
+    }),
+  );
   tool = null;
-  message = 'Выбери прибор и нажми на землю. Карту можно тянуть вбок';
+  cursor = null;
+  message = 'Выбери прибор и нажми на землю';
   show.begin(session);
-  stage.look(session.W / 2);
   draw();
   fit();
+  stage.home();
   stage.render();
 };
-const hud = createHud(root, (id) => {
-  if (id === 'next') {
-    task++;
-    return start();
-  }
-  tool = tool === id ? null : id;
-  message = id === 'drill' ? 'Нажми под землёй, куда должен прийти бур' : TOOLS[id].hint;
-  draw();
+
+const point = (x: number | null) => {
+  cursor = x === null ? null : Math.min(session.W, Math.max(0, x));
+  hud.peek(state());
+  aim();
+  stage.render();
+};
+/* пока прибор выбран, под курсором видно, какой участок он возьмёт */
+const aim = () => {
+  const id = tool === 'drill' ? null : tool;
+  /* место уже снято: предпросмотр не мешает смотреть на ответ */
+  const seen = session.readings.some((o) => o.id === id && Math.abs(o.x - (cursor ?? 0)) < 60);
+  show.ghost(
+    id && cursor !== null && !seen && session.state === 'play' && !busy && !show.working()
+      ? {
+          x: Math.round(cursor / 10) * 10,
+          half: session.half(id),
+          under: UNDER.has(id),
+          tone: TONE[id],
+        }
+      : null,
+  );
+};
+const hud = createHud(root, {
+  pick(id) {
+    wake();
+    tick();
+    if (id === 'next') {
+      task++;
+      return start();
+    }
+    tool = tool === id ? null : id;
+    message = !tool
+      ? 'Выбери прибор и нажми на землю'
+      : id === 'drill'
+        ? 'Нажми под землёй, куда должен прийти бур'
+        : (HINT[id] ?? TOOLS[id].hint);
+    aim();
+    draw();
+  },
+  layer(id) {
+    show.toggle(id);
+    draw();
+  },
+  sound() {
+    wake();
+    setMute(!isMute());
+    return isMute();
+  },
+});
+const graph = createGraph(hud.graph);
+/* график, курсор и метки глубины едут вместе с камерой */
+stage.onFrame(() => {
+  if (!session) return;
+  const span = stage.span(),
+    x = stage.center(),
+    floor = hud.footer.getBoundingClientRect().top;
+  if (session.readings.length)
+    graph({
+      readings: session.readings,
+      part: show.part,
+      hidden: show.hidden,
+      active: tool === 'drill' ? null : tool,
+      left: x - span / 2,
+      span,
+      width: session.W,
+      cursor,
+    });
+  hud.overlay(
+    cursor === null || !session.readings.length
+      ? null
+      : stage.toScreen(cursor, session.ground(cursor)),
+    floor,
+    (d) => stage.toScreen(x + span / 2, session.ground(Math.min(session.W, x + span / 2)) + d).y,
+  );
 });
 
 const drill = async (x: number, y: number) => {
@@ -90,6 +197,7 @@ const drill = async (x: number, y: number) => {
     message = 'Не хватает денег на эту скважину';
     return draw();
   }
+  show.hurry();
   busy = true;
   message = 'Бурим';
   draw();
@@ -106,53 +214,37 @@ const drill = async (x: number, y: number) => {
   if (world) await show.reveal(world, { x: tx, y: ty });
   draw();
 };
-const tap = (px: number, py: number) => {
-  const p = stage.toWorld(px, py);
-  if (busy || session.state !== 'play' || !tool || p.x < 0 || p.x > session.W) return;
-  if (tool === 'drill') return void drill(p.x, p.y);
-  const o = session.measure(tool, p.x, p.y);
-  if (o) show.read(o);
-  draw();
-};
-
-/* короткое нажатие это действие, протяжка двигает карту */
-let hold: { x: number; from: number; moved: boolean } | null = null;
-canvas.onpointerdown = (e) => {
-  hold = { x: e.clientX, from: e.clientX, moved: false };
-  canvas.setPointerCapture(e.pointerId);
-};
-canvas.onpointermove = (e) => {
-  if (!hold) return;
-  hold.moved ||= Math.abs(e.clientX - hold.from) > 8;
-  if (hold.moved) stage.drag(e.clientX - hold.x);
-  hold.x = e.clientX;
-  stage.render();
-};
-canvas.onpointerup = (e) => {
-  if (hold && !hold.moved) tap(e.clientX, e.clientY);
-  hold = null;
-};
-canvas.onpointercancel = () => (hold = null);
-canvas.addEventListener(
-  'wheel',
-  (e) => {
-    e.preventDefault();
-    stage.drag(-(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY));
-    stage.render();
+listen(canvas, stage, {
+  hover: (px) => point(px === null ? null : stage.toWorld(px, 0).x),
+  tap(px, py) {
+    const p = stage.toWorld(px, py);
+    point(p.x);
+    if (busy || session.state !== 'play' || !tool || p.x < 0 || p.x > session.W) return;
+    if (tool === 'drill') return void drill(p.x, p.y);
+    const o = session.measure(tool, p.x, p.y);
+    if (!o) message = 'На этот прибор уже не хватает денег';
+    else {
+      scan(tool);
+      const done = show.read(o);
+      aim();
+      void done.then(() => {
+        aim();
+        draw();
+      });
+    }
+    draw();
   },
-  { passive: false },
-);
-addEventListener('keydown', (e) => {
-  const d = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
-  if (d) stage.drag(d * innerWidth * 0.12);
-  stage.render();
 });
-/* следим за самим холстом: панель, в которой открыта игра, меняет размер и без события resize */
-new ResizeObserver(() => {
+/* по графику тоже можно вести пальцем: курсор один на землю и на график */
+hud.graph.onpointermove = hud.graph.onpointerdown = (e) => point(stage.toWorld(e.clientX, 0).x);
+/* следим за холстом и за панелью: они меняют размер и без события resize */
+const watch = new ResizeObserver(() => {
   if (!session) return;
   fit();
   stage.render();
-}).observe(canvas);
+});
+watch.observe(canvas);
+watch.observe(hud.footer);
 
 await show.load();
 start();

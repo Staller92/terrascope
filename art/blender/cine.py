@@ -92,6 +92,24 @@ def misty(m, cx, half, dist, tint=0.0):
     return m
 
 
+def tube(p, radius, m, sides=14):
+    p, radius = np.asarray(p, float), np.broadcast_to(radius, len(p))
+    t = np.gradient(p, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    n = np.cross(t, [0.05, 1, 0.02])
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    b, a = np.cross(t, n), np.arange(sides) / sides * 2 * np.pi
+    v = (p[:, None] + (n[:, None] * np.cos(a)[None, :, None] + b[:, None] * np.sin(a)[None, :, None]) * radius[:, None, None]).reshape(-1, 3)
+    f = [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for i in range(len(p) - 1) for j in range(sides)]
+    return solid('труба', v, f + [tuple(range(sides))[::-1], tuple(range(len(v) - sides, len(v)))], m, True)
+
+
+def box(c, size, m):
+    c, h = np.array(c), np.array(size) / 2
+    v = [c + h * [i, j, k] for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+    return solid('ящик', v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m)
+
+
 def sun(frm, color, power):
     s = bpy.data.lights.new('солнце', 'SUN')
     s.color, s.energy, s.angle = hx(color), power, 0.02
