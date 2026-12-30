@@ -9,8 +9,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #10151b;
-  color: #f2efe8;
+  background: #17110d;
+  color: #fff6e8;
   font:
     16px/1.35 system-ui,
     sans-serif;
@@ -34,7 +34,11 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 14px 18px 40px;
+  text-shadow: 0 1px 10px #1a2430cc;
+  background:
+    radial-gradient(ellipse 560px 150px at 0 0, #1b2836b8, transparent),
+    radial-gradient(ellipse 200px 90px at 100% 0, #1b283680, transparent);
 }
 #hud header b {
   font-size: 22px;
@@ -44,9 +48,11 @@ body {
   max-width: 46ch;
 }
 #hud footer {
-  padding: 10px 12px 14px;
+  padding: 8px 12px 12px;
   display: grid;
   gap: 8px;
+  background: #14100df0;
+  border-top: 1px solid #ffdca31f;
 }
 #hud footer p {
   margin: 0;
@@ -61,10 +67,13 @@ body {
 #tools button {
   min-height: 48px;
   border-radius: 10px;
-  border: 1px solid #ffffff3a;
-  background: #1b232c;
+  border: 1px solid #ffdca333;
+  background: #2a221c;
   color: inherit;
   font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  padding: 4px;
   cursor: pointer;
 }
 #tools button[aria-pressed='true'] {
@@ -75,4 +84,17 @@ body {
 #tools button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+/* одна кнопка не растягивается на весь экран */
+#tools:has(> :only-child) {
+  grid-template-columns: minmax(200px, 320px);
+  justify-content: center;
+}
+#wait {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: #17110d;
 }

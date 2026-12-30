@@ -23,6 +23,7 @@
 | `src/ui` | надписи и кнопки | правил игры |
 | `src/app` | склеивает всё вместе | всего остального |
 | `art/blender` | скрипты, из которых получаются модели и картинки | ручных .blend как источника |
+| `public` | готовые картинки из `art/blender` | ручной правки: меняем скрипт и запускаем его |
 | `art/refs` | образцы вида, выбранные автором | |
 | `prototype` | прежняя играбельная версия, только смотреть | правок |
 
@@ -39,7 +40,7 @@ npm run shots                       снимки экранов и сравне�
 npm run lab -- map.decoys=3         роботы: как сейчас против варианта
 npm run play -- new copper 12       слепая игра в консоли
 npm run world -- copper 12          карта для Blender
-python3 art/blender/slice.py day art/out/day.png 1280 32
+python3 art/blender/rocks.py clay    одна порода, список в docs/style.md
 npm run lock -- <имя> "<слова автора>" <файлы>
 ```
 

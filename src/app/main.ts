@@ -1,4 +1,4 @@
-/* ═══ СЕРАЯ КОРОБКА ═══ новая картинка на новом ядре. Играть можно, красоты ещё нет.
+/* ═══ ИГРА ═══ склеивает правила, картинку и кнопки.
    Полная прежняя версия лежит в prototype/terrascope-2.html */
 import { cloneConfig } from '../core/config';
 import { createSession } from '../core/session';
@@ -7,17 +7,19 @@ import { ORES } from '../content/ores';
 import { FIRST_TASKS } from '../content/tasks';
 import { TOOLS } from '../content/tools';
 import { createHud } from '../ui/hud';
-import { buildHole, buildReading } from '../view/marks';
+import { createShow } from '../view/show';
 import { createStage } from '../view/stage';
-import { buildBodies, buildStrata } from '../view/strata';
 
 const query = new URLSearchParams(location.search);
-const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
-const stage = await createStage(canvas);
-let task = 0;
+const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
+  root = document.querySelector<HTMLElement>('#hud')!;
+const stage = await createStage(canvas),
+  show = createShow(stage);
+let task = +(query.get('task') ?? 0);
 let session: Session;
 let tool: ToolId | 'drill' | null = null;
 let message = '';
+let busy = false;
 
 const draw = () => {
   const { mineral, state, money } = session,
@@ -28,20 +30,24 @@ const draw = () => {
     hint: `${ore.look}, ${ore.habit}.`,
     money: `$${money}`,
     message,
-    tools: play
-      ? [
-          ...session.tools.map((id) => ({
-            id,
-            label: `${TOOLS[id].n} $${session.price(id)}`,
-            pressed: tool === id,
-            disabled: money < session.price(id) || (id === 'log' && !session.holes.length),
-          })),
-          { id: 'drill' as const, label: 'Бурить', pressed: tool === 'drill', disabled: false },
-        ]
-      : [{ id: 'next', label: 'Дальше', pressed: true, disabled: false }],
+    tools:
+      play || busy
+        ? [
+            ...session.tools.map((id) => ({
+              id,
+              label: `${TOOLS[id].n} $${session.price(id)}`,
+              pressed: tool === id,
+              disabled:
+                busy || money < session.price(id) || (id === 'log' && !session.holes.length),
+            })),
+            { id: 'drill' as const, label: 'Бурить', pressed: tool === 'drill', disabled: busy },
+          ]
+        : [{ id: 'next', label: 'Дальше', pressed: true, disabled: false }],
   });
   stage.render();
 };
+const fit = () =>
+  stage.resize(session.W, session.D, root.querySelector('footer')!.getBoundingClientRect().height);
 const start = () => {
   const t = FIRST_TASKS[task % FIRST_TASKS.length],
     cfg = cloneConfig();
@@ -52,23 +58,14 @@ const start = () => {
     cfg,
   });
   tool = null;
-  message = 'Выбери прибор и нажми на карту';
-  stage.scene.clear();
-  stage.scene.add(buildStrata(session.regional, session.W, session.D));
-  stage.resize(session.W, session.D);
+  message = 'Выбери прибор и нажми на землю. Карту можно тянуть вбок';
+  show.begin(session);
+  stage.look(session.W / 2);
   draw();
+  fit();
+  stage.render();
 };
-const finish = () => {
-  const world = session.reveal();
-  if (!world) return;
-  stage.scene.clear();
-  stage.scene.add(
-    buildStrata(world.layer, session.W, session.D),
-    buildBodies(world.bodies),
-    ...session.holes.map(buildHole),
-  );
-};
-const hud = createHud(document.querySelector('#hud')!, (id) => {
+const hud = createHud(root, (id) => {
   if (id === 'next') {
     task++;
     return start();
@@ -77,34 +74,79 @@ const hud = createHud(document.querySelector('#hud')!, (id) => {
   message = id === 'drill' ? 'Нажми под землёй, куда должен прийти бур' : TOOLS[id].hint;
   draw();
 });
-canvas.onpointerup = (e) => {
-  const p = stage.toWorld(e.clientX, e.clientY);
-  if (session.state !== 'play' || !tool || p.x < 0 || p.x > session.W) return;
-  if (tool === 'drill') {
-    if (p.y < session.ground(p.x) + 60) return;
-    const h = session.drill({ x0: p.x, end: { x: p.x, y: Math.min(p.y, session.D - 8) } });
-    if (!h) message = 'Не хватает денег на эту скважину';
-    else {
-      stage.scene.add(buildHole(h));
-      message =
-        h.end === 'hit'
-          ? `Нашли! Точность ${Math.round(h.acc * 100)} %`
-          : h.near
-            ? 'Пусто, но руда рядом'
-            : 'Пусто';
-    }
-  } else {
-    const o = session.measure(tool, p.x, p.y);
-    if (o) stage.scene.add(buildReading(session, o));
+
+const drill = async (x: number, y: number) => {
+  if (y < session.ground(x) + 60) return;
+  const h = session.drill({ x0: x, end: { x, y: Math.min(y, session.D - 8) } });
+  if (!h) {
+    message = 'Не хватает денег на эту скважину';
+    return draw();
   }
-  finish();
+  busy = true;
+  message = 'Бурим';
+  draw();
+  await show.drill(h);
+  message =
+    h.end === 'hit'
+      ? `Нашли! Точность ${Math.round(h.acc * 100)} %`
+      : h.near
+        ? 'Пусто, но руда рядом'
+        : 'Пусто';
+  busy = false;
+  const world = session.reveal();
+  const [tx, ty] = h.pts[h.pts.length - 1];
+  if (world) await show.reveal(world, { x: tx, y: ty });
   draw();
 };
-addEventListener('resize', () => {
-  stage.resize(session.W, session.D);
+const tap = (px: number, py: number) => {
+  const p = stage.toWorld(px, py);
+  if (busy || session.state !== 'play' || !tool || p.x < 0 || p.x > session.W) return;
+  if (tool === 'drill') return void drill(p.x, p.y);
+  const o = session.measure(tool, p.x, p.y);
+  if (o) show.read(o);
   draw();
+};
+
+/* короткое нажатие это действие, протяжка двигает карту */
+let hold: { x: number; from: number; moved: boolean } | null = null;
+canvas.onpointerdown = (e) => {
+  hold = { x: e.clientX, from: e.clientX, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove = (e) => {
+  if (!hold) return;
+  hold.moved ||= Math.abs(e.clientX - hold.from) > 8;
+  if (hold.moved) stage.drag(e.clientX - hold.x);
+  hold.x = e.clientX;
+  stage.render();
+};
+canvas.onpointerup = (e) => {
+  if (hold && !hold.moved) tap(e.clientX, e.clientY);
+  hold = null;
+};
+canvas.onpointercancel = () => (hold = null);
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    stage.drag(-(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY));
+    stage.render();
+  },
+  { passive: false },
+);
+addEventListener('keydown', (e) => {
+  const d = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
+  if (d) stage.drag(d * innerWidth * 0.12);
+  stage.render();
 });
+addEventListener('resize', () => {
+  fit();
+  stage.render();
+});
+
+await show.load();
 start();
+document.querySelector('#wait')!.remove();
 /* для снимков и проверок в браузере */
 if (import.meta.env.DEV)
   Object.assign(window, {
@@ -113,6 +155,7 @@ if (import.meta.env.DEV)
         return session;
       },
       stage,
+      show,
     },
   });
 document.documentElement.dataset.ready = '1';

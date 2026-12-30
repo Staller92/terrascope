@@ -12,9 +12,9 @@ npm run check
 npm run dev
 ```
 
-Blender ставится как модуль Python: `pip install bpy numpy scipy`. Можно и через обычный Blender: `blender -b -P art/blender/slice.py -- day art/out/day.png`.
+Blender ставится как модуль Python: `pip install bpy numpy scipy pillow`. Готовые картинки уже лежат в `public`, Blender нужен, только чтобы их переделать: `python3 art/blender/rocks.py clay`.
 
-Сейчас `npm run dev` показывает серую коробку: новое ядро на новой сцене, без красоты. Прежняя красивая версия открывается двойным щелчком: `prototype/terrascope-2.html`.
+`npm run dev` показывает игру в выбранном виде: пейзаж, породы, приборы, бурение, раскрытие находки. Общий график и план скважины пока только в прежней версии: `prototype/terrascope-2.html`, открывается двойным щелчком.
 
 ## Как работать с Claude Code
 Открой папку, запусти `claude` и вставь первый промпт из `docs/prompts.md`.
