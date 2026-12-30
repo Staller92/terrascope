@@ -1,6 +1,7 @@
 /* общий разрез: место по горизонтали, глубина вниз.
    ERT закрашивает фон от фиолетового (проводит) до жёлтого (не проводит), IP ложится сверху жаром,
    сейсмика белыми линиями, разломы пунктиром там, где их пересекла сейсмика */
+import { METRE } from '../../content/scale';
 import type { Reading } from '../../core/types';
 
 export const DEPTH = 900;
@@ -210,11 +211,12 @@ export const drawDepths = (
 ) => {
   const Y = (d: number) => f.top + (d / DEPTH) * (f.bottom - f.top);
   cx.textAlign = 'right';
-  for (const d of [200, 400, 600, 800]) {
+  for (const v of [500, 1000, 1500, 2000]) {
+    const d = v / METRE;
     cx.fillStyle = 'rgba(8,10,14,.6)';
-    cx.fillRect(W - 58, Y(d) - 8, 45, 16);
+    cx.fillRect(W - 62, Y(d) - 8, 49, 16);
     cx.fillStyle = 'rgba(255,244,228,.82)';
-    cx.fillText(`${d} м`, W - 16, Y(d) + 4);
+    cx.fillText(`${v} м`, W - 16, Y(d) + 4);
     cx.fillRect(W - 10, Y(d), 10, 1);
   }
 };

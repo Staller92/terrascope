@@ -84,7 +84,8 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         cx.textAlign = 'center';
         cx.fillStyle = 'rgba(255,240,220,.7)';
         for (const x of marks)
-          if (X(x) > 24 && X(x) < W - 34) cx.fillText(`${String((x * METRE) / 1000).replace('.', ',')} км`, X(x), l.top + 13);
+          if (X(x) > 24 && X(x) < W - 34)
+            cx.fillText(`${String((x * METRE) / 1000).replace('.', ',')} км`, X(x), l.top + 13);
         continue;
       }
       cx.fillStyle = l.id === 'section' ? '#0b0d14' : '#ffffff08';

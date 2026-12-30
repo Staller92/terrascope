@@ -44,5 +44,5 @@ test('подпись под курсором берёт ту съёмку, чт�
   const deep = shot(0, () => 38, 1),
     shallow = shot(0, () => 15, 0);
   expect(say([deep, shallow], 'ip', 200)).toMatch(/^заряд/);
-  expect(say([shallow], 'ip', 200)).toBe('до 100 м нет заряда');
+  expect(say([shallow], 'ip', 200)).toBe('до 300 м нет заряда');
 });

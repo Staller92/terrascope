@@ -7,7 +7,7 @@ import { ROCKS } from '../content/rocks';
 import { cash, metres, digits } from '../content/scale';
 import { addRelic, addTask, writeJournal, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
-import { drillNoise, sting } from '../ui/drillsound';
+import { drillNoise } from '../ui/drillsound';
 import type { HudState } from '../ui/hud';
 import type { PlanView } from '../ui/plan';
 import type { Show } from '../view/show';
@@ -21,9 +21,7 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const wait = (stage: Stage, s: number) => stage.tween(s, () => {}).done;
 /* как зовут то, что под долотом */
 export const rockName = (c: number | string) =>
-  typeof c === 'number'
-    ? ROCKS[c].n
-    : ((HAZARDS as any)[c]?.n ?? (ORES as any)[c]?.n ?? String(c));
+  typeof c === 'number' ? ROCKS[c].n : ((HAZARDS as any)[c]?.n ?? (ORES as any)[c]?.n ?? String(c));
 
 export const createBoring = (d: {
   stage: Stage;
@@ -31,6 +29,8 @@ export const createBoring = (d: {
   journal: Journal;
   session: () => Session;
   message: (t: string) => void;
+  /* одно слово на весь экран */
+  shout: (t: string) => void;
   draw: () => void;
   relic: (id: RelicId, fresh: boolean, paid: number) => void;
   verdict: (v: {
@@ -106,7 +106,7 @@ export const createBoring = (d: {
       aims = next;
       show.bore.turn(r.kick < before - 1);
       if (r.kick < before - 1) {
-        sting.window();
+        skin().sting.window();
         hold = 0.5;
       }
     }
@@ -139,7 +139,11 @@ export const createBoring = (d: {
         { disabled: !q || S().money < 300 },
       );
     });
-  const lift = () => button('lift', 'Поднять', 'закрыть скважину', () => void finish());
+  const lift = () => button('lift', 'Поднять', 'насовсем', () => void finish());
+  /* изгибы, которые уже прошли, больше не часть плана */
+  const trim = () => {
+    while (aims.length > 1 && aims[0].y < B!.tip.y + 14) aims = aims.slice(1);
+  };
   const rest = () => {
     const r = B!.plan(aims);
     return r.ok ? about(r.cost) : '';
@@ -163,10 +167,11 @@ export const createBoring = (d: {
 
   /* ── события ── */
   const on = (e: BoreEvent) => {
+    trim();
     const ore = ORES[S().mineral];
     switch (e.k) {
       case 'ping': {
-        sting.ping(e.v!);
+        skin().sting.ping(e.v!);
         show.bore.ping();
         const how = e.v! > 0.8 ? 'громкое' : e.v! > 0.5 ? 'ясное' : 'слабое';
         return ask(
@@ -176,7 +181,7 @@ export const createBoring = (d: {
         );
       }
       case 'hard': {
-        sting.hard();
+        skin().sting.hard();
         show.bore.knock();
         const { slab, meter } = S().cfg.drill;
         return ask(
@@ -194,7 +199,7 @@ export const createBoring = (d: {
         );
       }
       case 'water':
-        sting.water();
+        skin().sting.water();
         show.bore.drown();
         return ask(
           `Пласт воды. Скважину залило, откачка ${cash(e.paid ?? 0)}`,
@@ -213,11 +218,11 @@ export const createBoring = (d: {
           ahead(14),
         );
       case 'void':
-        sting.fall();
+        skin().sting.fall();
         show.bore.fall();
         return ask(`Пустота. Бур сорвался, новый стоит ${cash(e.paid ?? 0)}`, null, ahead(14));
       case 'dud':
-        sting.dud();
+        skin().sting.dud();
         return ask(
           e.what === 'graphite'
             ? 'Графит. Ток проводит, блестит, но это не то'
@@ -226,7 +231,7 @@ export const createBoring = (d: {
           null,
         );
       case 'ore':
-        sting.relic();
+        skin().sting.relic();
         hold = 1.4;
         d.message(`Попутно нашли: ${(ORES as any)[e.what!].what}, +${cash(e.paid ?? 0)}`);
         return d.draw();
@@ -234,7 +239,7 @@ export const createBoring = (d: {
         const id = e.what as RelicId,
           fresh = addRelic(d.journal, id);
         writeJournal(d.journal);
-        sting.relic();
+        skin().sting.relic();
         hold = 2.1;
         d.relic(id, fresh, e.paid ?? 0);
         return d.draw();
@@ -245,15 +250,19 @@ export const createBoring = (d: {
         d.message('Деньги кончились');
         return void finish();
       case 'end': {
-        const best = Math.max(0, ...B!.signs.map((q) => q.ore));
-        sting.dud();
+        /* где в керне было гуще всего: это и есть подсказка, куда уходить вбок */
+        const best = B!.signs.reduce((a, q) => (q.ore > a.ore ? q : a), { s: 0, ore: 0, wet: 0 }),
+          late = best.s > B!.s - 40;
+        skin().sting.dud();
         const down = { x: ahead(110).x, y: Math.min(S().D - 14, ahead(110).y) };
         const deeper = B!.plan([down]);
         const at = B!.tip;
         ask(
-          best > 0.12
-            ? `План пройден. В керне вкрапления: ${ore.what} где-то рядом`
-            : 'План пройден, руды нет и следов её нет',
+          best.ore < 0.12
+            ? 'План пройден, руды нет и следов её нет'
+            : late
+              ? `План пройден. В керне вкрапления: ${ore.what} где-то рядом`
+              : `План пройден. Гуще всего вкрапления были на ${digits(metres(best.s))} м`,
           button(
             'go',
             'Глубже',
@@ -264,7 +273,7 @@ export const createBoring = (d: {
           null,
         );
         const near = [-1, 1].map((side) => {
-          const next = [{ x: at.x + side * 85, y: at.y - 6 }],
+          const next = [{ x: at.x + side * 85, y: (late ? at.y : at.y - (B!.s - best.s)) + 4 }],
             r = B!.plan(next);
           return button(
             side < 0 ? 'left' : 'right',
@@ -291,9 +300,9 @@ export const createBoring = (d: {
     drillNoise(0, 0, 0);
     tall = 150;
     await wait(stage, 0.55);
-    sting.win(s.mineral);
+    skin().sting.win(s.mineral);
     show.bore.flare();
-    d.message(`${ORES[s.mineral].n}!`);
+    d.shout(`${ORES[s.mineral].n}!`);
     d.draw();
     await wait(stage, 1.25);
     const holes = s.holes.length + 1,
@@ -302,10 +311,14 @@ export const createBoring = (d: {
     writeJournal(d.journal);
     show.bore.close();
     B = null;
-    stage.follow(null);
     const world = s.reveal()!,
       [x, y] = h.pts[h.pts.length - 1];
-    await show.reveal(world, { x, y });
+    /* сперва видно саму руду, потом камера отъезжает на весь участок */
+    stage.follow({ x, y, tall: 330, at: 0.5 });
+    const open = show.reveal(world, { x, y });
+    await wait(stage, 1.5);
+    stage.rest(x);
+    await open;
     d.message('');
     phase = 'off';
     d.verdict({
@@ -328,9 +341,10 @@ export const createBoring = (d: {
     drillNoise(0, 0, 0);
     b.lift();
     show.bore.close();
+    const at = b.pts[0][0];
     B = null;
-    stage.follow(null);
-    sting.lift();
+    stage.rest(at);
+    skin().sting.lift();
     if (s.state === 'play') {
       phase = 'off';
       d.message('Скважина закрыта. Керн остался на разрезе: он говорит правду');
@@ -372,7 +386,7 @@ export const createBoring = (d: {
         const e = B.go(Math.min(14, pace * dt));
         if (Math.floor(B.s / 46) > tubes) {
           tubes = Math.floor(B.s / 46);
-          sting.joint();
+          skin().sting.joint();
           stage.shake(1.6);
         } else tubes = Math.floor(B.s / 46);
         if (e) on(e);
@@ -380,7 +394,7 @@ export const createBoring = (d: {
     }
     const moving = phase === 'run' && hold <= 0;
     drillNoise(moving ? 1 : phase === 'ask' ? 0.12 : 0, slab ? 1 : pace / 160, warm);
-    const near = 300 - 110 * warm,
+    const near = 270 - 100 * warm,
       size = phase === 'scene' ? tall : phase === 'ask' ? 430 : hold > 0 ? 210 : near;
     if (B)
       stage.follow({
@@ -403,7 +417,7 @@ export const createBoring = (d: {
     tubes = 0;
     hold = 0.8;
     phase = 'run';
-    sting.start();
+    skin().sting.start();
     show.aim(null);
     show.bore.open(b);
     d.message('');
@@ -425,6 +439,10 @@ export const createBoring = (d: {
     },
     get bore() {
       return B;
+    },
+    /* где стоит вышка: вокруг неё показан разрез, пока камера внизу */
+    get home() {
+      return phase === 'run' || phase === 'ask' || phase === 'scene' ? x0 : null;
     },
     get live() {
       return phase === 'run' || phase === 'ask' || phase === 'scene';
@@ -490,9 +508,7 @@ export const createBoring = (d: {
         return null;
       const to = (p: Point) => stage.toScreen(p.x, p.y),
         r = route ?? B!.route,
-        pts = route
-          ? r.pts
-          : [[B!.tip.x, B!.tip.y], ...r.pts.filter((q) => q[1] > B!.tip.y + 4)],
+        pts = route ? r.pts : [[B!.tip.x, B!.tip.y], ...r.pts.filter((q) => q[1] > B!.tip.y + 4)],
         end = aims[aims.length - 1];
       return {
         line: pts.map((q) => stage.toScreen(q[0], q[1])),
@@ -536,6 +552,7 @@ export const createBoring = (d: {
             tools: [
               button('stop', 'Стоп', 'осмотреться', () => {
                 if (phase !== 'run') return;
+                trim();
                 ask(`Стоим на ${depth()} м`, onward(), ahead(90));
               }),
               button(

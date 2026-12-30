@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Hole } from '../core/types';
-import { edge, lamp, material, noise, ORDER, picture, time, type Node, ramp } from './art';
+import { edge, material, noise, ORDER, picture, time, type Node, ramp } from './art';
 import { ribbon } from './ribbon';
 
 /* как снято в art/blender/rig.py: метры кадра, устье и земля в нём */
@@ -19,10 +19,9 @@ export const buildRig = (x: number, ground: number) => {
   return m;
 };
 
-const BIT = 24;
-/* труба растёт до отметки grown. Старые скважины тусклые */
+/* труба растёт до отметки grown. Старые скважины тусклые. Долото рисует src/view/bore/bit.ts */
 export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
-  const { geometry } = ribbon(h.pts, 20);
+  const { geometry } = ribbon(h.pts, 24);
   const grown: Node = uniform(h.s),
     fresh: Node = uniform(1),
     flood: Node = uniform(0);
@@ -32,9 +31,7 @@ export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
   const left = grown.sub(s),
     joint = step(0.9, s.div(46).fract()),
     collar = step(s, 330).mul(1.6).add(step(s, 110).mul(1.8));
-  const bit = step(left, BIT),
-    cone = mix(float(5), float(10.5), ramp(0, 7, left)).mul(ramp(-0.1, 1.5, left));
-  const radius = mix(collar.add(4.6).add(joint.mul(1.5)), cone, bit),
+  const radius = collar.add(6.2).add(joint.mul(1.7)),
     q = off.div(radius).clamp(-1, 1);
   /* круглая сталь: свет слева сверху, блик и отражённый низ */
   const n = vec3(side.mul(q), q.mul(q).oneMinus().max(0).sqrt()),
@@ -43,17 +40,14 @@ export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
       .dot(vec3(-0.36, 0.3, 0.88))
       .max(0)
       .pow(28);
-  const steel = mix(vec3(0.34, 0.32, 0.29), vec3(0.11, 0.075, 0.055), joint),
-    teeth = step(0.5, s.add(off.mul(0.9)).div(5).fract());
-  const base = mix(steel, mix(vec3(0.5, 0.27, 0.05), vec3(0.2, 0.1, 0.02), teeth), bit);
-  const metal = base
+  const steel = mix(vec3(0.34, 0.32, 0.29), vec3(0.11, 0.075, 0.055), joint);
+  const metal = steel
     .mul(sun.mul(1.5).add(0.16))
     .mul(noise(60).g.mul(0.5).add(0.75))
     .add(vec3(1, 0.86, 0.68).mul(glint).mul(joint.mul(0.6).oneMinus()).mul(0.75))
-    .mul(mix(float(0.55), float(1), fresh))
-    .add(vec3(1, 0.5, 0.16).mul(bit).mul(lamp.power).mul(0.35));
+    .mul(mix(float(0.55), float(1), fresh));
   const body = edge(radius.sub(off.abs())),
-    groove = ramp(19, 5, off.abs().add(noise(40).r.sub(0.5).mul(7))).mul(0.78);
+    groove = ramp(23, 8, off.abs().add(noise(40).r.sub(0.5).mul(7))).mul(0.78);
   const there = step(0, left),
     wet = ramp(0, 26, flood.sub(left)).mul(step(0.5, flood)),
     wave = noise(60, vec2(off.mul(3), s.add(time.mul(26)))).r,
@@ -68,4 +62,3 @@ export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
   mesh.renderOrder = ORDER.well;
   return { mesh, grown, fresh, flood };
 };
-

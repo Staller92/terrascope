@@ -87,9 +87,11 @@ export const createHud = (
     rock = el('span'),
     core = el('canvas', 'core'),
     space = el('div', 'space');
+  const shout = el('div', 'shout');
+  shout.hidden = true;
   live.append(deep, rock);
   live.hidden = core.hidden = true;
-  root.replaceChildren(space, head, scale, cursor, spot, core, live, message, foot);
+  root.replaceChildren(space, head, scale, cursor, spot, core, live, shout, message, foot);
   const marks = [500, 1000, 1500, 2000].map((v) => {
     const d = v / METRE,
       m = el('span', '', `${digits(v)} м`);
@@ -179,6 +181,15 @@ export const createHud = (
     chest,
     space,
     core,
+    shout(t: string, tone: string) {
+      shout.textContent = t;
+      shout.style.setProperty('--tone', tone);
+      shout.hidden = false;
+      shout.classList.remove('go');
+      void shout.offsetWidth;
+      shout.classList.add('go');
+      setTimeout(() => (shout.hidden = true), 2600);
+    },
     /* каждый кадр: деньги, глубина под долотом */
     tick(dt: number, bore: { depth: string; rock: string } | null) {
       if (purse.now !== null && purse.now !== purse.want) {

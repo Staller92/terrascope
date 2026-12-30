@@ -1,8 +1,9 @@
 /* ═══ ОБЛИК ═══ всё, что можно подменить модом: картинки, техника, сцены, следы, цвета, слова, звуки.
    Механика про облик не знает: недра, сигнал, цены и правила у всех модов одни.
    Мод называет только то, что меняет. Остальное берётся из основного вида */
-import type { Reading, Session, ToolId } from '../core/types';
+import type { OreId, Reading, Session, ToolId } from '../core/types';
 import type { Survey } from '../view/survey/kit';
+import type { Sting } from '../ui/drillsound';
 import type { AimLook } from '../view/aim';
 import type { Layer } from '../view/marks';
 
@@ -25,6 +26,10 @@ export interface Skin {
   word: Record<string, string>;
   icon: Record<string, string>;
   sound: PerTool<() => void>;
+  /* цвет вкраплений и искр руды */
+  spark: Record<OreId, string>;
+  /* звуки событий на буровой */
+  sting: Sting;
 }
 export type Mod = { id: string; title: string } & { [K in keyof Skin]?: Partial<Skin[K]> };
 

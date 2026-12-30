@@ -2,6 +2,7 @@
    Правил не знает: смотрит на живую скважину и показывает её */
 import * as THREE from 'three/webgpu';
 import type { Bore, Session } from '../../core/types';
+import { skin } from '../../skins/skin';
 import { lamp, night, ORDER, time } from '../art';
 import type { Stage } from '../stage';
 import { buildPipe, buildRig } from '../well';
@@ -42,6 +43,14 @@ export const createBoreView = (stage: Stage) => {
     pipe = buildPipe({ pts, s: B.s });
     pipe.grown.value = Math.max(0, B.s - 8);
     group.add(pipe.mesh);
+  };
+  /* долото твёрдое: на изгибе лежит по хорде, а не по касательной */
+  const lean = () => {
+    const P = B!.pts,
+      b = P[P.length - 1];
+    let i = P.length - 1;
+    while (i && Math.hypot(P[i][0] - b[0], P[i][1] - b[1]) < 64) i--;
+    return P.length > 1 ? Math.atan2(b[0] - P[i][0], b[1] - P[i][1]) : 0;
   };
   const puff = (n: number, color: THREE.Color, k = 1) => {
     if (!B) return;
@@ -89,12 +98,13 @@ export const createBoreView = (stage: Stage) => {
     const deep = B ? Math.min(1, Math.max(0, (B.s - 30) / 130)) : 1;
     night.value = dark * deep;
     if (B && pipe) {
-      const { x, y, t } = B.tip,
+      const x = B.tip.x + Math.sin(B.tip.t) * B.rest,
+        y = B.tip.y + Math.cos(B.tip.t) * B.rest,
         rock = B.core[B.core.length - 1]?.c ?? 0,
         sign = B.signs[B.signs.length - 1];
-      pipe.grown.value = Math.max(0, B.s - 8);
+      pipe.grown.value = Math.max(0, B.s + B.rest - 8);
       pipe.flood.value += (flood - pipe.flood.value) * Math.min(1, dt * 1.3);
-      bit.place(x, y, t);
+      bit.place(x, y, lean());
       bit.mesh.visible = B.s > 4;
       bit.frame(
         dt,
@@ -121,7 +131,7 @@ export const createBoreView = (stage: Stage) => {
               vy: -(60 + 70 * Math.random()),
               max: 1.1,
               size: 1.6 + 1.6 * Math.random(),
-              color: new THREE.Color(ORE[session!.mineral]),
+              color: new THREE.Color(skin().spark[session!.mineral]),
               drag: 0.5,
             });
         }
@@ -197,25 +207,20 @@ export const createBoreView = (stage: Stage) => {
     flare() {
       stage.shake(10);
       power = 7;
-      burst(150, new THREE.Color(ORE[session!.mineral]), 330, 3.6, 1.8);
+      burst(150, new THREE.Color(skin().spark[session!.mineral]), 330, 3.6, 1.8);
       burst(50, new THREE.Color('#fff2d0'), 200, 2.4, 1.2);
     },
     close() {
       if (!B || !pipe) return;
+      /* долото доходит до конца ствола и остаётся там */
+      const { x, y, t } = B.tip;
+      B.route = { ...B.route, pts: [] };
       lay();
-      pipe.grown.value = B.s;
+      pipe!.grown.value = B.s;
+      bit.place(x, y, t);
       B = null;
       radar.set(0);
       mood = 'still';
     },
   };
-};
-/* цвет искр руды */
-export const ORE: Record<string, string> = {
-  iron: '#ff8a5c',
-  copper: '#5cf0b4',
-  oil: '#ffb64a',
-  diamond: '#bfe8ff',
-  gold: '#ffd54a',
-  uranium: '#c8ff4a',
 };

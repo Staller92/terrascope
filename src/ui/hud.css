@@ -129,10 +129,365 @@ body {
   visibility: hidden;
 }
 
+/* план скважины: линия и ручки поверх земли */
+.plan {
+  position: absolute;
+  inset: 0 0 var(--foot, 0);
+  overflow: hidden;
+}
+#hud .plan svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plan path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.plan .glow {
+  stroke: #ffb93c40;
+  stroke-width: 11;
+}
+.plan .line {
+  stroke: #ffd183;
+  stroke-width: 2.6;
+  stroke-dasharray: 9 7;
+  animation: run 0.9s linear infinite;
+}
+@keyframes run {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+.plan.bad .line {
+  stroke: #ff6a4d;
+}
+.plan.bad .glow {
+  stroke: #ff4a2a45;
+}
+#hud .grip {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: grab;
+}
+#hud .grip:active {
+  cursor: grabbing;
+}
+.grip::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2.5px solid #fff3da;
+  background: #a86a10;
+  box-shadow: 0 0 0 1.5px #120b04c0;
+}
+.grip.mid::after {
+  inset: 17px;
+  border-width: 1.5px;
+  background: #1a120ac0;
+  border-color: #ffd183;
+}
+.grip.goal::after {
+  inset: 9px;
+  background: radial-gradient(#ffc04a 0 3px, transparent 4px);
+}
+.grip.goal::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background:
+    linear-gradient(#ffe2ac, #ffe2ac) 50% 0 / 2px 9px,
+    linear-gradient(#ffe2ac, #ffe2ac) 50% 100% / 2px 9px,
+    linear-gradient(#ffe2ac, #ffe2ac) 0 50% / 9px 2px,
+    linear-gradient(#ffe2ac, #ffe2ac) 100% 50% / 9px 2px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 1.5px #000);
+}
+.grip.rig::after {
+  inset: 12px 12px 14px;
+  border-radius: 4px 4px 50% 50%;
+}
+.plan .tag {
+  position: absolute;
+  left: 26px;
+  top: -12px;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: #14100dd0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* спуск: керн слева, глубина сверху */
+.core {
+  position: absolute;
+  left: 16px;
+  top: 148px;
+  width: 170px;
+  height: calc(100% - 148px - var(--foot, 260px) - 14px);
+}
+.live {
+  position: absolute;
+  left: 16px;
+  top: 52px;
+  text-shadow:
+    0 0 6px #000,
+    0 1px 14px #000;
+}
+.live b {
+  display: block;
+  font-size: 42px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.live span {
+  font-size: 17px;
+}
+#hud header {
+  transition: opacity 0.4s;
+}
+#hud header.dim > div:first-child p {
+  visibility: hidden;
+}
+#hud header.dim > div:first-child b {
+  font-size: 16px;
+  color: var(--soft);
+}
+#hud .chest {
+  position: relative;
+}
+.chest small {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--main);
+  color: #241700;
+  font-size: 11px;
+  font-weight: 700;
+}
+.chest small:empty {
+  display: none;
+}
+.chest.got {
+  animation: got 0.6s;
+}
+@keyframes got {
+  40% {
+    transform: scale(1.35);
+    border-color: var(--main);
+  }
+}
+
+.shout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16%;
+  text-align: center;
+  font-size: clamp(64px, 13vw, 168px);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff8ea;
+  text-shadow:
+    0 0 28px var(--tone),
+    0 0 80px var(--tone),
+    0 6px 26px #000a;
+}
+.shout.go {
+  animation: shout 2.6s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes shout {
+  0% {
+    opacity: 0;
+    transform: scale(1.9);
+    letter-spacing: 0.1em;
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+/* карточки: находка, итог, копилка */
+#hud:has(.verdict:not([hidden])) header p {
+  visibility: hidden;
+}
+.card {
+  position: absolute;
+  padding: 14px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: #15100cea;
+  box-shadow: 0 14px 50px #000a;
+}
+.relic {
+  left: 50%;
+  top: 40%;
+  width: min(320px, 86vw);
+  translate: -50% -50%;
+  text-align: center;
+}
+.relic img {
+  display: block;
+  width: 190px;
+  height: 190px;
+  margin: -64px auto 0;
+  filter: drop-shadow(0 14px 18px #000c);
+}
+.relic b {
+  font-size: 21px;
+}
+.relic p {
+  margin: 2px 0 6px;
+}
+.relic small,
+.verdict small {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.relic.fly {
+  animation: fly 2.5s cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+@keyframes fly {
+  0% {
+    opacity: 0;
+    transform: translateY(60px) scale(0.5);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  20%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(38vw, -34vh) scale(0.12);
+  }
+}
+.verdict {
+  right: 18px;
+  top: 76px;
+  width: min(300px, calc(100vw - 36px));
+  animation: rise 0.5s both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+.verdict .gain {
+  display: block;
+  font-size: 38px;
+  line-height: 1.1;
+  color: var(--main);
+  font-variant-numeric: tabular-nums;
+}
+.verdict ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.finds {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.finds img {
+  width: 46px;
+  height: 46px;
+}
+.rank {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+.rank i {
+  display: block;
+  height: 5px;
+  margin: 6px 0 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--main), var(--main)) 0 / calc(var(--part) * 100%) 100% no-repeat
+    #ffffff1c;
+}
+.rank small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.museum {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px;
+  background: #0d0a08e8;
+  pointer-events: auto;
+}
+.museum .rank {
+  width: min(420px, 100%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: center;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 170px));
+  gap: 10px 18px;
+}
+.grid figure {
+  margin: 0;
+  text-align: center;
+  position: relative;
+}
+.grid img {
+  width: 100%;
+  max-width: 150px;
+}
+.grid .none img {
+  filter: brightness(0) invert(0.24);
+}
+.grid .none figcaption {
+  color: #ffffff70;
+}
+.grid small {
+  position: absolute;
+  right: 8px;
+  top: 4px;
+  color: var(--main);
+}
+
 /* низ: панель показаний и приборы */
 #hud footer {
   padding: 0 12px 12px;
-  background: var(--ground);
+  /* чуть прозрачный нарочно: под сплошным Chrome иногда срезает верх холста */
+  background: #14100dfd;
   border-top: 1px solid var(--edge);
 }
 .panel {
@@ -295,6 +650,16 @@ body {
   grid-template-columns: minmax(200px, 320px);
   justify-content: center;
 }
+/* буровая: две, три или четыре крупные кнопки */
+#tools:has(> :only-child > :nth-child(2)) {
+  grid-template-columns: minmax(200px, 760px);
+}
+#hud #tools:has(> :only-child > :nth-child(2)) button {
+  flex-direction: column;
+  gap: 0;
+  min-height: 54px;
+  text-align: center;
+}
 .group {
   grid-column: span var(--n);
   display: grid;
@@ -340,6 +705,32 @@ body {
   }
 }
 @media (max-width: 560px) {
+  .live {
+    left: 12px;
+    top: 44px;
+  }
+  .live b {
+    font-size: 32px;
+  }
+  .core {
+    left: 12px;
+    top: 122px;
+    height: calc(100% - 122px - var(--foot, 260px) - 72px);
+  }
+  .verdict {
+    top: 62px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    padding: 10px 14px;
+  }
+  .verdict ul {
+    display: flex;
+    gap: 14px;
+  }
+  .rank {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
   #tools button {
     flex-direction: column;
     gap: 1px;

@@ -3,10 +3,14 @@ import * as THREE from 'three/webgpu';
 import { texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { keep, lamp, material, ORDER, picture, type Node } from '../art';
 
-const FRAMES = 8,
-  WIDE = 26,
-  TALL = 72,
-  LOW = 4;
+/* крупнее, чем в скрипте: долото главный герой спуска */
+const BIG = 1.36,
+  FRAMES = 8,
+  WIDE = 26 * BIG,
+  /* от картинки берём низ: выше начинается обычная труба, она умеет гнуться */
+  PART = 0.79,
+  TALL = 72 * PART * BIG,
+  LOW = 4 * BIG;
 export const createBit = () => {
   const frame: Node = uniform(0),
     glow: Node = uniform(0);
@@ -15,7 +19,16 @@ export const createBit = () => {
   return {
     async load() {
       const map = await picture('rig/bit'),
-        t: Node = texture(map, vec2(uv().x.add(frame).div(FRAMES), uv().y.oneMinus()));
+        t: Node = texture(
+          map,
+          vec2(
+            uv().x.add(frame).div(FRAMES),
+            uv()
+              .y.oneMinus()
+              .mul(PART)
+              .add(1 - PART),
+          ),
+        );
       mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(WIDE, TALL).translate(0, TALL / 2 - LOW, 0),
         keep(

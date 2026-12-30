@@ -4,7 +4,7 @@ import { ORES } from '../content/ores';
 import { TOOLS } from '../content/tools';
 import { skin } from '../skins/skin';
 import type { HudState } from '../ui/hud';
-import { layout } from '../ui/panel/layout';
+import { IN_SECTION, layout } from '../ui/panel/layout';
 import { say } from '../ui/profile';
 
 /* роли приборов по таблице автора: docs/instruments.md. Каротаж он убрал, его здесь нет */
@@ -21,6 +21,10 @@ export interface Cursor {
   depth: number | null;
 }
 
+/* на буровой остаётся только разрез: по нему ведут скважину */
+export const lanesOf = (s: Session, rig: boolean) =>
+  new Set(s.readings.map((o) => o.id).filter((id) => !rig || IN_SECTION.includes(id)));
+
 export const hudState = (g: {
   session: Session;
   tool: Choice;
@@ -29,10 +33,11 @@ export const hudState = (g: {
   cursor: Cursor | null;
   hidden: Set<ToolId>;
   part: (o: Session['readings'][number]) => number;
+  /* кнопки буровой, пока игрок бурит */
+  rig: HudState['groups'] | null;
 }): HudState => {
   const { session: s, tool, busy } = g,
     ore = ORES[s.mineral],
-    has = new Set(s.readings.map((o) => o.id)),
     /* пока прибор не закончил, подпись молчит */
     done = s.readings.filter((o) => g.part(o) >= 1),
     name = (id: ToolId) => skin().name[id] ?? TOOLS[id].n,
@@ -40,10 +45,11 @@ export const hudState = (g: {
   return {
     title: `Найди ${ore.what}`,
     hint: `${ore.look}, ${ore.habit}.`,
-    money: `$${s.money}`,
+    /* в день находки к деньгам приходит премия */
+    money: s.money + (s.state === 'won' ? s.found : 0),
     message: g.message,
-    panel: layout(has, innerHeight),
-    layers: KIT.filter((id) => has.has(id)).map((id) => ({
+    panel: layout(lanesOf(s, !!g.rig), innerHeight),
+    layers: KIT.filter((id) => lanesOf(s, !!g.rig).has(id)).map((id) => ({
       id,
       name: name(id),
       value: say(done, id, g.cursor?.x ?? null),
@@ -51,7 +57,8 @@ export const hudState = (g: {
       active: tool === id,
     })),
     groups:
-      s.state === 'play' || busy
+      g.rig ??
+      (s.state === 'play' || busy
         ? [
             ...ROLES.map((r) => ({
               title: word[r.word],
@@ -81,6 +88,6 @@ export const hudState = (g: {
               title: '',
               tools: [{ id: 'next', name: word.next, price: '', pressed: false, disabled: false }],
             },
-          ],
+          ]),
   };
 };

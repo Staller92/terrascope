@@ -115,3 +115,4 @@ export const sting = {
     });
   },
 };
+export type Sting = typeof sting;

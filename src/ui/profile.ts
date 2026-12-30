@@ -1,5 +1,6 @@
 /* показание превращается в кривую: место и насколько больше обычного.
    У ERT и IP на графике разрез, а отсюда берётся подпись: сила ответа в столбце и глубины */
+import { digits, METRE } from '../content/scale';
 import type { Reading, ToolId } from '../core/types';
 
 const made = new WeakMap<Reading, number[][]>();
@@ -66,11 +67,12 @@ export const topElement = (p: number[]) =>
 const sign = (v: number, t: string) => (v > 0 ? '+' : v < 0 ? '−' : '') + t;
 const times = (v: number) => '×' + (v + 1).toFixed(1).replace('.', ',');
 /* глубину прибор знает только примерно, поэтому это всегда промежуток */
+const down = (d: number) => Math.floor((d * METRE) / 100) * 100;
 const depths = (a: number, b: number) =>
-  `${Math.floor(a / 50) * 50}–${Math.max(Math.floor(a / 50) * 50 + 50, Math.ceil(b / 50) * 50)} м`;
+  `${digits(down(a))}–${digits(Math.max(down(a) + 100, Math.ceil((b * METRE) / 100) * 100))} м`;
 /* «пусто» честно только до той глубины, куда съёмка достала в этом месте */
-const round = (d: number) => Math.floor(d / 50) * 50;
-/* на каких глубинах вернулось заметное эхо. Округлено до 50 м: точнее по волне не скажешь */
+const round = (d: number) => digits(down(d));
+/* на каких глубинах вернулось заметное эхо. Округлено до 100 м: точнее по волне не скажешь */
 const echoes = (readings: Reading[], x: number) => {
   const o = readings.findLast((q) => q.id === 'snd' && x >= q.a && x <= q.b);
   if (!o) return '';
@@ -78,10 +80,10 @@ const echoes = (readings: Reading[], x: number) => {
   for (const l of o.lines as { s: number; p: number[][] }[]) {
     if (l.s < 0.32 || x < l.p[0][0] || x > l.p[l.p.length - 1][0]) continue;
     const q = l.p.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a));
-    found.add(Math.round(q[2] / 50) * 50);
+    found.add(Math.round((q[2] * METRE) / 100) * 100);
   }
   const list = [...found].sort((a, b) => a - b).slice(0, 4);
-  return list.length ? `эхо ≈ ${list.join(', ')} м` : 'эха нет';
+  return list.length ? `эхо ≈ ${list.map(digits).join(', ')} м` : 'эха нет';
 };
 /* то же самое словами: для подписи слоя под курсором */
 export const say = (readings: Reading[], id: ToolId, x: number | null) => {

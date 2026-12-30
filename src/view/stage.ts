@@ -34,6 +34,8 @@ export interface Stage {
   calm: (v: number) => void;
   /* ехать за долотом: tall метров по высоте над кнопками, at на какой доле высоты держать точку. null отпускает */
   follow: (v: { x: number; y: number; tall: number; at: number } | null) => void;
+  /* отъехать и показать участок целиком */
+  rest: (x: number) => void;
   /* толчок камеры, сила в точках экрана */
   shake: (v: number) => void;
   /* прожить столько секунд без показа: для снимков и проверок */
@@ -193,6 +195,10 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     follow(v) {
       if (chase && !v) point({ x: aim.x, top: aim.top, z: Math.min(aim.z, ZOOM) });
       chase = v;
+    },
+    rest(x) {
+      chase = back = null;
+      point({ x, top: SKY, z: 1 });
     },
     shake: (v) => (jolt = Math.max(jolt, STILL ? 0 : v)),
     advance(seconds) {

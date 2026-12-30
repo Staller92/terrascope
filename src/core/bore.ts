@@ -1,6 +1,7 @@
 /* ═══ СКВАЖИНА ПО ШАГАМ ═══ буровик ведёт долото и сам решает у каждого препятствия.
    Наружу отдаётся только то, что видно на настоящей буровой: керн, эхо впереди, расход */
 import type { Body, Bore, BoreEvent, BorePlan, BoreRoute, Point, Session, World } from './types';
+import { SENSE } from '../content/sense';
 import { CELL, CHANCE, RELICS } from '../content/relics';
 import { HAZARDS } from '../content/hazards';
 import { MATERIALS, ROCKS } from '../content/rocks';
@@ -9,8 +10,7 @@ import { ellipseRho } from './geometry';
 import { clamp, hash01, lerp } from './math';
 import { follow, lengthOf, rimOf } from './well';
 
-/* радар слышит на range вперёд, руда рассыпана вокруг тела на halo, вода сочится на damp */
-export const SENSE = { range: 150, cone: 1.15, halo: 95, damp: 42 };
+/* шаг правил. Кадры могут идти как угодно: события от них не зависят */
 const STEP = 2;
 
 const between = (P: number[][], s: number) => {
@@ -131,6 +131,7 @@ export const createBoring = (G: Session, w: World) => {
     const B: Bore = {
       pts: [[p.x0, w.ground(p.x0)]],
       s: 0,
+      rest: 0,
       tip: { x: p.x0, y: w.ground(p.x0), t: 0 },
       route: first,
       core: [],
@@ -178,7 +179,7 @@ export const createBoring = (G: Session, w: World) => {
         }
         B.route = r;
         B.stuck = null;
-        done = 0;
+        B.rest = done = 0;
         return r;
       },
       through() {
@@ -192,10 +193,13 @@ export const createBoring = (G: Session, w: World) => {
       },
       go(ds) {
         if (B.over || B.stuck) return null;
-        const until = done + ds;
-        while (done < until) {
-          if (done >= B.route.len - 0.01) return { k: 'end', s: B.s };
-          const d = Math.min(STEP, until - done, B.route.len - done),
+        B.rest += ds;
+        while (B.rest >= STEP) {
+          if (done >= B.route.len - 0.01) {
+            B.rest = 0;
+            return { k: 'end', s: B.s };
+          }
+          const d = Math.min(STEP, B.route.len - done),
             q = between(B.route.pts, done + d),
             b = bodyAt(q.x, q.y),
             rock = b ? b.type : w.rock(q.x, q.y),
@@ -204,6 +208,7 @@ export const createBoring = (G: Session, w: World) => {
             /* упёрлись: долото ещё снаружи */
             inside = b;
             B.stuck = 'hard';
+            B.rest = 0;
             return { k: 'hard', s: B.s };
           }
           debt += d * price(h, q.x, q.y);
@@ -213,6 +218,7 @@ export const createBoring = (G: Session, w: World) => {
             pay(c);
             debt -= c;
           }
+          B.rest -= STEP;
           done += d;
           B.s += d;
           B.pts.push([q.x, q.y]);

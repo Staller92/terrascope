@@ -155,6 +155,8 @@ export interface BoreRoute {
 export interface Bore {
   pts: number[][];
   s: number;
+  /* сколько пройдено сверх последнего шага: картинке, чтобы долото не дёргалось */
+  rest: number;
   tip: { x: number; y: number; t: number };
   route: BoreRoute;
   core: { c: number | OreId | HazardId; s0: number; s1: number }[];

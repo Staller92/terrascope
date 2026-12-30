@@ -68,7 +68,16 @@ for (const [size, [width, height]] of Object.entries(SIZES))
       });
       await page.getByRole('button', { name: 'Бурить' }).click();
       await page.mouse.click(...at);
-      await page.getByRole('button', { name: 'Дальше' }).waitFor({ timeout: 60000 });
+      await page.getByRole('button', { name: 'Начать' }).click();
+      /* у каждой развилки берём первый ответ, пока не найдём */
+      await page.evaluate(() => {
+        for (let n = 0; n < 90 && game.boring.live; n++) {
+          game.stage.advance(0.5);
+          if (game.boring.phase === 'ask')
+            document.querySelector('#tools button.main:not(:disabled)')?.click();
+        }
+      });
+      await page.getByRole('button', { name: 'Новый участок' }).waitFor({ timeout: 60000 });
     }
     await page.waitForTimeout(300);
     const name = `${scene.id}-${size}.png`,

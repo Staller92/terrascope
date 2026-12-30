@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { float, positionLocal, uniform } from 'three/tsl';
 import type { Bore } from '../../core/types';
-import { SENSE } from '../../core/bore';
+import { SENSE } from '../../content/sense';
 import { keep, material, ORDER, ramp, type Node } from '../art';
 import type { createMotes } from './motes';
 
@@ -86,10 +86,10 @@ export const createRadar = (sparks: ReturnType<typeof createMotes>) => {
               x: q.x,
               y: q.y,
               delay: far * LAP * 0.8,
-              max: 1.9,
-              size: 3.4 + 3.4 * q.v,
+              max: 2.1,
+              size: 4 + 4.5 * q.v,
               color: amber.clone().lerp(white, q.v ** 2),
-              power: 0.2 + 0.8 * q.v,
+              power: 0.35 + 0.8 * q.v,
             });
           }
       }

@@ -7,6 +7,8 @@ export const listen = (
   on: {
     tap: (px: number, py: number) => void;
     hover: (at: { x: number; y: number } | null) => void;
+    /* палец или кнопка мыши прижаты к земле */
+    hold: (v: boolean) => void;
   },
 ) => {
   const fingers = new Map<number, { x: number; y: number }>();
@@ -18,6 +20,7 @@ export const listen = (
     return Math.hypot(a.x - b.x, a.y - b.y) || 1;
   };
   canvas.onpointerdown = (e) => {
+    on.hold(true);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.setPointerCapture(e.pointerId);
     if (fingers.size === 1) {
@@ -52,6 +55,7 @@ export const listen = (
   };
   const up = (e: PointerEvent, act: boolean) => {
     fingers.delete(e.pointerId);
+    if (!fingers.size) on.hold(false);
     if (act && start && !moved) on.tap(e.clientX, e.clientY);
     if (!fingers.size) start = null;
   };
