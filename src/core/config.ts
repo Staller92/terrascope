@@ -14,7 +14,19 @@ export const DEFAULT_CONFIG: Config = {
     falseSigns: 1,
   },
   tool: { noise: 1, price: 1 },
-  drill: { rig: 400, meter: 2.4, radius: 240, lost: 700, graze: 6 },
+  drill: {
+    rig: 400,
+    meter: 2.4,
+    radius: 240,
+    lost: 700,
+    graze: 6,
+    turn: 180,
+    window: 200,
+    casing: 600,
+    flood: 250,
+    slab: 6,
+    deep: 2600,
+  },
   money: { budget: 6000, value: 1 },
 };
 export const TUNABLES = [
@@ -30,6 +42,12 @@ export const TUNABLES = [
   ['drill.meter', 'Метр бурения', 0.5, 8, 0.1, ' $'],
   ['drill.rig', 'Поставить вышку', 0, 2000, 50, ' $'],
   ['drill.lost', 'Сломанный бур', 0, 3000, 100, ' $'],
+  ['drill.turn', 'Изгиб скважины по шагам', 80, 400, 10, ' м'],
+  ['drill.window', 'Уйти вбок из скважины', 0, 1000, 50, ' $'],
+  ['drill.casing', 'Обсадить воду', 0, 2000, 50, ' $'],
+  ['drill.flood', 'Откачать воду', 0, 2000, 50, ' $'],
+  ['drill.slab', 'Крепость базальта', 1, 15, 0.5, '×'],
+  ['drill.deep', 'На какой глубине метр вдвое дороже', 600, 6000, 100, ' м'],
   ['money.budget', 'Бюджет', 2000, 15000, 250, ' $'],
   ['money.value', 'Цена находок', 0.3, 3, 0.1, '×'],
 ];

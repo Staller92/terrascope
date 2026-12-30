@@ -1,10 +1,12 @@
 /* панель показаний: дорожки одна под другой, у всех одна ось с землёй и одна вертикаль */
 import type { Reading, ToolId } from '../../core/types';
+import { METRE } from '../../content/scale';
 import { skin } from '../../skins/skin';
 import { pick } from '../profile';
 import { drawCurve, drawGamma, drawSamples, scaleOf, zeroOf, type Strip } from './lanes';
 import type { Lane } from './layout';
 import { DEPTH, drawDepths, drawEchoes, drawHeat } from './section';
+import { drawWells } from './wells';
 
 const FONT = '500 11.5px system-ui, sans-serif';
 export interface PanelState {
@@ -20,6 +22,10 @@ export interface PanelState {
   /* место под курсором и глубина, если курсор под землёй. aim: игрок целится буром */
   cursor: { x: number; depth: number | null } | null;
   aim: boolean;
+  /* скважины: керн по стволу говорит правду. plan: куда собираемся */
+  wells: { pts: number[][]; core: { c: number | string; s0: number; s1: number }[] }[];
+  plan: number[][] | null;
+  ground: (x: number) => number;
 }
 
 export const createPanel = (canvas: HTMLCanvasElement) => {
@@ -45,6 +51,10 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
       [...g.hidden],
       g.readings.map(g.part),
       g.lanes.map((l) => l.top),
+      g.wells.map((w) => w.pts.length),
+      g.plan?.length,
+      g.plan?.at(-1),
+      g.plan?.[g.plan.length >> 1],
     ].join();
     if (key === last) return;
     last = key;
@@ -57,7 +67,7 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
     cx.font = FONT;
     const X = (x: number) => ((x - g.left) / g.span) * W,
       of = (id: ToolId) => (g.hidden.has(id) ? [] : g.readings.filter((o) => o.id === id)),
-      step = [100, 250, 500, 1000].find((q) => (q / g.span) * W > 74) ?? 1000,
+      step = [100, 200, 400, 800].find((q) => (q / g.span) * W > 78) ?? 800,
       marks: number[] = [];
     for (let x = 0; x <= g.width; x += step) if (X(x) > -20 && X(x) < W + 20) marks.push(x);
 
@@ -74,7 +84,7 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         cx.textAlign = 'center';
         cx.fillStyle = 'rgba(255,240,220,.7)';
         for (const x of marks)
-          if (X(x) > 24 && X(x) < W - 34) cx.fillText(`${x} м`, X(x), l.top + 13);
+          if (X(x) > 24 && X(x) < W - 34) cx.fillText(`${String((x * METRE) / 1000).replace('.', ',')} км`, X(x), l.top + 13);
         continue;
       }
       cx.fillStyle = l.id === 'section' ? '#0b0d14' : '#ffffff08';
@@ -122,6 +132,7 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         for (const o of of('cur')) drawHeat(cx, o, f('cur'));
         for (const o of of('ip')) drawHeat(cx, o, f('ip'));
         for (const o of of('snd')) drawEchoes(cx, o, f('snd'), g.faults);
+        drawWells(cx, g.wells, g.plan, g.ground, f('cur'));
         cx.restore();
         cx.font = FONT;
         drawDepths(cx, W, f('cur'));

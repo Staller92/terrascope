@@ -18,6 +18,9 @@ export const ICON: Record<string, string> = {
   drill: svg(
     '<path d="M8 2h8M9 2v11m6-11v11M9 6l6 2m-6 2 6 2"/><path fill="currentColor" d="M7 13h10l-5 9Z"/>',
   ),
+  chest: svg(
+    '<path d="M12 20C6.500 20 3 16.500 3 12a8.500 8.500 0 0 1 17 0c0 3.500-2.500 6-5.500 6S9 16 9 13.500 10.500 10 12.500 10s2.700 1.300 2.700 2.800-1 2-2 2"/><path d="M12 20h9"/>',
+  ),
   on: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>'),
   off: svg('<path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/>'),
 };

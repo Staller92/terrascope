@@ -79,6 +79,8 @@ export const noise = (meters: number, p: Node = positionWorld.xy): Node =>
 export const time: Node = uniform(0);
 /* приглушить породу, когда поверх лежат показания */
 export const quiet: Node = uniform(0);
+/* спуск за долотом: вокруг темно, видно только то, до чего достаёт лампа */
+export const night: Node = uniform(0);
 /* живой свет у бура: место и сила */
 export const lamp = { at: uniform(new THREE.Vector2()) as Node, power: uniform(0) as Node };
 /* земля раскрывается кругом от находки */

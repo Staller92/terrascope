@@ -1,20 +1,28 @@
 /* надписи и кнопки. Ничего не знает о правилах: получает готовые строки, отдаёт выбор */
 import type { ToolId } from '../core/types';
 import { skin } from '../skins/skin';
+import { cash, digits, METRE } from '../content/scale';
 import { IN_SECTION, type Lane } from './panel/layout';
 
-export type Pick = ToolId | 'drill' | 'next';
+export type Pick = string;
 export interface HudState {
   title: string;
   hint: string;
-  money: string;
+  money: number;
   message: string;
   panel: { lanes: Lane[]; height: number };
   layers: { id: ToolId; name: string; value: string; on: boolean; active: boolean }[];
   /* приборы стоят по роли: где искать, что искать, на какой глубине */
   groups: {
     title: string;
-    tools: { id: Pick; name: string; price: string; pressed: boolean; disabled: boolean }[];
+    tools: {
+      id: Pick;
+      name: string;
+      price: string;
+      pressed: boolean;
+      disabled: boolean;
+      main?: boolean;
+    }[];
   }[];
 }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
@@ -31,7 +39,12 @@ const icon = (name: string) => {
 
 export const createHud = (
   root: HTMLElement,
-  on: { pick: (id: Pick) => void; layer: (id: ToolId) => void; sound: () => boolean },
+  on: {
+    pick: (id: Pick) => void;
+    layer: (id: ToolId) => void;
+    sound: () => boolean;
+    chest: () => void;
+  },
 ) => {
   const head = el('header'),
     left = el('div'),
@@ -39,6 +52,7 @@ export const createHud = (
     hint = el('p'),
     right = el('div', 'purse'),
     money = el('b'),
+    chest = el('button', 'round chest'),
     sound = el('button', 'round');
   const message = el('p', 'say'),
     foot = el('footer'),
@@ -61,24 +75,38 @@ export const createHud = (
   sound.onclick = () => speaker(on.sound());
   speaker(false);
   left.append(title, hint);
-  right.append(money, sound);
+  chest.innerHTML = skin().icon.chest;
+  chest.setAttribute('aria-label', 'Копилка находок');
+  chest.onclick = on.chest;
+  right.append(money, chest, sound);
   head.append(left, right);
   panel.append(graph, labels);
   foot.append(panel, tools);
-  root.replaceChildren(head, scale, cursor, spot, message, foot);
-  const marks = [200, 400, 600, 800].map((d) => {
-    const m = el('span', '', `${d} м`);
+  const live = el('div', 'live'),
+    deep = el('b'),
+    rock = el('span'),
+    core = el('canvas', 'core'),
+    space = el('div', 'space');
+  live.append(deep, rock);
+  live.hidden = core.hidden = true;
+  root.replaceChildren(space, head, scale, cursor, spot, core, live, message, foot);
+  const marks = [500, 1000, 1500, 2000].map((v) => {
+    const d = v / METRE,
+      m = el('span', '', `${digits(v)} м`);
     m.dataset.d = String(d);
     scale.append(m);
     return m;
   });
 
   let shape = '';
+  /* деньги не прыгают, а досчитываются */
+  const purse = { now: null as number | null, want: 0, said: '' };
   const chips = new Map<ToolId, { button: HTMLElement; value: HTMLElement }>();
   const draw = (s: HudState) => {
     title.textContent = s.title;
     hint.textContent = s.hint;
-    money.textContent = s.money;
+    purse.want = s.money;
+    if (purse.now === null) purse.now = s.money;
     message.textContent = s.message;
     panel.style.height = `${s.panel.height}px`;
     /* названия дорожек не пересоздаём на каждое движение курсора: иначе по ним не попасть */
@@ -120,7 +148,7 @@ export const createHud = (
     }
   };
   const button = (t: HudState['groups'][number]['tools'][number]) => {
-    const b = el('button', t.id === 'drill' || t.id === 'next' ? 'main' : ''),
+    const b = el('button', t.main || t.id === 'drill' || t.id === 'next' ? 'main' : ''),
       words = el('span');
     if (t.id in skin().tone) b.style.setProperty('--tone', skin().tone[t.id as ToolId]);
     words.append(el('b', '', t.name));
@@ -148,6 +176,24 @@ export const createHud = (
     );
   return {
     footer: foot,
+    chest,
+    space,
+    core,
+    /* каждый кадр: деньги, глубина под долотом */
+    tick(dt: number, bore: { depth: string; rock: string } | null) {
+      if (purse.now !== null && purse.now !== purse.want) {
+        const gap = purse.want - purse.now;
+        purse.now = Math.abs(gap) < 6 ? purse.want : purse.now + gap * Math.min(1, dt * 7);
+      }
+      const t = cash(purse.now ?? 0);
+      if (t !== purse.said) money.textContent = purse.said = t;
+      live.hidden = core.hidden = !bore;
+      head.classList.toggle('dim', !!bore);
+      if (bore) {
+        deep.textContent = `${bore.depth} м`;
+        rock.textContent = bore.rock;
+      }
+    },
     graph,
     draw(s: HudState) {
       draw(s);

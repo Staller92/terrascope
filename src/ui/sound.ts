@@ -16,6 +16,7 @@ export const wake = () => {
   }
   if (ac.state === 'suspended') void ac.resume();
 };
+export const audio = () => (ac && out ? { ac, out } : null);
 export const isMute = () => mute;
 export const setMute = (v: boolean) => {
   mute = v;

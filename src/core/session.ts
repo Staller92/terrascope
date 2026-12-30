@@ -2,6 +2,7 @@
 import type { Config, Hole, OreId, Session, ToolId } from './types';
 import { HAZARDS } from '../content/hazards';
 import { TOOLS } from '../content/tools';
+import { createBoring } from './bore';
 import { cloneConfig } from './config';
 import { clamp } from './math';
 import { MEASURE } from './tools';
@@ -131,6 +132,9 @@ export const createSession = ({
   const check = () => {
     if (G.state === 'play' && G.money < G.minCost) G.state = 'lost';
   };
+  G.check = check;
+  G.bore = null;
+  Object.assign(G, createBoring(G, w));
   G.giveUp = () => {
     if (G.state === 'play') G.state = 'lost';
   };

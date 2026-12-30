@@ -2,7 +2,7 @@
    ?still в адресе останавливает движение: так снимаются образцы */
 import * as THREE from 'three/webgpu';
 import { quiet, time } from './art';
-import { keepInside, SKY, viewOf, zoomAt, type Eye, type View } from './frame';
+import { keepInside, SKY, viewOf, ZOOM, zoomAt, type Eye, type View } from './frame';
 
 const query = new URLSearchParams(location.search);
 export const STILL = query.has('still');
@@ -32,6 +32,12 @@ export interface Stage {
   /* подъехать к месту съёмки: сколько метров вокруг показать. null возвращает, как было */
   visit: (v: { x: number; wide: number; up: number; deep: number } | null) => void;
   calm: (v: number) => void;
+  /* ехать за долотом: tall метров по высоте над кнопками, at на какой доле высоты держать точку. null отпускает */
+  follow: (v: { x: number; y: number; tall: number; at: number } | null) => void;
+  /* толчок камеры, сила в точках экрана */
+  shake: (v: number) => void;
+  /* прожить столько секунд без показа: для снимков и проверок */
+  advance: (seconds: number) => void;
 }
 
 export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => {
@@ -54,17 +60,35 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     aim: Eye & View = { ...now },
     hush = 0,
     last = 0,
-    back: Eye | null = null;
+    back: Eye | null = null,
+    chase: { x: number; y: number; tall: number; at: number } | null = null,
+    jolt = 0,
+    pace = 9;
   const each: ((dt: number) => void)[] = [],
     tweens = new Set<{ t: number; seconds: number; f: (t: number) => void; done: () => void }>();
 
   const point = (e: Eye) => {
     aim = { ...aim, ...keepInside(e, map.width, map.depth, aim, map.clear) };
   };
-  const frame = (dt: number) => {
+  const chasing = () => {
+    if (!chase) return;
+    const clear = aim.tall * map.clear,
+      z = Math.max(1, clear / chase.tall),
+      free = Math.max(0, map.width - aim.wide / z) / 2;
+    aim.z = z;
+    aim.x = Math.min(map.width / 2 + free, Math.max(map.width / 2 - free, chase.x));
+    aim.top = Math.min(
+      SKY,
+      Math.max(SKY - Math.max(0, SKY + map.depth - clear / z), -chase.y + chase.at * chase.tall),
+    );
+  };
+  const step = (dt: number) => {
     if (!map.width) return; /* окна ещё нет */
     if (!STILL) time.value += dt;
-    const k = STILL ? 1 : Math.min(1, dt * 9);
+    chasing();
+    /* за долотом едем мягче, чем за пальцем */
+    pace += ((chase ? 3.6 : 9) - pace) * Math.min(1, dt * 1.6);
+    const k = STILL ? 1 : 1 - Math.exp(-dt * pace);
     for (const q of ['x', 'top', 'z', 'wide', 'tall'] as const) now[q] += (aim[q] - now[q]) * k;
     quiet.value += (hush - quiet.value) * (STILL ? 1 : Math.min(1, dt * 4));
     for (const w of [...tweens]) {
@@ -76,13 +100,20 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       }
     }
     const wide = now.wide / now.z;
+    jolt *= Math.exp(-dt * 7);
+    if (jolt < 0.05) jolt = 0;
+    camera.position.x = (Math.sin(time.value * 91) * jolt * wide) / innerWidth;
+    camera.position.y = (Math.cos(time.value * 117) * jolt * wide) / innerWidth;
     camera.left = now.x - wide / 2;
     camera.right = now.x + wide / 2;
     camera.top = now.top;
     camera.bottom = now.top - now.tall / now.z;
     camera.updateProjectionMatrix();
     for (const f of each) f(dt);
-    renderer.render(scene, camera);
+  };
+  const frame = (dt: number) => {
+    step(dt);
+    if (map.width) renderer.render(scene, camera);
   };
   if (!STILL)
     renderer.setAnimationLoop((t: number) => {
@@ -102,7 +133,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       const first = !map.width;
       Object.assign(map, { width, depth, clear: 1 - Math.min(0.6, footer / innerHeight) });
       Object.assign(aim, v);
-      point(first ? { x: width / 2, top: SKY, z: 1 } : aim);
+      if (first || !chase) point(first ? { x: width / 2, top: SKY, z: 1 } : aim);
       if (first) now = { ...aim };
     },
     toWorld: (px, py) => ({
@@ -159,5 +190,14 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       return { finish: () => (w.t = 1), done };
     },
     calm: (v) => (hush = v),
+    follow(v) {
+      if (chase && !v) point({ x: aim.x, top: aim.top, z: Math.min(aim.z, ZOOM) });
+      chase = v;
+    },
+    shake: (v) => (jolt = Math.max(jolt, STILL ? 0 : v)),
+    advance(seconds) {
+      for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30);
+      frame(0);
+    },
   };
 };

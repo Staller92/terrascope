@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Hole } from '../core/types';
-import { edge, lamp, material, noise, ORDER, picture, type Node, ramp } from './art';
+import { edge, lamp, material, noise, ORDER, picture, time, type Node, ramp } from './art';
 import { ribbon } from './ribbon';
 
 /* как снято в art/blender/rig.py: метры кадра, устье и земля в нём */
@@ -21,10 +21,11 @@ export const buildRig = (x: number, ground: number) => {
 
 const BIT = 24;
 /* труба растёт до отметки grown. Старые скважины тусклые */
-export const buildPipe = (h: Hole) => {
+export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
   const { geometry } = ribbon(h.pts, 20);
   const grown: Node = uniform(h.s),
-    fresh: Node = uniform(1);
+    fresh: Node = uniform(1),
+    flood: Node = uniform(0);
   const s: Node = attribute('along', 'float'),
     off: Node = attribute('off', 'float'),
     side: Node = attribute('side', 'vec2');
@@ -53,26 +54,18 @@ export const buildPipe = (h: Hole) => {
     .add(vec3(1, 0.5, 0.16).mul(bit).mul(lamp.power).mul(0.35));
   const body = edge(radius.sub(off.abs())),
     groove = ramp(19, 5, off.abs().add(noise(40).r.sub(0.5).mul(7))).mul(0.78);
-  const there = step(0, left);
+  const there = step(0, left),
+    wet = ramp(0, 26, flood.sub(left)).mul(step(0.5, flood)),
+    wave = noise(60, vec2(off.mul(3), s.add(time.mul(26)))).r,
+    water = vec3(0.03, 0.2, 0.3).add(vec3(0.12, 0.42, 0.52).mul(ramp(0.48, 0.8, wave)));
   const mesh = new THREE.Mesh(
     geometry,
-    material(mix(vec3(0.012, 0.008, 0.006), metal, body), mix(groove, float(1), body).mul(there)),
+    material(
+      mix(mix(vec3(0.012, 0.008, 0.006), water, wet), metal, body),
+      mix(groove, float(1), body).mul(there),
+    ),
   );
   mesh.renderOrder = ORDER.well;
-  return { mesh, grown, fresh };
+  return { mesh, grown, fresh, flood };
 };
 
-/* точка трубы на заданной длине */
-export const pointAt = (pts: number[][], s: number) => {
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1],
-      [bx, by] = pts[i],
-      d = Math.hypot(bx - ax, by - ay);
-    if (s <= d || i === pts.length - 1) {
-      const t = Math.min(1, s / (d || 1));
-      return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t };
-    }
-    s -= d;
-  }
-  return { x: pts[0][0], y: pts[0][1] };
-};

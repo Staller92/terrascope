@@ -1,7 +1,7 @@
 /* собирает кадр: пейзаж, земля, приборы, скважина, раскрытие. Правил не знает, получает готовое */
 import * as THREE from 'three/webgpu';
-import type { Hole, Reading, Session, ToolId, World } from '../core/types';
-import { lamp, opening, time } from './art';
+import type { Reading, Session, ToolId, World } from '../core/types';
+import { lamp, opening } from './art';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
 import { createAim } from './aim';
@@ -10,20 +10,18 @@ import type { Stage, Tween } from './stage';
 import { buildRegion, buildTruth, loadRocks } from './strata';
 import { skin } from '../skins/skin';
 import { loadGear } from './survey/kit';
-import { buildPipe, buildRig, loadRig, pointAt } from './well';
-
-const smooth = (t: number) => t * t * (3 - 2 * t);
+import { createBoreView } from './bore';
+import { loadRig } from './well';
 
 export const createShow = (stage: Stage) => {
   let session: Session;
   let land: ReturnType<typeof buildLand> | undefined;
-  let rig: THREE.Mesh | undefined;
   const layers = new Map<Reading, Layer>(),
     parts = new Map<Reading, number>(),
     hidden = new Set<ToolId>();
-  const aim = createAim();
+  const aim = createAim(),
+    bore = createBoreView(stage);
   let work: Tween | null = null;
-  const pipes: ReturnType<typeof buildPipe>[] = [];
   let finds: Promise<void> | undefined;
   stage.onFrame((dt) => {
     land?.follow(stage.center());
@@ -46,14 +44,12 @@ export const createShow = (stage: Stage) => {
   return {
     /* породы и пейзаж нужны сразу, руды догружаются, пока игрок думает */
     async load() {
-      await Promise.all([loadRocks(), loadLand(), loadRig(), loadGear(), aim.load()]);
+      await Promise.all([loadRocks(), loadLand(), loadRig(), loadGear(), aim.load(), bore.load()]);
       finds = loadBodies();
     },
     begin(s: Session) {
       session = s;
       clear();
-      pipes.length = 0;
-      rig = undefined;
       layers.clear();
       parts.clear();
       hidden.clear();
@@ -67,6 +63,7 @@ export const createShow = (stage: Stage) => {
         buildRegion(s),
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
         aim.build(s),
+        bore.begin(s),
       );
     },
     /* прибор работает: сцена живёт пару секунд, след под землёй остаётся */
@@ -122,24 +119,7 @@ export const createShow = (stage: Stage) => {
       settle();
     },
     aim: aim.at,
-    /* бур идёт вниз с лампой, труба растёт за ним */
-    async drill(h: Hole) {
-      for (const p of pipes) p.fresh.value = 0;
-      const pipe = buildPipe(h);
-      pipes.push(pipe);
-      if (rig) stage.scene.remove(rig);
-      rig = buildRig(h.pts[0][0], session.ground(h.pts[0][0]));
-      stage.scene.add(pipe.mesh, rig);
-      await stage.tween(1.1 + h.s / 420, (t) => {
-        const s = h.s * (t < 0.92 ? (t / 0.92) * 0.97 : 0.97 + 0.03 * smooth((t - 0.92) / 0.08)),
-          tip = pointAt(h.pts, s);
-        pipe.grown.value = t === 1 ? h.s : s;
-        lamp.at.value.set(tip.x, -tip.y);
-        lamp.power.value =
-          1.5 + 0.25 * Math.sin(time.value * 31) + 0.15 * Math.sin(time.value * 47);
-      });
-      lamp.power.value = 0.9;
-    },
+    bore,
     /* земля раскрывается от найденного места: точные слои, руда, вода, пустоты */
     async reveal(world: World, at: { x: number; y: number }) {
       await finds;
@@ -160,3 +140,5 @@ export const createShow = (stage: Stage) => {
     },
   };
 };
+
+export type Show = ReturnType<typeof createShow>;

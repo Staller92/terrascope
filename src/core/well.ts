@@ -4,25 +4,21 @@ import { HAZARDS } from '../content/hazards';
 import { ellipseRho } from './geometry';
 import { clamp, lerp } from './math';
 
-export const routeWell = (
-  ground: (x: number) => number,
-  plan: WellPlan,
-  cfg: Config,
+/* вести трубу из точки под углом t через цели. Возвращает точки и дошли ли. skip: сколько изгибов прошли рядом */
+export const follow = (
+  x: number,
+  y: number,
+  t: number,
+  aim: number[][],
+  R: number,
   depth: number,
-): Route => {
-  const R = cfg.drill.radius,
-    st = 6,
-    P = [],
-    aim = [];
-  if (plan.bend) aim.push([plan.bend.x, plan.bend.y]);
-  aim.push([plan.end.x, plan.end.y]);
-  let x = plan.x0,
-    y = ground(plan.x0),
-    t = 0,
-    i = 0,
+) => {
+  const st = 6,
+    P = [[x, y]];
+  let i = 0,
     best = 1e9,
-    n = 0;
-  P.push([x, y]);
+    n = 0,
+    skip = 0;
   const last = () => i === aim.length - 1;
   while (n++ < 700) {
     const [ax, ay] = aim[i],
@@ -32,7 +28,7 @@ export const routeWell = (
     if (d <= st * 1.1) {
       if (last()) {
         P.push([ax, ay]);
-        return fin(true);
+        return { pts: P, ok: true, skip };
       }
       i++;
       best = 1e9;
@@ -43,8 +39,9 @@ export const routeWell = (
       const e = Math.atan2(dx, dy) > t ? 1 : -1,
         tight = Math.hypot(ax - x - e * R * Math.cos(t), ay - y + e * R * Math.sin(t)) < R - 3;
       if (tight || dy < 0) {
-        if (last()) return fin(d < 14);
+        if (last()) return { pts: P, ok: d < 14, skip };
         i++;
+        skip++;
         best = 1e9;
         continue;
       }
@@ -56,17 +53,38 @@ export const routeWell = (
     t += clamp(w - t, -st / R, st / R);
     x += Math.sin(t) * st;
     y += Math.cos(t) * st;
-    if (y > depth) return fin(false);
+    if (y > depth) return { pts: P, ok: false, skip };
     P.push([x, y]);
   }
-  function fin(ok) {
-    let len = 0;
-    for (let k = 1; k < P.length; k++)
-      len += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
-    return { pts: P, len, ok, cost: Math.round((cfg.drill.rig + len * cfg.drill.meter) / 10) * 10 };
-  }
-  return fin(false);
+  return { pts: P, ok: false, skip };
 };
+export const lengthOf = (P: number[][]) => {
+  let len = 0;
+  for (let k = 1; k < P.length; k++)
+    len += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
+  return len;
+};
+export const routeWell = (
+  ground: (x: number) => number,
+  plan: WellPlan,
+  cfg: Config,
+  depth: number,
+): Route => {
+  const aim = [];
+  if (plan.bend) aim.push([plan.bend.x, plan.bend.y]);
+  aim.push([plan.end.x, plan.end.y]);
+  const { pts, ok } = follow(plan.x0, ground(plan.x0), 0, aim, cfg.drill.radius, depth),
+    len = lengthOf(pts);
+  return { pts, len, ok, cost: Math.round((cfg.drill.rig + len * cfg.drill.meter) / 10) * 10 };
+};
+/* край тела точками */
+export const rimOf = (t: any): number[][] =>
+  t.rim ||
+  (t.rim = [...Array(36).keys()].map((k) => {
+    const u = Math.cos((k / 36) * 6.2832) * t.a,
+      v = Math.sin((k / 36) * 6.2832) * t.b;
+    return [t.x + u * t.cs - v * t.sn, t.y + u * t.sn + v * t.cs];
+  }));
 /* чем кончится скважина, если пройти её по этим недрам */
 export const walkWell = (w: World, pts: number[][], cfg: Config) => {
   let s = 0,
@@ -83,13 +101,7 @@ export const walkWell = (w: World, pts: number[][], cfg: Config) => {
     duds = [];
   /* рядом ли руда, меряем настоящими метрами до края тела */
   const t = w.target,
-    rim =
-      t.rim ||
-      (t.rim = [...Array(36).keys()].map((k) => {
-        const u = Math.cos((k / 36) * 6.2832) * t.a,
-          v = Math.sin((k / 36) * 6.2832) * t.b;
-        return [t.x + u * t.cs - v * t.sn, t.y + u * t.sn + v * t.cs];
-      }));
+    rim = rimOf(t);
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1],
       [x1, y1] = pts[i],

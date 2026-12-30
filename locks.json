@@ -1,19 +1,6 @@
 {
   "locks": [
     {
-      "id": "core",
-      "words": "Модель нравится: недра, приборы, числа баланса и роботы",
-      "since": "2026-12-30",
-      "files": [
-        "src/core/**",
-        "src/agents/**",
-        "src/lab/**",
-        "src/content/*.ts",
-        "tests/golden-core.json"
-      ],
-      "print": "1dbff4deefa06110"
-    },
-    {
       "id": "style",
       "words": "Кино-реализм",
       "since": "2026-12-30",

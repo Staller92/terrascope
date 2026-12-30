@@ -17,6 +17,7 @@ import {
   keep,
   lamp,
   material,
+  night,
   noise,
   opened,
   ORDER,
@@ -93,9 +94,12 @@ const skin = (k: number) => {
   const lip = k ? mix(float(0.42), float(1), ramp(0, 13, e)) : float(1);
   const lit = rock.mul(patch).mul(deepShade).mul(lip);
   const gray = vec3(lit.dot(vec3(0.3, 0.55, 0.15))).mul(vec3(0.86, 0.92, 1));
-  const full = mix(lit, mix(lit, gray, 0.34).mul(0.74), quiet).add(
-    rock.mul(lampLight(bump)).mul(vec3(1, 0.66, 0.34)),
-  );
+  /* в темноте порода видна кругом от долота, дальше только угадывается */
+  const reach = lamp.at.distance(positionWorld.xy),
+    dusk = mix(float(1), ramp(330, 40, reach).mul(0.8).add(0.17), night);
+  const full = mix(lit, mix(lit, gray, 0.34).mul(0.74), quiet)
+    .mul(dusk)
+    .add(rock.mul(lampLight(bump)).mul(vec3(1, 0.66, 0.34)));
   const under = k ? ramp(-15, 0, e).mul(0.5) : float(0);
   const side = edge(cuts.x.min(cuts.y).min(cuts.z));
   return material(

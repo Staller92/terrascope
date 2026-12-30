@@ -17,7 +17,20 @@ export interface Config {
     landform?: string;
   };
   tool: { noise: number; price: number };
-  drill: { rig: number; meter: number; radius: number; lost: number; graze: number };
+  drill: {
+    rig: number;
+    meter: number;
+    radius: number;
+    lost: number;
+    graze: number;
+    /* скважина по шагам: src/core/bore.ts */
+    turn: number;
+    window: number;
+    casing: number;
+    flood: number;
+    slab: number;
+    deep: number;
+  };
   money: { budget: number; value: number };
 }
 
@@ -102,6 +115,66 @@ export interface Hole {
   [k: string]: any;
 }
 
+export type RelicId = 'tusk' | 'tooth' | 'trilobite' | 'ammonite' | 'geode' | 'meteorite';
+/* что случилось под долотом. Скважина сама останавливается на каждом событии */
+export interface BoreEvent {
+  k:
+    | 'ping' /* радар услышал что-то прямо по пути */
+    | 'hard'
+    | 'water'
+    | 'void'
+    | 'dud'
+    | 'ore' /* чужая руда */
+    | 'relic'
+    | 'hit'
+    | 'end' /* план пройден */
+    | 'broke';
+  s: number;
+  /* ping: до чего метров и как громко. Что это, радар не знает */
+  d?: number;
+  v?: number;
+  what?: string;
+  paid?: number;
+}
+export interface BorePlan {
+  /* где вышка. Важно только для новой скважины */
+  x0: number;
+  /* изгибы и последней цель */
+  aims: Point[];
+}
+export interface BoreRoute {
+  pts: number[][];
+  ok: boolean;
+  /* с какой отметки старой скважины уходим вбок */
+  kick: number;
+  len: number;
+  /* смета: по карте района, без сюрпризов */
+  cost: number;
+}
+/* живая скважина. Всё, что здесь лежит, буровик видит на самом деле */
+export interface Bore {
+  pts: number[][];
+  s: number;
+  tip: { x: number; y: number; t: number };
+  route: BoreRoute;
+  core: { c: number | OreId | HazardId; s0: number; s1: number }[];
+  /* сколько вкраплений руды и воды в керне сейчас, от 0 до 1 */
+  signs: { s: number; ore: number; wet: number }[];
+  relics: { id: RelicId; s: number }[];
+  branches: { pts: number[][]; core: Bore['core'] }[];
+  spent: number;
+  /* стоим у препятствия */
+  stuck: null | 'hard' | 'water' | 'void';
+  over: boolean;
+  plan: (aims: Point[]) => BoreRoute;
+  steer: (aims: Point[]) => BoreRoute | null;
+  /* насквозь: базальт грызём, воду закрываем трубой. Пустоту не пройти */
+  through: () => number | null;
+  go: (ds: number) => BoreEvent | null;
+  radar: () => { x: number; y: number; v: number }[];
+  lift: () => Hole;
+}
+
 /* единственная дверь к правилам. Экран, роботы и тесты ходят только через неё */
 export interface Session {
   seed: number;
@@ -124,6 +197,10 @@ export interface Session {
   measure: (id: ToolId, x: number, y?: number) => Reading | null;
   plan: (p: WellPlan) => Route;
   drill: (p: WellPlan) => Hole | null;
+  /* скважина по шагам */
+  survey: (p: BorePlan) => BoreRoute;
+  spud: (p: BorePlan) => Bore | null;
+  bore: Bore | null;
   giveUp: () => void;
   profit: () => number;
   reveal: () => World | null;
