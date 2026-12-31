@@ -21,8 +21,24 @@ const TALL: Record<LaneId, number> = {
 const GAP = 5,
   BUTTONS = 150,
   SHARE = 0.5; /* окно без кнопок делим пополам: земля и показания */
+/* низкое окно, телефон на боку: кнопки в один ряд, дорожки ещё тоньше.
+   screen и row те же, что в блоке низкого окна в hud.css. land: земля, задание и фраза над панелью.
+   Разрез ниже 74 точек не делаем: метры справа налезут друг на друга */
+export const LOW = { screen: 500, row: 61, land: 141, gap: 4 };
+const SLIM: Record<LaneId, number> = {
+  soil: 16,
+  rad: 18,
+  section: 74,
+  axis: 18,
+  mag: 20,
+  grav: 20,
+};
 
 export const layout = (has: Set<ToolId>, screen: number): { lanes: Lane[]; height: number } => {
+  const low = screen <= LOW.screen,
+    least = low ? SLIM : LEAST,
+    gap = low ? LOW.gap : GAP,
+    room = low ? screen - LOW.row - LOW.land : (screen - BUTTONS) * SHARE;
   const section = IN_SECTION.some((id) => has.has(id));
   const order = (['soil', 'rad', 'section', 'axis', 'mag', 'grav'] as LaneId[]).filter((id) =>
     id === 'section' ? section : id === 'axis' ? has.size > 0 : has.has(id),
@@ -32,9 +48,9 @@ export const layout = (has: Set<ToolId>, screen: number): { lanes: Lane[]; heigh
   const place = (k: number) => {
     let y = has.size ? 2 : 0;
     const lanes = order.map((id) => {
-      const height = id === 'axis' ? TALL.axis : Math.max(LEAST[id], Math.round(TALL[id] * k)),
+      const height = id === 'axis' ? TALL.axis : Math.max(least[id], Math.round(TALL[id] * k)),
         lane = { id, top: y, height };
-      y += height + (id === 'section' ? 0 : GAP);
+      y += height + (id === 'section' ? 0 : gap);
       return lane;
     });
     return { lanes, height: y };
@@ -42,6 +58,6 @@ export const layout = (has: Set<ToolId>, screen: number): { lanes: Lane[]; heigh
   /* на низком окне дорожки тоньше, но не тоньше, чем можно прочитать */
   let k = Math.min(1.2, screen / 900),
     all = place(k);
-  while (all.height > (screen - BUTTONS) * SHARE && k > 0.3) all = place((k -= 0.05));
+  while (all.height > room && k > 0.3) all = place((k -= 0.05));
   return all;
 };
