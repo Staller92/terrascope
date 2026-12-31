@@ -48,7 +48,7 @@ export const hudState = (g: {
     /* в день находки к деньгам приходит премия */
     money: s.money + (s.state === 'won' ? s.found : 0),
     message: g.message,
-    panel: layout(lanesOf(s, !!g.rig), innerHeight),
+    panel: layout(lanesOf(s, !!g.rig), innerHeight, innerWidth),
     layers: KIT.filter((id) => lanesOf(s, !!g.rig).has(id)).map((id) => ({
       id,
       name: name(id),

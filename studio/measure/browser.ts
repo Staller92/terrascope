@@ -27,6 +27,8 @@ export interface Job {
   maps: { seed: number; ore: string; control: boolean }[];
   /* быстрая проверка: меньше кадров и сценариев */
   quick: boolean;
+  /* только эти сценарии и кадры: проверить одну вещь руками */
+  only?: string[];
   dist: boolean;
 }
 export interface Shot {
@@ -115,7 +117,9 @@ const main = async (job: Job) => {
     out: BrowserResult = { scenarios: [], shots: [], speed: null, faults };
   const save = () => writeFileSync(join(job.out, 'browser.json'), JSON.stringify(out, null, 1));
 
-  for (const s of SCENARIOS.filter((s) => !job.quick || QUICK.includes(s.id))) {
+  for (const s of SCENARIOS.filter((s) =>
+    job.only ? job.only.includes(s.id) : !job.quick || QUICK.includes(s.id),
+  )) {
     const was = faults.length;
     let r: Outcome;
     try {
@@ -135,9 +139,11 @@ const main = async (job: Job) => {
   }
   for (const [i, m] of job.maps.entries())
     for (const s of SCENES.filter((s) =>
-      i === 0
-        ? !job.quick || QUICK_SCENES.includes(s.id)
-        : s.everywhere && (!job.quick || s.id === 'valley'),
+      job.only
+        ? !i && job.only.includes(s.id)
+        : i === 0
+          ? !job.quick || QUICK_SCENES.includes(s.id)
+          : s.everywhere && (!job.quick || s.id === 'valley'),
     )) {
       const id = `${s.id}-${m.seed}`;
       try {

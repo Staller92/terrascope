@@ -127,6 +127,13 @@ export const SCENES: Scene[] = [
     do: { read: ['IP'], drill: 3 },
   },
   { id: 'phone-side', name: 'Телефон на боку', shows: ['phone'], size: 'side' },
+  {
+    id: 'phone-side-panel',
+    name: 'Телефон на боку: показания',
+    shows: ['phone'],
+    size: 'side',
+    do: { read: ['Магнитка', 'Геохимия', 'IP', 'Сейсмика'] },
+  },
 ];
 /* чего в игре пока нет, поэтому и снять нельзя */
 export const MISSING = ['река и водопад вблизи', 'речная терраса', 'скальные выходы'];

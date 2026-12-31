@@ -299,15 +299,45 @@ export const SCENARIOS: Test[] = [
     name: 'Телефон на боку',
     async run(d) {
       const p = await d.open(Q, SIZES.side, true);
-      await survey(p, 'IP', 2000);
-      const r = await p.evaluate(() => {
-        const f = document.querySelector('footer')!.getBoundingClientRect();
-        return { top: f.top, bottom: f.bottom, h: innerHeight };
-      });
-      must(r.bottom <= r.h + 1, 'кнопки уходят за нижний край');
-      must(r.top > r.h * 0.25, `земле осталось ${Math.round((r.top / r.h) * 100)} % экрана`);
+      /* где кнопки, где кончается земля. Меряем до съёмок, после первой и после всех */
+      const look = () =>
+        p.evaluate(() => {
+          const b = [...document.querySelectorAll('#tools button')].map((q) => {
+              const r = q.getBoundingClientRect();
+              return { top: r.top, bottom: r.bottom, w: r.width, h: r.height };
+            }),
+            q = document.querySelector('.panel')?.getBoundingClientRect();
+          return {
+            h: innerHeight,
+            n: b.length,
+            top: Math.min(...b.map((r) => r.top)),
+            bottom: Math.max(...b.map((r) => r.bottom)),
+            small: Math.min(...b.map((r) => Math.min(r.w, r.h))),
+            panel: q && q.height > 1 ? { top: q.top, bottom: q.bottom } : null,
+          };
+        });
+      const clean = await look(),
+        seen: number[] = [];
+      must(clean.n === 8, `кнопок ${clean.n} вместо восьми`);
+      for (const m of ['IP', 'Сейсмика', 'ERT', 'Магнитка', 'Гравика', 'Геохимия', 'Радиометрия']) {
+        await survey(p, m, 2000);
+        const r = await look();
+        must(r.bottom <= r.h + 1, `${m}: кнопки уходят за нижний край`);
+        must(r.small >= 44, `${m}: кнопка меньше 44 точек`);
+        must(Math.abs(r.top - clean.top) < 2, `${m}: ряд кнопок сдвинулся после съёмки`);
+        must(!r.panel || r.panel.bottom <= r.top + 1, `${m}: панель лезет на кнопки`);
+        seen.push(r.panel?.top ?? r.top);
+      }
+      const land = Math.round(Math.min(...seen));
+      must(land >= clean.h * 0.3, `земле осталось ${land} точек из ${clean.h}`);
+      await p.locator('#tools').getByRole('button', { name: 'Бурить' }).tap();
+      await p.waitForTimeout(400);
+      must(
+        await p.locator('#tools').getByRole('button', { name: 'К приборам' }).isVisible(),
+        '«Бурить» после съёмки не открывает план скважины',
+      );
       await p.context().close();
-      return `земле осталось ${Math.round((r.top / r.h) * 100)} % высоты`;
+      return `восемь кнопок на месте при всех семи приборах, земле не меньше ${land} точек из ${clean.h}`;
     },
   },
   {

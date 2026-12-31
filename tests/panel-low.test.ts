@@ -20,9 +20,14 @@ test('телефон на боку: панель и ряд кнопок поме
 });
 test('низкое окно: счёт панели и hud.css знают одни и те же числа', () => {
   const css = readFileSync(new URL('../src/ui/hud.css', import.meta.url), 'utf8'),
-    [, screen, block] = css.match(/@media \(max-height: (\d+)px\)[^{]*\{([\s\S]*?)\n\}/)!,
+    [, screen, wide, block] = css.match(
+      /@media \(max-height: (\d+)px\) and \(min-width: (\d+)px\) \{([\s\S]*?)\n\}/,
+    )!,
     px = (rule: RegExp) => Number(block.match(rule)![1]);
   expect(Number(screen)).toBe(LOW.screen);
+  expect(Number(wide)).toBe(LOW.wide);
+  /* узкое низкое окно живёт по обычным правилам и в счёте, и в стилях */
+  expect(layout(new Set(all), 480, 540)).not.toEqual(layout(new Set(all), 480, 844));
   /* рамка, зазор под панелью, кнопка, поле снизу */
   expect(
     1 + px(/margin-bottom: (\d+)px/) + px(/\n\s+height: (\d+)px/) + px(/padding-bottom: (\d+)px/),

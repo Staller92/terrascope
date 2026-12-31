@@ -54,7 +54,7 @@ const state = () =>
     part: show.part,
     rig: boring.phase === 'off' ? null : boring.groups(),
   });
-const lanes = () => layout(lanesOf(session, boring.phase !== 'off'), innerHeight).lanes;
+const lanes = () => layout(lanesOf(session, boring.phase !== 'off'), innerHeight, innerWidth).lanes;
 const draw = () => {
   hud.draw(state());
   stage.render();

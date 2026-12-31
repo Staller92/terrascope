@@ -17,7 +17,7 @@
   },
   "effort": { "default": "medium", "developer": "high", "director": "high" },
   "settingSources": "project",
-  "tries": { "task": 2, "approach": 2, "emptyRow": 4 },
+  "tries": { "task": 3, "approach": 2, "emptyRow": 4 },
   "approval": "important",
   "askAuthor": [
     "concept",

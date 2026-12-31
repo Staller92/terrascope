@@ -136,6 +136,10 @@ export const wrongTask = (c: Config, t: Task) => {
       g === 'src/**',
   );
   if (bad.length) return `Задание открывает лишнее: ${few(bad)}`;
+  /* прежние тесты править нельзя никому, поэтому и открывать их незачем: первый цикл потерял на этом попытку */
+  const old = t.allow.filter((g) => g.startsWith('tests/'));
+  if (old.length)
+    return `В allow стоят тесты: ${few(old)}. Прежние тесты не правят, новый случай разработчик кладёт в новый файл tests/, это разрешено всегда`;
   if (!t.allow.length) return 'В задании не сказано, какие файлы можно менять';
   if (!t.accept.length) return 'В задании нет условий приёмки';
   return '';
