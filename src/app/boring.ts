@@ -1,10 +1,12 @@
 /* ═══ БУРЕНИЕ ═══ план → спуск → развилка → развязка.
    Скважину ведут правила (session.spud), здесь только темп, камера и вопросы игроку */
-import type { Bore, BoreEvent, BoreRoute, Point, RelicId, Session } from '../core/types';
+import type { Bore, BoreEvent, BoreRoute, Point, RelicId, Session, ToolId } from '../core/types';
 import { HAZARDS } from '../content/hazards';
 import { ORES } from '../content/ores';
 import { ROCKS } from '../content/rocks';
 import { cash, metres, digits } from '../content/scale';
+import { TOOLS } from '../content/tools';
+import { lesson, praise } from '../meta/credit';
 import { addRelic, addTask, writeJournal, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
 import { drillNoise } from '../ui/drillsound';
@@ -61,7 +63,11 @@ export const createBoring = (d: {
     tubes = 0,
     warm = 0,
     title = '';
-  const S = () => d.session();
+  const S = () => d.session(),
+    called = (id: ToolId) => {
+      const n = skin().name[id] ?? TOOLS[id].n;
+      return n === n.toUpperCase() ? n : n.toLowerCase();
+    };
 
   const replan = () => {
     if (phase === 'plan') {
@@ -307,8 +313,7 @@ export const createBoring = (d: {
     d.shout(`${ORES[s.mineral].n}!`);
     d.draw();
     await wait(stage, 1.25);
-    const holes = s.holes.length + 1,
-      h = b.lift(),
+    const h = b.lift(),
       xp = addTask(d.journal, true, s.holes);
     writeJournal(d.journal);
     show.bore.close();
@@ -327,10 +332,7 @@ export const createBoring = (d: {
       won: true,
       title: `${ORES[s.mineral].n}, ${['небольшое', 'среднее', 'крупное', 'огромное'][(h as any).cls ?? 1]} месторождение`,
       gain: h.gain,
-      facts: [
-        `Точность ${Math.round(h.acc * 100)}\u00a0%`,
-        holes === 1 ? 'С первой скважины' : `Скважин: ${holes}`,
-      ],
+      facts: praise(s, world, h, called),
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp,
       ...place(x, y),
@@ -371,7 +373,7 @@ export const createBoring = (d: {
       won: false,
       title: `${ORES[s.mineral].n} ${s.mineral === 'diamond' ? 'остались' : /[ьа]$/.test(ORES[s.mineral].n) ? 'осталась' : s.mineral === 'uranium' ? 'остался' : 'осталось'} в земле`,
       gain: 0,
-      facts: ['Деньги кончились', 'Посмотри, где она лежала на самом деле'],
+      facts: world ? lesson(s, world, called) : ['Деньги кончились'],
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp: 0,
       ...place(at, world?.target.y ?? 0),

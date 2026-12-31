@@ -47,7 +47,7 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
       bar = el('i');
     bar.style.setProperty('--part', String(r.part));
     box.append(
-      el('b', '', r.name),
+      el('b', '', `Ты ${r.name.toLowerCase()}`),
       bar,
       el(
         'small',
