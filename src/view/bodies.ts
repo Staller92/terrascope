@@ -7,6 +7,8 @@ import { edge, keep, material, noise, opened, ORDER, picture, time, type Node, r
 import { ribbon } from './ribbon';
 
 const SOLID = ['copper', 'iron', 'gold', 'oil', 'diamond', 'uranium', 'graphite', 'thor', 'hard'];
+/* во сколько раз кварцевая жила шире самого золота */
+const VEIN = 2.7;
 const art = new Map<string, THREE.Texture>();
 export const loadBodies = async () => {
   await Promise.all([
@@ -91,6 +93,21 @@ const makeSkin = (type: string) => {
     const stain = ramp(1.5, 1, r.add(noise(44).b.sub(0.5).mul(0.9)));
     outside = mix(outside, ore.mul(0.55), stain.mul(0.8));
     halo = halo.max(stain.mul(0.62));
+    if (type === 'gold') {
+      /* жила тоньше трубы, поэтому видно всю: золото лежит в полосе молочного кварца вдоль трещины */
+      const q = vec2(d.dot(shape.xy), d.dot(vec2(shape.y.negate(), shape.x))),
+        vein = q
+          .div(vec2(shape.z.mul(1.18), half.mul(VEIN)))
+          .length()
+          .add(noise(40).g.sub(0.5).mul(0.55)),
+        milk = ramp(1, 0.72, vein),
+        streak = ramp(0.6, 0.72, noise(26, p.mul(vec2(1, 1.7))).b);
+      const quartz = mix(vec3(0.62, 0.56, 0.47), vec3(0.92, 0.88, 0.8), noise(34).r).mul(
+        wall(3).dot(vec3(0.6)).add(0.62),
+      );
+      outside = mix(outside, mix(quartz, vec3(1, 0.62, 0.14), streak.mul(0.85)), milk);
+      halo = halo.max(milk.mul(0.96));
+    }
   }
   return material(mix(outside, color, inside), mix(halo, body, inside).mul(opened()));
 };
@@ -101,10 +118,11 @@ const skin = (type: string) => {
 };
 
 const buildBody = (b: Body, target: boolean) => {
+  const thick = b.b * (b.type === 'gold' ? VEIN : 1.7);
   const c = Math.cos(b.t),
     s = Math.sin(b.t),
-    w = 1.7 * Math.hypot(b.a * c, b.b * s),
-    h = 1.7 * Math.hypot(b.a * s, b.b * c),
+    w = Math.hypot(1.7 * b.a * c, thick * s),
+    h = Math.hypot(1.7 * b.a * s, thick * c),
     g = new THREE.PlaneGeometry(2 * w, 2 * h),
     n = g.attributes.position.count,
     spot: number[] = [],
