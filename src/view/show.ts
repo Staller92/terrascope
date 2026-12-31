@@ -5,6 +5,7 @@ import { lamp, opening } from './art';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
 import { createAim } from './aim';
+import { createHaze } from './haze';
 import { buildLayer, type Layer } from './marks';
 import type { Stage, Tween } from './stage';
 import { buildRegion, buildTruth, loadRocks } from './strata';
@@ -20,10 +21,23 @@ export const createShow = (stage: Stage) => {
     parts = new Map<Reading, number>(),
     hidden = new Set<ToolId>();
   const aim = createAim(),
+    haze = createHaze(),
     bore = createBoreView(stage);
   let work: Tween | null = null;
   let finds: Promise<void> | undefined;
+  let rocks: THREE.Group | null = null,
+    drawn = 0;
+  /* глубину узнали точнее: чертим слои заново. Под дымкой старых линий не видно */
+  const chart = () => {
+    if (rocks) {
+      stage.scene.remove(rocks);
+      rocks.traverse((m) => m instanceof THREE.Mesh && m.geometry.dispose());
+    }
+    drawn = session.known!.turn;
+    stage.scene.add((rocks = buildRegion(session)));
+  };
   stage.onFrame((dt) => {
+    if (haze.frame(dt) && session.known!.turn - drawn > 0) chart();
     land?.follow(stage.center());
     aim.frame(dt, stage.span() / innerWidth, stage.center());
   });
@@ -44,7 +58,15 @@ export const createShow = (stage: Stage) => {
   return {
     /* породы и пейзаж нужны сразу, руды догружаются, пока игрок думает */
     async load() {
-      await Promise.all([loadRocks(), loadLand(), loadRig(), loadGear(), aim.load(), bore.load()]);
+      await Promise.all([
+        loadRocks(),
+        loadLand(),
+        loadRig(),
+        loadGear(),
+        aim.load(),
+        bore.load(),
+        haze.load(),
+      ]);
       finds = loadBodies();
     },
     begin(s: Session) {
@@ -58,9 +80,11 @@ export const createShow = (stage: Stage) => {
       lamp.power.value = 0;
       stage.calm(0);
       land = buildLand(s.ground, s.W);
+      rocks = null;
+      chart();
       stage.scene.add(
         land.group,
-        buildRegion(s),
+        haze.begin(s),
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
         aim.build(s),
         bore.begin(s),
@@ -74,6 +98,8 @@ export const createShow = (stage: Stage) => {
         act = skin().scene[o.id]!(session, o);
       layers.set(o, layer);
       hidden.delete(o.id);
+      const develop = o.id === 'snd';
+      if (develop) chart();
       layer.show(0);
       act.step(0);
       stage.scene.add(layer.group, act.group);
@@ -92,6 +118,7 @@ export const createShow = (stage: Stage) => {
       const chase = 2 * o.half > stage.reach() * 0.96;
       const mine = stage.tween(act.seconds, (p) => {
         act.step(p);
+        if (develop) haze.wave(o.x, act.front!(p), p);
         layer.show(p);
         parts.set(o, p);
         if (chase && p < 1) stage.look(act.where(p));

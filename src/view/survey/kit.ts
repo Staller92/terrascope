@@ -13,6 +13,8 @@ export interface Act {
   step: (p: number) => void;
   /* за кем следит камера на узком экране */
   where: (p: number) => number;
+  /* как далеко ушла волна, единицы карты. Есть только у сейсмики */
+  front?: (p: number) => number;
 }
 export type Survey = (s: Session, o: Reading) => Act;
 

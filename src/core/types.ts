@@ -193,7 +193,12 @@ export interface Session {
   cracks: { x: number; k: number }[];
   flip: boolean;
   ground: (x: number) => number;
+  /* верх слоя k. За `listenTo` глубокий слой до сейсмики и бура известен только по учебнику */
   regional: (k: number, x: number) => number;
+  /* тот же слой по учебнику: у гор гранит близко, к озеру глубже */
+  book?: (k: number, x: number) => number;
+  /* что уже видно под землёй */
+  known?: import('../signal/known').Known;
   price: (id: ToolId) => number;
   half: (id: ToolId) => number;
   measure: (id: ToolId, x: number, y?: number) => Reading | null;

@@ -154,7 +154,7 @@ const build = (blocks: Block[], width: number, depth: number, truth: boolean) =>
   return group;
 };
 
-/* карта района: её видят все и сразу */
+/* слои такими, какими их сейчас знает игрок: где не смотрели, там линии из учебника, и их прикрывает дымка (`haze.ts`) */
 export const buildRegion = (s: Session) => {
   shift.value = ((s.seed * 377) % 997) + 0.5;
   return build([{ layer: s.regional, cuts: [] }], s.W, s.D, false);

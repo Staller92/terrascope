@@ -4,6 +4,7 @@
 import { DEPTHS, units } from '../content/depths';
 import { noise2d } from '../core/math';
 import type { Reading, Session, ToolId } from '../core/types';
+import { hideDepth } from './known';
 
 /* на какой глубине прибор вообще слышит, в единицах карты. Метры лежат в src/content/depths.ts.
    Порядок автора: ERT мельче всех, IP чуть глубже, сейсмика до дна.
@@ -167,5 +168,5 @@ export const listenTo = (s: Session): Session => {
     s.readings[s.readings.length - 1] = q;
     return q;
   };
-  return s;
+  return hideDepth(s);
 };

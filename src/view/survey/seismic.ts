@@ -88,6 +88,7 @@ export const seismic: Survey = (s, o) => {
     group,
     seconds: 4.4,
     where: () => o.x,
+    front: waveAt,
     step(p) {
       const last = [...HITS].reverse().find((h) => p >= h) ?? -1,
         after = last < 0 ? 1 : (p - last) * 4.4,
