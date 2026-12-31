@@ -342,7 +342,7 @@ export const AGENTS = {
             sure = 1;
           }
         }
-        const snd = G.money > need + 450 ? buy('snd', x) : null,
+        const snd = G.money > need + G.price('snd') ? buy('snd', x) : null,
           obs = bad.slice();
         if (snd) {
           const A = D.arcs(snd);
@@ -387,7 +387,7 @@ export const AGENTS = {
             if (a !== T0 && a.s > 0.38 && !(Math.abs(a.x - x) < 70 && Math.abs(a.y - y) < 60))
               obs.push(makeBody('hard', a.x, a.y + 16, a.a + 22, 40, a.t));
         }
-        if (G.money > need + 350) buy('cur', x);
+        if (G.money > need + G.price('cur')) buy('cur', x);
         for (const o of G.readings)
           if (o.id === 'cur' && Math.abs(o.x - x) < 400)
             for (const b of D.blobs(G, o, 1, 0.34))

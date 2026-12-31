@@ -1,6 +1,7 @@
 /* ═══ РОБОТ НА БУРОВОЙ ═══ ведёт скважину по шагам теми же кнопками, что и человек.
    Думает как геолог: где по приборам руда, туда и идём, всё остальное по пути обходим */
 import type { Bore, BoreEvent, Hole, Point, Session, WellPlan } from '../core/types';
+import { SENSE } from '../content/sense';
 import { AGENTS } from './agents';
 
 const ahead = (B: Bore, d: number): Point => ({
@@ -58,7 +59,7 @@ export const drive = (G: Session, p: WellPlan, watch?: (e: BoreEvent) => void): 
       /* план пройден, руды нет. Если в керне были вкрапления, она рядом: пробуем вбок */
       const top = B.signs.reduce((a, q) => (q.ore > a.ore ? q : a), { s: 0, ore: 0, wet: 0 });
       if (top.ore < 0.1 || tries > 2) break;
-      const d = (1 - top.ore) * 95 + 26;
+      const d = (1 - top.ore) * SENSE.halo + 26;
       let at: Point = B.tip,
         s = 0;
       for (let i = 1; i < B.pts.length; i++) {
