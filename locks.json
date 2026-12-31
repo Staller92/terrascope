@@ -9,6 +9,28 @@
         "art/blender/look_cine.py"
       ],
       "print": "2c2dae328bb5d879"
+    },
+    {
+      "id": "base",
+      "words": "этот дизайн мне в целом нравится, давай его за основу возьмём",
+      "since": "2026-12-31",
+      "files": [
+        "art/blender/rocks.py",
+        "art/blender/land.py",
+        "art/blender/sky.py",
+        "art/blender/plants.py",
+        "art/blender/fleet/fossils.py",
+        "public/rock/**",
+        "public/land/**",
+        "public/fossil/**",
+        "public/gear/**",
+        "public/rig/**",
+        "src/view/strata.ts",
+        "src/view/land.ts",
+        "src/view/traces.ts",
+        "src/view/inrock.ts"
+      ],
+      "print": "ac4111fe94ca2d5a"
     }
   ]
 }

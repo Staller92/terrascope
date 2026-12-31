@@ -41,7 +41,7 @@ test('окаменелость в стене это та самая находк
   let got = 0,
     tried = 0;
   for (const s of maps.slice(0, 60)) {
-    const f = s.fossils.find((q) => q.k <= 2);
+    const f = s.fossils.find((q) => q.k <= 2 && q.x > 60 && q.x < s.W - 60);
     if (!f) continue;
     expect(RELICS[f.id].k).toContain(f.k);
     const w = (s as any)._cheat(),
@@ -62,4 +62,21 @@ test('окаменелость в стене это та самая находк
   }
   expect(tried).toBeGreaterThan(20);
   expect(got / tried).toBeGreaterThan(0.9);
+});
+
+test('ради одной окаменелости бурить невыгодно, а мимоходом она окупает попытку', () => {
+  for (const s of maps.slice(0, 120))
+    for (const f of s.fossils) {
+      if (f.id === 'meteorite') continue; /* редкое везение */
+      const top = s.regional(f.k, f.x),
+        low = f.k === 5 ? top + 170 : s.regional(f.k + 1, f.x),
+        r = s.survey({ x0: f.x, aims: [{ x: f.x, y: top + (low - top) * f.f + 10 }] });
+      if (!r.ok) continue;
+      /* в самом дешёвом случае можно выйти почти в ноль, но не заработать */
+      expect(RELICS[f.id].v - r.cost).toBeLessThan(140);
+    }
+  /* хватает на новую вышку или почти на неё */
+  const usual = ['tusk', 'tooth', 'trilobite', 'ammonite', 'dino'] as const;
+  for (const id of usual)
+    expect(RELICS[id].v).toBeGreaterThanOrEqual(0.75 * DEFAULT_CONFIG.drill.rig);
 });

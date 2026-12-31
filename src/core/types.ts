@@ -118,7 +118,18 @@ export interface Hole {
   [k: string]: any;
 }
 
-export type RelicId = 'tusk' | 'tooth' | 'trilobite' | 'ammonite' | 'geode' | 'meteorite';
+export type RelicId =
+  | 'tusk'
+  | 'tooth'
+  | 'trilobite'
+  | 'ammonite'
+  | 'geode'
+  | 'meteorite'
+  | 'dino'
+  | 'fern'
+  | 'ichthyo'
+  | 'shells'
+  | 'druse';
 /* что случилось под долотом. Скважина сама останавливается на каждом событии */
 export interface BoreEvent {
   k:

@@ -22,19 +22,27 @@ export interface Trace extends InLayer {
 }
 export interface Fossil extends InLayer {
   id: RelicId;
+  /* размер в стене: ширина и высота, единицы карты */
+  w: number;
+  h: number;
+  /* бур берёт находку, если прошёл не дальше этого от её середины */
+  half: number;
+  /* уже подняли */
+  gone?: boolean;
 }
 
-/* находка в клетке, если есть: где лежит и что это */
-export const relicIn = (seed: number, x: number) => {
-  const c = Math.floor(x / CELL),
-    h = (k: number) => hash01(seed * 131 + 77, c * 8 + k);
+/* мелкая находка в клетке, если есть: где лежит и что это */
+const smallIn = (seed: number, c: number) => {
+  const h = (k: number) => hash01(seed * 131 + 77, c * 8 + k);
   if (h(0) > CHANCE) return null;
   const k = Math.min(5, Math.floor(h(1) * 6)),
     f = 0.2 + 0.6 * h(2),
-    all = (Object.keys(RELICS) as RelicId[]).filter((id) => RELICS[id].k.includes(k)),
+    all = (Object.keys(RELICS) as RelicId[]).filter(
+      (id) => RELICS[id].rare && RELICS[id].k.includes(k),
+    ),
     sum = all.reduce((a, id) => a + RELICS[id].rare, 0);
   let r = h(3) * sum;
-  for (const id of all) if ((r -= RELICS[id].rare) <= 0) return { id, k, f, c };
+  for (const id of all) if ((r -= RELICS[id].rare) <= 0) return { id, k, f };
   return null;
 };
 export const depthIn = (w: Pick<World, 'layer'>, q: InLayer) => {
@@ -42,16 +50,48 @@ export const depthIn = (w: Pick<World, 'layer'>, q: InLayer) => {
   return lerp(top, q.k === 5 ? top + BASE : w.layer(q.k + 1, q.x), q.f);
 };
 /* все окаменелости участка: их видно в разрезе, и бур может пройти через них нарочно */
-export const fossilsOf = (seed: number, W: number): Fossil[] => {
+export const fossilsOf = (w: World, seed: number, traces: Trace[]): Fossil[] => {
   const o: Fossil[] = [];
-  for (let c = 0; c * CELL < W; c++) {
-    const x = Math.min(W - 20, (c + 0.5) * CELL),
-      r = relicIn(seed, x);
-    if (r) o.push({ id: r.id, x, k: r.k, f: r.f });
+  for (let c = 0; c * CELL < w.W; c++) {
+    const x = Math.min(w.W - 20, (c + 0.5) * CELL),
+      r = smallIn(seed, c);
+    if (r) o.push({ ...r, x, w: RELICS[r.id].w, h: RELICS[r.id].w, half: CELL / 2 });
+  }
+  /* крупные ложатся туда, где в их слое свободно и хватает толщины */
+  const busy = [
+    ...traces.map((q) => ({ x: q.x, k: q.k, w: q.r * 2.2 })),
+    ...o.map((q) => ({ x: q.x, k: q.k, w: q.w })),
+  ];
+  let n = 900;
+  const r = () => hash01(seed * 53 + 5, n++),
+    tall = (k: number, x: number) =>
+      k === 5 ? BASE : Math.max(0, w.flat(k + 1, x) - w.flat(k, x));
+  for (const id of Object.keys(RELICS) as RelicId[]) {
+    const { big, w: wide, k: layers } = RELICS[id],
+      k = layers[0];
+    for (let i = 0; i < (big?.n ?? 0); i++) {
+      if (r() > 0.8) continue;
+      for (let t = 0; t < 14; t++) {
+        const x = wide * 0.6 + r() * (w.W - 1.2 * wide),
+          room = Math.min(tall(k, x - wide / 3), tall(k, x + wide / 3)),
+          fit = Math.min(1, (room * ROOM) / big!.h);
+        /* в тонкий слой большой скелет не лезет: лучше без него, чем кукольный */
+        if (
+          fit < 0.45 ||
+          busy.some((b) => b.k === k && Math.abs(b.x - x) < (b.w + wide * fit) * 0.55)
+        )
+          continue;
+        busy.push({ x, k, w: wide * fit });
+        o.push({ id, x, k, f: 0.5, w: wide * fit, h: big!.h * fit, half: wide * fit * 0.42 });
+        break;
+      }
+    }
   }
   return o;
 };
 
+/* какую долю толщины слоя может занять крупная находка */
+const ROOM = 0.96;
 /* растворы поднимаются от руды вверх: пятно ищем слоем или двумя выше */
 const SHIFT = 210,
   TRUE = 0.72;

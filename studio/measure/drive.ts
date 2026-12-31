@@ -106,12 +106,17 @@ export const facts = (page: Page) =>
       span: g.stage.span(),
     };
   });
+/* нажать «Измерить» у прицела: только она и тратит деньги */
+export const order = (page: Page) =>
+  page.locator('.order:not(:disabled)').click({ timeout: 20_000 });
 /* купить съёмку в точке карты и дождаться конца сцены */
 export const survey = async (page: Page, name: string, x: number) => {
   await look(page, x);
   await press(page, name);
   const p = await spot(page, x, 40);
   await page.mouse.click(p.x, p.y);
+  await run(page, 0.1, true);
+  await order(page);
   await page.evaluate(() => {
     const { stage, show } = (window as any).game;
     for (let i = 0; i < 24 && show.working(); i++) stage.advance(0.5, false);

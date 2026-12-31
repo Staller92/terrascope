@@ -3,7 +3,8 @@
 import type { Bore, BoreEvent, BoreRoute, Point, RelicId, Session, ToolId } from '../core/types';
 import { HAZARDS } from '../content/hazards';
 import { ORES } from '../content/ores';
-import { ROCKS } from '../content/rocks';
+import { RELICS } from '../content/relics';
+import { BASE, ROCKS } from '../content/rocks';
 import { cash, metres, digits } from '../content/scale';
 import { TOOLS } from '../content/tools';
 import { lesson, praise } from '../meta/credit';
@@ -69,17 +70,27 @@ export const createBoring = (d: {
       return n === n.toUpperCase() ? n : n.toLowerCase();
     };
 
+  /* что видно в стене прямо на пути трубы: это можно продать музею */
+  const finds = (pts: number[][]) =>
+    S().fossils.filter((f) => {
+      const top = S().regional(f.k, f.x),
+        y = top + (f.k === 5 ? BASE : S().regional(f.k + 1, f.x) - top) * f.f;
+      return !f.gone && pts.some((p) => Math.abs(p[0] - f.x) <= f.half && Math.abs(p[1] - y) <= 12);
+    });
   const replan = () => {
     if (phase === 'plan') {
       if (!ownRig) x0 = aims[0].x;
       route = S().survey({ x0, aims });
-      const dep = aims[aims.length - 1].y - S().ground(aims[aims.length - 1].x);
+      const by = finds(route.pts),
+        dep = aims[aims.length - 1].y - S().ground(aims[aims.length - 1].x);
       d.message(
         !route.ok
           ? 'Так круто труба не согнётся: отведи изгиб выше или ближе'
           : S().money < route.cost
             ? `Денег хватит не до конца: нужно ≈ ${cash(route.cost)}`
-            : `Глубина ${digits(metres(dep))} м. Потяни линию, если надо что-то обойти`,
+            : by.length
+              ? `Глубина ${digits(metres(dep))} м. По пути: ${by.map((f) => `${RELICS[f.id].n.toLowerCase()} +${cash(RELICS[f.id].v)}`).join(', ')}`
+              : `Глубина ${digits(metres(dep))} м. Потяни линию, если надо что-то обойти`,
       );
     } else if (B) {
       route = B.plan(aims);

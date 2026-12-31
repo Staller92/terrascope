@@ -13,7 +13,8 @@ const el = (tag: string, cls = '', text = '') => {
 };
 const shot = (id: RelicId) => {
   const i = new Image();
-  i.src = `${import.meta.env.BASE_URL}${skin().art[`relic/${id}`] ?? `relic/${id}`}.webp`;
+  const file = `${RELICS[id].big ? 'fossil' : 'relic'}/${id}`;
+  i.src = `${import.meta.env.BASE_URL}${skin().art[file] ?? file}.webp`;
   i.alt = RELICS[id].n;
   return i;
 };
@@ -67,7 +68,7 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
         shot(id),
         el('b', '', q.n),
         el('p', '', q.story),
-        el('small', '', `${fresh ? 'Новая находка' : 'Ещё одна в копилку'}, +${cash(paid)}`),
+        el('small', '', `${fresh ? 'Новая находка! ' : ''}Музей купил за ${cash(paid)}`),
       );
       relic.hidden = false;
       relic.classList.remove('fly');

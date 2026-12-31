@@ -3,7 +3,7 @@
 import type { Body, Bore, BoreEvent, BorePlan, BoreRoute, Point, Session, World } from './types';
 import { SENSE } from '../content/sense';
 import { RELICS } from '../content/relics';
-import { depthIn, relicIn } from './clues';
+import { depthIn } from './clues';
 import { HAZARDS } from '../content/hazards';
 import { MATERIALS, ROCKS } from '../content/rocks';
 import type { RelicId } from './types';
@@ -34,7 +34,6 @@ const cut = (P: number[][], s: number) => {
 
 export const createBoring = (G: Session, w: World) => {
   const { drill } = G.cfg,
-    taken = new Set<number>(),
     round = (v: number) => Math.round(v / 10) * 10;
   /* метр дорожает с крепостью породы и с глубиной */
   const price = (h: number, x: number, y: number) =>
@@ -257,15 +256,16 @@ export const createBoring = (G: Session, w: World) => {
             return { k: 'dud', s: B.s, what: b.type };
           }
           if (!b) inside = null;
-          const r = relicIn(G.seed, q.x);
-          if (
-            r &&
-            !taken.has(r.c) &&
-            Math.abs(q.y - depthIn(w, { ...r, x: q.x })) <= Math.max(2, d)
-          ) {
-            taken.add(r.c);
+          const r = G.fossils.find(
+            (v) =>
+              !v.gone &&
+              Math.abs(q.x - v.x) <= v.half &&
+              Math.abs(q.y - depthIn(w, { ...v, x: q.x })) <= Math.max(2, d),
+          );
+          if (r) {
+            r.gone = true;
             B.relics.push({ id: r.id, s: B.s });
-            const v = RELICS[r.id].v;
+            const v = round(RELICS[r.id].v * G.cfg.money.value);
             G.money += v;
             G.bonus += v;
             return { k: 'relic', s: B.s, what: r.id, paid: v };

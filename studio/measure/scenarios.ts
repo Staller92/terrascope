@@ -1,6 +1,17 @@
 /* сценарии: что игрок обязан уметь в любой версии. Каждый проверяет программа, без моделей */
 import type { Page } from 'playwright';
-import { drill, facts, look, plan, press, run, survey, target, type Driver } from './drive.ts';
+import {
+  drill,
+  facts,
+  look,
+  order,
+  plan,
+  press,
+  run,
+  survey,
+  target,
+  type Driver,
+} from './drive.ts';
 import { SIZES } from './scenes.ts';
 
 export interface Outcome {
@@ -74,7 +85,8 @@ export const SCENARIOS: Test[] = [
     async run(d) {
       const p = await d.open(LIVE, DESK);
       await press(p, 'IP');
-      await p.mouse.click(700, 300);
+      await p.mouse.click(360, 300);
+      await order(p);
       await p.waitForFunction(
         () => {
           const g = (window as any).game;
@@ -91,8 +103,12 @@ export const SCENARIOS: Test[] = [
     id: 'camera',
     name: 'Камера: вбок и ближе',
     async run(d) {
-      const p = await d.open(Q, DESK),
-        a = await facts(p);
+      const p = await d.open(Q, DESK);
+      /* весь участок помещается на экран: двигать есть что только вблизи */
+      await p.mouse.move(700, 300);
+      await p.mouse.wheel(0, -400);
+      await run(p, 1.5);
+      const a = await facts(p);
       await p.mouse.move(900, 300);
       await p.mouse.down();
       await p.mouse.move(500, 300, { steps: 5 });
@@ -123,10 +139,30 @@ export const SCENARIOS: Test[] = [
       await run(p, 0.5);
       await p.mouse.move(800, 320);
       await run(p, 0.5);
+      await p.mouse.dblclick(620, 330);
+      await p.mouse.dblclick(760, 280);
+      await run(p, 0.5, true);
       const b = await facts(p);
       must(a.money === b.money && !b.readings.length, 'наведение стоило денег');
       await p.context().close();
-      return 'наведение бесплатно';
+      return 'наведение и нажатия на землю бесплатны';
+    },
+  },
+  {
+    id: 'double',
+    name: 'Двойное нажатие покупает одну съёмку',
+    async run(d) {
+      const p = await d.open(LIVE, DESK),
+        a = await facts(p);
+      await press(p, 'Магнитка');
+      await p.mouse.click(360, 300);
+      await p.locator('.order:not(:disabled)').dblclick();
+      await p.waitForTimeout(700);
+      const b = await facts(p);
+      must(b.readings.length === 1, `съёмок ${b.readings.length} вместо одной`);
+      must(a.money - b.money === 100, `списано ${a.money - b.money} вместо 100`);
+      await p.context().close();
+      return 'одна съёмка, одна оплата';
     },
   },
   {
@@ -228,8 +264,9 @@ export const SCENARIOS: Test[] = [
       const p = await d.open(Q, DESK);
       await press(p, 'Сейсмика');
       await p.evaluate(() => ((window as any).game.session.money = 120));
-      await p.mouse.click(700, 300);
-      await run(p, 0.5);
+      await p.mouse.click(360, 300);
+      await run(p, 0.5, true);
+      await p.locator('.order').click({ force: true });
       const f = await facts(p);
       must(f.money === 120 && !f.readings.length, 'прибор сработал в долг');
       must(
@@ -276,6 +313,9 @@ export const SCENARIOS: Test[] = [
       await look(p, 2000);
       await p.locator('#tools').getByRole('button', { name: /^IP/ }).first().tap();
       await p.touchscreen.tap(195, 260);
+      await run(p, 0.2, true);
+      must(!(await facts(p)).readings.length, 'касание земли купило съёмку');
+      await p.locator('.order:not(:disabled)').tap();
       await run(p, 8);
       must((await facts(p)).readings.length === 1, 'касание не сделало съёмку');
       const bad = await p.evaluate(() => {

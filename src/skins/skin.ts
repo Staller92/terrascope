@@ -6,6 +6,7 @@ import type { Survey } from '../view/survey/kit';
 import type { Sting } from '../ui/drillsound';
 import type { AimLook } from '../view/aim';
 import type { Layer } from '../view/marks';
+import type { Brief, Lesson, Version } from './words';
 
 type PerTool<T> = Partial<Record<ToolId, T>>;
 export interface Skin {
@@ -23,12 +24,15 @@ export interface Skin {
   trace: PerTool<(s: Session, o: Reading) => Layer>;
   tone: Record<ToolId, string>;
   name: PerTool<string>;
-  hint: PerTool<string>;
+  /* как пользоваться прибором и что может значить его ответ */
+  lesson: PerTool<Lesson>;
+  version: Record<string, Version>;
+  /* задание: где руда лежит, чем выдаёт себя, с чем её путают */
+  brief: Record<OreId, Brief>;
   /* что сказать, когда игрок рассматривает примету на земле */
   sign: Record<string, string>;
-  /* то же про следы руд в слоях и про большие окаменелости */
+  /* то же про следы руд в слоях */
   stain: Record<string, string>;
-  fossil: Record<string, string>;
   /* остальные слова на экране */
   word: Record<string, string>;
   icon: Record<string, string>;

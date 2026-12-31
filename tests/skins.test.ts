@@ -35,7 +35,7 @@ test('мод меняет только то, что назвал', () => {
     trace: {},
     tone: { mag: '#111111', grav: '#222222' },
     name: {},
-    hint: { ip: 'как было' },
+    lesson: { ip: 'как было' },
     word: {},
     icon: {},
     sound: {},
@@ -51,7 +51,7 @@ test('мод меняет только то, что назвал', () => {
   expect(s.art['gear/drone']).toBe('mods/ocean/submarine');
   expect(s.frame).toEqual({ drone: [200, 90, 10, 0], truck: [190, 88, 6, 0] });
   expect(s.tone).toEqual({ mag: '#00ffcc', grav: '#222222' });
-  expect(s.hint.ip).toBe('как было');
+  expect(s.lesson.ip).toBe('как было');
   expect(dress(base)).toEqual(base);
   expect(base.frame.drone).toEqual([140, 96, 4, 0]);
 });

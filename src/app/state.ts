@@ -1,9 +1,8 @@
 /* что сейчас написано на экране. Собирает строки из сессии и показаний, решений не принимает */
 import type { Session, ToolId } from '../core/types';
-import { ORES } from '../content/ores';
 import { TOOLS } from '../content/tools';
 import { skin } from '../skins/skin';
-import type { HudState } from '../ui/hud';
+import type { HudState, Say } from '../ui/hud';
 import { IN_SECTION, layout } from '../ui/panel/layout';
 import { say } from '../ui/profile';
 
@@ -29,7 +28,7 @@ export const hudState = (g: {
   session: Session;
   tool: Choice;
   busy: boolean;
-  message: string;
+  message: Say;
   cursor: Cursor | null;
   hidden: Set<ToolId>;
   part: (o: Session['readings'][number]) => number;
@@ -37,14 +36,11 @@ export const hudState = (g: {
   rig: HudState['groups'] | null;
 }): HudState => {
   const { session: s, tool, busy } = g,
-    ore = ORES[s.mineral],
     /* пока прибор не закончил, подпись молчит */
     done = s.readings.filter((o) => g.part(o) >= 1),
     name = (id: ToolId) => skin().name[id] ?? TOOLS[id].n,
     word = skin().word;
   return {
-    title: `Найди ${ore.what}`,
-    hint: `${ore.look}, ${ore.habit}.`,
     /* в день находки к деньгам приходит премия */
     money: s.money + (s.state === 'won' ? s.found : 0),
     message: g.message,

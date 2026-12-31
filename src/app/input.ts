@@ -1,4 +1,4 @@
-/* мышь и пальцы: короткое нажатие это действие, протяжка двигает карту, колесо и щипок приближают */
+/* мышь и пальцы: короткое нажатие ставит прицел, протяжка двигает карту или сам прицел, колесо и щипок приближают */
 import type { Stage } from '../view/stage';
 
 export const listen = (
@@ -9,11 +9,15 @@ export const listen = (
     hover: (at: { x: number; y: number } | null) => void;
     /* палец или кнопка мыши прижаты к земле */
     hold: (v: boolean) => void;
+    /* взялся ли игрок за прицел: тогда он едет за пальцем, а карта стоит */
+    grab: (px: number, py: number) => boolean;
+    carry: (px: number, py: number) => void;
   },
 ) => {
   const fingers = new Map<number, { x: number; y: number }>();
   let start: { x: number; y: number } | null = null,
     moved = false,
+    held = false,
     gap = 0;
   const spread = () => {
     const [a, b] = [...fingers.values()];
@@ -26,17 +30,17 @@ export const listen = (
     if (fingers.size === 1) {
       start = { x: e.clientX, y: e.clientY };
       moved = false;
-      /* у пальца нет наведения: прибор появляется под ним, пока он прижат */
-      if (e.pointerType === 'touch') on.hover(start);
+      held = on.grab(e.clientX, e.clientY);
     } else {
       on.hover(null);
       moved = true;
+      held = false;
       gap = spread();
     }
   };
   canvas.onpointermove = (e) => {
     const was = fingers.get(e.pointerId);
-    if (!was) return on.hover({ x: e.clientX, y: e.clientY });
+    if (!was) return on.hover(e.pointerType === 'touch' ? null : { x: e.clientX, y: e.clientY });
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) {
       const [a, b] = [...fingers.values()],
@@ -47,9 +51,10 @@ export const listen = (
     } else if (start) {
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
         moved = true;
-        if (e.pointerType === 'touch') on.hover(null);
+        on.hover(null);
       }
-      if (moved) stage.drag(e.clientX - was.x, e.clientY - was.y);
+      if (moved && held) on.carry(e.clientX, e.clientY);
+      else if (moved) stage.drag(e.clientX - was.x, e.clientY - was.y);
     }
     stage.render();
   };

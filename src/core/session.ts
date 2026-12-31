@@ -42,7 +42,7 @@ export const createSession = ({
   G.place = w.P;
   G.signs = w.signs.map((s) => ({ ...s }));
   G.traces = tracesOf(w);
-  G.fossils = fossilsOf(seed, w.W);
+  G.fossils = fossilsOf(w, seed, G.traces);
   G.regional = (k, x) => w.flat(k, x); /* карта района: без куполов и сдвигов */
   G.cracks = w.faults.map((f) => ({ x: f.x, k: f.k })); /* разломы видны на поверхности */
   G.price = (id) => Math.round((TOOLS[id].price * cfg.tool.price) / 10) * 10;

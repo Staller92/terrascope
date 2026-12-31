@@ -1,6 +1,6 @@
 /* собирает кадр: пейзаж, земля, приборы, скважина, раскрытие. Правил не знает, получает готовое */
 import * as THREE from 'three/webgpu';
-import type { Reading, Session, ToolId, World } from '../core/types';
+import type { Reading, RelicId, Session, ToolId, World } from '../core/types';
 import { lamp, opening } from './art';
 import { buildSigns, loadSigns } from './signs';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
@@ -167,7 +167,7 @@ export const createShow = (stage: Stage) => {
         t = traces?.at(x, y);
       return f ? { fossil: f } : t ? { trace: t.sign } : null;
     },
-    take: (id: string, x: number) => fossils?.take(id, x),
+    take: (id: RelicId, x: number) => fossils?.take(id, x),
     /* верх каждого слоя, как он сейчас нарисован: для подписей */
     column: (x: number) => rocks?.column(x) ?? null,
     aim: aim.at,

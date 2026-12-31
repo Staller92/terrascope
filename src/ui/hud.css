@@ -65,12 +65,46 @@ body {
     radial-gradient(ellipse 560px 150px at 0 0, #1b2836b8, transparent),
     radial-gradient(ellipse 260px 90px at 100% 0, #1b283680, transparent);
 }
+/* задание в шапке: образец руды, что ищем, где бывает и что лежит рядом */
+#hud .task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px 0 0 -8px;
+  padding: 4px 14px 4px 4px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  text-align: left;
+  text-shadow: inherit;
+}
+#hud .task:hover {
+  background: #14100d66;
+}
+.task img {
+  width: 84px;
+  height: 84px;
+  margin: -4px 0;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tone) 55%, transparent))
+    drop-shadow(0 6px 10px #0009);
+}
+#hud .task b {
+  display: block;
+  font-size: 28px;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--tone) 45%, #fff);
+}
+#hud .task p {
+  margin: 1px 0 0;
+  max-width: 44ch;
+  font-size: 15px;
+  line-height: 1.3;
+}
+#hud .task .near {
+  color: #f0e4d2;
+}
 #hud header b {
   font-size: 22px;
-}
-#hud header p {
-  margin: 2px 0 0;
-  max-width: 46ch;
 }
 .purse {
   display: flex;
@@ -123,36 +157,78 @@ body {
 }
 .note {
   position: absolute;
-  left: 50px;
-  top: 3px;
+  left: 0;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.where {
   padding: 2px 9px 3px;
   border-radius: 8px;
   background: #14100dc4;
   line-height: 1.15;
   white-space: nowrap;
 }
-.note b {
+.where b {
   display: block;
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
-.note small {
+.where small {
   color: var(--soft);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
-.note.flip {
-  left: auto;
-  right: 50px;
+/* заказ съёмки: единственное, что тратит деньги на приборы */
+#hud .order {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  align-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--aim);
+  color: #15110d;
+  font-size: 16px;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 3px #0009,
+    0 6px 22px #000a;
+  animation: offer 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
-.note.up {
-  top: -14px;
+/* уже измерено или не хватает денег: просто слова, не кнопка */
+#hud .order:disabled {
+  min-height: 0;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #14100dc4;
+  color: var(--soft);
+  font-size: 13.5px;
+  box-shadow: none;
+  cursor: default;
+}
+#hud .order:disabled b {
+  font-weight: 400;
+}
+@keyframes offer {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+/* след курсора: сравнивать места можно, не сдвигая прицел */
+.ghost {
+  position: absolute;
+  left: -0.5px;
+  top: 0;
+  width: 1px;
+  background: linear-gradient(#ffffff90, #ffffff40);
 }
 .quiet {
   opacity: 0.4;
-}
-.quiet .note {
-  display: none;
 }
 .scale span {
   position: absolute;
@@ -191,15 +267,118 @@ body {
 }
 .say {
   margin: auto auto 10px;
-  max-width: min(92%, 560px);
-  padding: 6px 14px;
+  max-width: min(94%, 620px);
+  padding: 7px 16px 8px;
   border-radius: 12px;
-  background: #14100dcc;
+  background: #14100ddb;
   text-align: center;
   font-size: 15px;
+  line-height: 1.32;
+  text-wrap: balance;
 }
 .say:empty {
   visibility: hidden;
+}
+/* урок прибора и версии ответа: главное крупно, оговорка тише */
+.say b {
+  display: block;
+  font-size: 17px;
+}
+.say span {
+  display: block;
+}
+.say small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+/* карточка задания */
+.brief {
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  gap: 4px 26px;
+  align-items: center;
+  width: min(720px, calc(100vw - 24px));
+  padding: 20px 26px 22px 20px;
+  pointer-events: auto;
+  border-color: color-mix(in srgb, var(--tone) 40%, transparent);
+  background:
+    radial-gradient(
+      circle at 136px 40%,
+      color-mix(in srgb, var(--tone) 24%, transparent),
+      transparent 250px
+    ),
+    #15100cf2;
+  animation: rise 0.45s both;
+}
+.brief figure {
+  margin: 0;
+  text-align: center;
+}
+.brief figure img {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 16px 18px #000b);
+}
+.brief figcaption {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--soft);
+  text-wrap: balance;
+}
+.brief small {
+  color: var(--soft);
+  font-size: 14px;
+}
+.brief h1 {
+  margin: -2px 0 10px;
+  font-size: 40px;
+  line-height: 1.1;
+  color: color-mix(in srgb, var(--tone) 45%, #fff);
+}
+.brief dl {
+  margin: 0;
+}
+.fact {
+  position: relative;
+  padding: 7px 0 8px;
+  border-top: 1px solid #ffffff14;
+}
+.fact dt {
+  font-size: 13px;
+  color: var(--soft);
+}
+.fact dd {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.3;
+}
+.fact img {
+  position: absolute;
+  right: -6px;
+  bottom: 6px;
+  width: 128px;
+}
+.fact:has(img) dd {
+  padding-right: 126px;
+}
+#hud .go {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--main);
+  color: #241700;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 /* план скважины: линия и ручки поверх земли */
@@ -329,11 +508,12 @@ body {
 #hud header {
   transition: opacity 0.4s;
 }
-#hud header.dim > div:first-child p {
-  visibility: hidden;
+#hud header.dim .task :is(p, img) {
+  display: none;
 }
-#hud header.dim > div:first-child b {
+#hud header.dim .task b {
   font-size: 16px;
+  padding-left: 8px;
   color: var(--soft);
 }
 #hud .chest {
@@ -406,6 +586,10 @@ body {
 #hud:has(.verdict:not([hidden])) header p {
   visibility: hidden;
 }
+/* пока открыто задание, прицел и шапка его не перебивают */
+#hud:has(.brief:not([hidden])) :is(.note, .spot, .cursor, .ghost, .task, .say, .scale) {
+  visibility: hidden;
+}
 .card {
   position: absolute;
   padding: 14px 18px;
@@ -425,6 +609,7 @@ body {
   display: block;
   width: 190px;
   height: 190px;
+  object-fit: contain;
   margin: -64px auto 0;
   filter: drop-shadow(0 14px 18px #000c);
 }
@@ -497,6 +682,7 @@ body {
 .finds img {
   width: 46px;
   height: 46px;
+  object-fit: contain;
 }
 .rank {
   margin-top: 12px;
@@ -535,8 +721,27 @@ body {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 170px));
+  grid-template-columns: repeat(4, minmax(0, 170px));
   gap: 10px 18px;
+}
+.grid figcaption {
+  font-size: 14px;
+  line-height: 1.25;
+}
+@media (max-width: 660px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 110px));
+    gap: 8px 10px;
+  }
+  .grid figcaption {
+    font-size: 12.5px;
+  }
+}
+@media (max-height: 500px) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 96px));
+    gap: 4px 10px;
+  }
 }
 .grid figure {
   margin: 0;
@@ -545,7 +750,14 @@ body {
 }
 .grid img {
   width: 100%;
-  max-width: 150px;
+  max-width: 130px;
+  aspect-ratio: 1.25;
+  object-fit: contain;
+}
+/* уголь папоротника на тёмном фоне не видно */
+.card img[src*='fern'],
+.grid img[src*='fern'] {
+  filter: brightness(2.6);
 }
 .grid .none img {
   filter: brightness(0) invert(0.24);
@@ -764,6 +976,78 @@ body {
   }
 }
 @media (max-width: 660px) {
+  #hud .task {
+    gap: 6px;
+    padding-right: 4px;
+  }
+  .task img {
+    width: 54px;
+    height: 54px;
+  }
+  #hud .task b {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  #hud .task p {
+    font-size: 13.5px;
+  }
+  #hud .task .near {
+    display: none;
+  }
+  .say {
+    font-size: 14px;
+  }
+  .say b {
+    font-size: 15.5px;
+  }
+  .say small {
+    font-size: 13px;
+  }
+  .brief {
+    grid-template-columns: 112px 1fr;
+    gap: 4px 12px;
+    padding: 12px 16px 16px;
+    top: 44%;
+  }
+  .brief figure {
+    display: contents;
+  }
+  .brief figure img {
+    grid-area: 1 / 1;
+  }
+  .brief figcaption {
+    grid-area: 3 / 1 / 4 / 3;
+    margin-top: 4px;
+  }
+  .brief .words {
+    display: contents;
+  }
+  .brief .words small {
+    display: none;
+  }
+  .brief h1 {
+    grid-area: 1 / 2;
+    margin: 0;
+    font-size: 32px;
+  }
+  .brief dl {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .fact dd {
+    font-size: 15px;
+  }
+  .fact img {
+    width: 100px;
+  }
+  .fact:has(img) dd {
+    padding-right: 96px;
+  }
+  #hud .go {
+    grid-area: 4 / 1 / 5 / 3;
+    justify-self: stretch;
+  }
+}
+@media (max-width: 660px) {
   /* в узком окне все три ответа не помещаются: слова только у выбранного прибора */
   .legend .chip:not(.active) em {
     display: none;
@@ -790,6 +1074,9 @@ body {
   display: block;
 }
 @media (max-width: 480px) {
+  .note {
+    justify-items: center;
+  }
   /* короткий телефон: выросшая панель забирает пустой низ задания, а не выталкивает кнопки за край */
   #hud header {
     min-height: 0;
@@ -924,6 +1211,57 @@ body {
   #tools small {
     display: block;
     font-size: 12px;
+  }
+  /* телефон на боку: земли мало, поэтому задание и урок короче */
+  .task img {
+    width: 46px;
+    height: 46px;
+  }
+  #hud .task b {
+    font-size: 20px;
+  }
+  #hud .task .near,
+  .say small {
+    display: none;
+  }
+  .say {
+    padding: 3px 12px 4px;
+    font-size: 13px;
+  }
+  .say b {
+    display: inline;
+    margin-right: 6px;
+    font-size: 13px;
+  }
+  .say span {
+    display: inline;
+  }
+  .brief {
+    grid-template-columns: 150px 1fr;
+    gap: 0 18px;
+    padding: 10px 18px;
+    top: 50%;
+  }
+  .brief small,
+  .brief figcaption {
+    display: none;
+  }
+  .brief h1 {
+    margin-bottom: 2px;
+    font-size: 24px;
+  }
+  .fact {
+    padding: 3px 0;
+  }
+  .fact dd {
+    font-size: 14px;
+  }
+  .fact img {
+    display: none;
+  }
+  #hud .go {
+    min-height: 40px;
+    margin-top: 4px;
   }
 }
 #wait {

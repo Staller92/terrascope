@@ -9,6 +9,7 @@ import {
   drill,
   launch,
   look,
+  order,
   plan,
   press,
   run,
@@ -92,6 +93,8 @@ const pose = async (p: Page, s: Scene) => {
       return stage.toScreen(x, session.ground(x) + 40);
     }, x);
     await p.mouse.click(at.x, at.y);
+    await run(p, 0.1, true);
+    await order(p);
     await run(p, 0.2);
   }
   if (q.pick) {
