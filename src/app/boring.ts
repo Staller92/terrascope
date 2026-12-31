@@ -167,10 +167,10 @@ export const createBoring = (d: {
     return null;
   };
   /* цена поворота. Правила не дают свернуть, если денег меньше этой суммы: кнопка тогда гаснет и говорит почему */
-  const toll = (r: BoreRoute | undefined, extra = '') => {
+  const toll = (r: BoreRoute | undefined) => {
     const broke = S().money < S().cfg.drill.window;
     return {
-      price: !r?.ok ? 'не повернуть' : broke ? 'нет денег' : extra + about(r.cost),
+      price: !r?.ok ? 'не повернуть' : broke ? 'нет денег' : about(r.cost),
       state: { disabled: !r?.ok || broke, dear: !!r?.ok && !broke && r.cost > S().money },
     };
   };
@@ -327,18 +327,24 @@ export const createBoring = (d: {
         const deeper = B!.plan([down]);
         const at = B!.tip,
           more = deeper.ok && down.y > at.y + 30,
-          t = toll(deeper, `ещё ${digits(metres(deeper.len))} м, `);
+          t = toll(deeper);
         ask(
           best.ore < TRACE
             ? 'План пройден, руды нет и следов её нет'
             : late
               ? `План пройден. В керне вкрапления: ${ore.what} где-то рядом`
               : `План пройден. Гуще всего вкрапления были на ${digits(metres(best.s))} м`,
-          button('go', 'Глубже', more ? t.price : 'дно карты', () => go([down]), {
-            ...t.state,
-            main: true,
-            disabled: !more || t.state.disabled,
-          }),
+          button(
+            'go',
+            more ? `Ещё ${digits(metres(deeper.len))} м` : 'Глубже',
+            more ? t.price : 'дно карты',
+            () => go([down]),
+            {
+              ...t.state,
+              main: true,
+              disabled: !more || t.state.disabled,
+            },
+          ),
           null,
         );
         const near = [-1, 1].map((side) => {
