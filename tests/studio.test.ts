@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { read } from '../studio/claude';
-import { honestScores, inspectScores, settle } from '../studio/compare';
+import { gates, honestScores, inspectScores, settle } from '../studio/compare';
 import { loadConfig } from '../studio/config';
 import { decide } from '../studio/decide';
 import { guard, leaks, wrongTask, type Change } from '../studio/guard';
@@ -249,4 +249,30 @@ test('подбор чисел: повторяется по зерну и нах�
   let gain = 0;
   for (let s = 1; s <= 6; s++) gain += (await top('bayes', s)) - (await top('random', s));
   expect(gain / 6).toBeGreaterThan(0.03);
+});
+test('ворота баланса не винят правку за то, что было до неё', () => {
+  const m = (expert: number, random: number): any => {
+    const bots = { Expert: { win: expert, n: 48 }, Random: { win: random, n: 48 } };
+    return {
+      check: { ok: true, note: '', tests: 1 },
+      build: { ok: true, mb: 1, note: '' },
+      browser: { scenarios: [], shots: [], speed: null, faults: [] },
+      players: bots,
+      hidden: bots,
+      heavy: [],
+    };
+  };
+  const red = (a: any, b: any) =>
+    gates(config, a, b, [], task({ scenes: [] }))
+      .filter((g) => !g.ok && g.id.startsWith('balance'))
+      .map((g) => g.id);
+  expect(red(m(0.88, 0.38), m(0.88, 0.38))).toEqual([]);
+  expect(red(m(0.88, 0.22), m(0.88, 0.38))).toHaveLength(2);
+  expect(red(m(0.81, 0.22), m(0.3, 0.22))).toHaveLength(2);
+});
+test('директор не открывает прежние тесты', () => {
+  expect(wrongTask(config, task({ allow: ['src/ui/**', 'tests/panel.test.ts'] }))).toContain(
+    'тест',
+  );
+  expect(wrongTask(config, task())).toBe('');
 });

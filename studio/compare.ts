@@ -75,8 +75,9 @@ export const gates = (c: Config, a: Measure, b: Measure, shots: ShotDiff[], task
   ] as const) {
     const E = b[key].Expert,
       R = b[key].Random,
-      was = a[key].Expert;
-    if (!E || !R || !was) {
+      was = a[key].Expert,
+      blind = a[key].Random;
+    if (!E || !R || !was || !blind) {
       add(`balance-${key}`, title, false, 'роботы не доиграли');
       continue;
     }
@@ -85,8 +86,11 @@ export const gates = (c: Config, a: Measure, b: Measure, shots: ShotDiff[], task
       why = [
         E.win < p.geoMin && was.win >= p.geoMin && 'геологу стало слишком трудно',
         E.win > p.geoMax && was.win <= p.geoMax && 'геологу стало слишком легко',
-        R.win > p.randomMax && 'наугад стало выгодно',
-        E.win - R.win < p.gapMin && 'думать почти не выгоднее, чем угадывать',
+        /* было так и до правки: это не её вина. На малом числе карт случай легко переходит черту */
+        R.win > p.randomMax && blind.win <= p.randomMax && 'наугад стало выгодно',
+        E.win - R.win < p.gapMin &&
+          was.win - blind.win >= p.gapMin &&
+          'думать почти не выгоднее, чем угадывать',
         !task.balance &&
           Math.abs(drift) > room &&
           `баланс сдвинулся на ${pc(Math.abs(drift))} без задания`,
