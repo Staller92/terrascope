@@ -17,6 +17,7 @@ import { layout } from '../ui/panel/layout';
 import { createPlan } from '../ui/plan';
 import { isMute, scan, setMute, tick, wake } from '../ui/sound';
 import { createShow } from '../view/show';
+import { signAt } from '../view/signs';
 import { createStage } from '../view/stage';
 import { listen } from './input';
 import { createBoring, rockName } from './boring';
@@ -254,11 +255,18 @@ listen(canvas, stage, {
   hover(at) {
     if (!at) return point(null);
     const p = under(at.x, at.y);
+    canvas.style.cursor = !tool && !boring.live && signAt(session, p.x, p.depth) ? 'help' : '';
     point(p.x, p.depth);
   },
   tap(px, py) {
     const p = under(px, py);
     point(p.x, p.depth);
+    /* прибор не выбран: игрок просто рассматривает землю */
+    const sign = !tool && boring.phase === 'off' && signAt(session, p.x, p.depth);
+    if (sign) {
+      message = skin().sign[sign] ?? message;
+      return draw();
+    }
     act(p.x, p.depth);
   },
 });

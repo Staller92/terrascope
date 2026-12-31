@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import type { Reading, Session, ToolId, World } from '../core/types';
 import { lamp, opening } from './art';
+import { buildSigns, loadSigns } from './signs';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
 import { createAim } from './aim';
@@ -62,6 +63,7 @@ export const createShow = (stage: Stage) => {
         aim.load(),
         bore.load(),
         haze.load(),
+        loadSigns(),
       ]);
       finds = loadBodies();
     },
@@ -82,6 +84,7 @@ export const createShow = (stage: Stage) => {
         land.group,
         rocks.group,
         haze.begin(s),
+        buildSigns(s),
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
         aim.build(s),
         bore.begin(s),

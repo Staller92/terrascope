@@ -24,6 +24,8 @@ export interface Skin {
   tone: Record<ToolId, string>;
   name: PerTool<string>;
   hint: PerTool<string>;
+  /* что сказать, когда игрок рассматривает примету на земле */
+  sign: Record<string, string>;
   /* остальные слова на экране */
   word: Record<string, string>;
   icon: Record<string, string>;
