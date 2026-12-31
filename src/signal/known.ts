@@ -80,15 +80,18 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
       for (let i = n - 1; i >= 0; i--) {
         if (know[i]) near = i;
         const x = Math.min(s.W, i * STEP);
+        /* между двумя проверенными местами сильнее то, что ближе: у самого края поправка ровно та же */
         let sum = 0,
-          all = 0;
+          all = 0,
+          fade = 0;
         for (const j of [left[i], near])
-          if (j >= 0) {
+          if (j >= 0 && !know[i]) {
             const w = soft(1 - (Math.abs(i - j) * STEP) / GUESS);
-            sum += off[j] * w;
-            all += w;
+            sum += (off[j] * w) / Math.abs(i - j);
+            all += w / Math.abs(i - j);
+            fade = Math.max(fade, w);
           }
-        fit[q][i] = book(q, x) + (know[i] ? off[i] : sum / Math.max(1, all));
+        fit[q][i] = book(q, x) + (know[i] ? off[i] : all ? (sum / all) * fade : 0);
       }
     }
     /* догадка не спорит с тем, что видели: она всегда между проверенными соседями */
@@ -96,7 +99,7 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
       const g = s.ground(Math.min(s.W, i * STEP));
       fit[0][i] = g;
       for (let q = 1; q < 6; q++)
-        if (!sure[q][i]) fit[q][i] = Math.max(fit[q][i], g + EYE + GAP * q, fit[q - 1][i] + GAP);
+        if (!sure[q][i]) fit[q][i] = Math.max(fit[q][i], g + EYE, fit[q - 1][i] + GAP);
       for (let q = 4; q > 0; q--)
         if (!sure[q][i]) fit[q][i] = Math.min(fit[q][i], fit[q + 1][i] - GAP);
     }

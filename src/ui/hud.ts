@@ -252,10 +252,12 @@ export const createHud = (
         cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
         cursor.style.height = `${Math.max(0, floor - c.y)}px`;
       }
+      /* на узком экране фраза внизу занимает всю ширину: имя слоя под неё не залезает */
+      const low = innerWidth < 760 ? 76 : 14;
       names.forEach((e, i) => {
         const l = layers[i],
           y = l?.y ?? -1;
-        e.hidden = !l || y > floor - 14 || y < 120;
+        e.hidden = !l || y > floor - low || y < 120;
         if (e.hidden) return;
         if (e.textContent !== l.name) e.textContent = l.name;
         e.style.transform = `translateY(${y}px)`;
