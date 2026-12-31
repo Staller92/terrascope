@@ -5,6 +5,9 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { per, type Config, type Role } from './config.ts';
 
+/* другой исполнитель ролей с теми же ключами: TERRA_CLAUDE=/путь/к/программе */
+export const CLAUDE = process.env.TERRA_CLAUDE ?? 'claude';
+
 export interface Ask {
   role: Role;
   prompt: string;
@@ -141,7 +144,7 @@ export const claude =
           ...q,
         });
       if (money < 0.05) return end({ blocked: true, error: 'Кончился разрешённый бюджет' });
-      const child = spawn(process.env.TERRA_CLAUDE ?? 'claude', argsOf(a, c, money), {
+      const child = spawn(CLAUDE, argsOf(a, c, money), {
         cwd: a.cwd,
         env: cleanEnv() as any,
         stdio: ['pipe', 'pipe', 'pipe'],

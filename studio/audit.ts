@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { cleanEnv } from './claude.ts';
+import { CLAUDE, cleanEnv } from './claude.ts';
 import { measured, type Studio } from './cycle.ts';
 import { checksTable, fileList, playersTable } from './desk.ts';
 import { git, tryGit } from './git.ts';
@@ -58,7 +58,7 @@ export const environment = (root: string): Line[] => {
     !!where,
     where ? 'найден' : 'запусти npx playwright install chromium',
   );
-  const v = sh('claude', '--version')?.match(/\d+\.\d+\.\d+/)?.[0];
+  const v = sh(CLAUDE, '--version')?.match(/\d+\.\d+\.\d+/)?.[0];
   add(
     'Claude Code',
     !!v && newer(v, '2.1.259'),
@@ -66,7 +66,7 @@ export const environment = (root: string): Line[] => {
   );
   let auth: any = null;
   try {
-    auth = v ? JSON.parse(sh('claude', 'auth', 'status') ?? 'null') : null;
+    auth = v ? JSON.parse(sh(CLAUDE, 'auth', 'status') ?? 'null') : null;
   } catch {
     /* старая версия отвечает текстом */
   }
