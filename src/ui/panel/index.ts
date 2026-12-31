@@ -29,7 +29,8 @@ export interface PanelState {
 }
 
 export const createPanel = (canvas: HTMLCanvasElement) => {
-  const cx = canvas.getContext('2d')!;
+  const cx = canvas.getContext('2d')!,
+    frame = canvas.parentElement!;
   let last = '';
   return (g: PanelState) => {
     const box = canvas.getBoundingClientRect(),
@@ -58,6 +59,13 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
     ].join();
     if (key === last) return;
     last = key;
+    /* легенда строками или в ряд: числа из layout, вид в hud.css */
+    const rows = g.lanes.find((l) => l.id === 'section')?.legend;
+    frame.classList.toggle('stack', !!rows?.stack);
+    if (rows) {
+      frame.style.setProperty('--row', `${rows.row}px`);
+      frame.style.setProperty('--up', `${rows.up}px`);
+    }
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);

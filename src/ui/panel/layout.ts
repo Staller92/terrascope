@@ -7,6 +7,8 @@ export interface Lane {
   id: LaneId;
   top: number;
   height: number;
+  /* только у разреза */
+  legend?: Legend;
 }
 export const IN_SECTION: ToolId[] = ['cur', 'ip', 'snd'];
 const TALL: Record<LaneId, number> = {
@@ -34,6 +36,29 @@ const SLIM: Record<LaneId, number> = {
   grav: 20,
 };
 
+/* легенда разреза. На телефоне прямо два самых длинных ответа рядом не помещаются, поэтому у каждого
+   прибора своя строка. Счёт не смотрит на слова: иначе панель прыгала бы под пальцем.
+   lap: сколько верхних точек разреза можно накрыть, выше 125 м там не слышит ни один прибор.
+   edge: пустая полоска над дорожкой, её легенда тоже занимает */
+export const NARROW = { wide: 480, row: 18, lap: 10, edge: 2 };
+export interface Legend {
+  /* строками, а не в ряд */
+  stack: boolean;
+  rows: number;
+  row: number;
+  /* на сколько легенда поднята над верхом разреза и на сколько ради неё выросла панель */
+  up: number;
+  add: number;
+}
+export const legend = (has: Set<ToolId>, wide: number): Legend => {
+  const stack = wide <= NARROW.wide,
+    rows = stack ? IN_SECTION.filter((id) => has.has(id)).length : 1;
+  /* один ответ и так влезает целиком: всё как было. У сейсмики строка только сходит с линии эха */
+  if (!stack || (rows < 2 && !has.has('snd'))) return { stack, rows, row: 22, up: 0, add: 0 };
+  const up = rows < 2 ? NARROW.edge : rows * NARROW.row - NARROW.lap;
+  return { stack, rows, row: NARROW.row, up, add: up - NARROW.edge };
+};
+
 export const layout = (
   has: Set<ToolId>,
   screen: number,
@@ -51,7 +76,7 @@ export const layout = (
   if (!section && order.includes('axis')) order.push(order.splice(order.indexOf('axis'), 1)[0]);
   const place = (k: number) => {
     let y = has.size ? 2 : 0;
-    const lanes = order.map((id) => {
+    const lanes = order.map((id): Lane => {
       const height = id === 'axis' ? TALL.axis : Math.max(least[id], Math.round(TALL[id] * k)),
         lane = { id, top: y, height };
       y += height + (id === 'section' ? 0 : gap);
@@ -63,5 +88,12 @@ export const layout = (
   let k = Math.min(1.2, screen / 900),
     all = place(k);
   while (all.height > room && k > 0.3) all = place((k -= 0.05));
+  /* строки легенды добавляем после подгонки: панель растёт вверх, а разрез не сжимается */
+  const at = order.indexOf('section');
+  if (at >= 0) {
+    const rows = (all.lanes[at].legend = legend(has, wide));
+    for (const l of all.lanes.slice(at)) l.top += rows.add;
+    all.height += rows.add;
+  }
   return all;
 };
