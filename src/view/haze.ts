@@ -229,10 +229,10 @@ export const createHaze = () => {
       if (p >= 1) turn = k.turn;
       paint();
     },
-    /* бур и всё остальное: проявляется плавно вслед за знанием. true, если пора перечертить слои */
+    /* бур и всё остальное: проявляется плавно вслед за знанием */
     frame(dt: number) {
       const k = session?.known;
-      if (!k || busy || (k.turn === turn && dt >= 0)) return false;
+      if (!k || busy || k.turn === turn) return;
       let left = false;
       const step = Math.min(1, dt * 3.2);
       for (let n = 0; n < shown.length; n++) {
@@ -243,7 +243,6 @@ export const createHaze = () => {
       }
       paint();
       if (!left) turn = k.turn;
-      return true;
     },
   };
 };

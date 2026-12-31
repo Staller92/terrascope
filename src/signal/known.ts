@@ -1,9 +1,11 @@
 /* ═══ ЧТО УЖЕ ВИДНО ПОД ЗЕМЛЁЙ ═══ слово автора: глубокие слои скрыты до сейсмики.
    Одна сетка на всех: по ней и экран снимает дымку, и робот узнаёт глубину слоя.
-   Проявляют землю сейсмика (во всю глубину, шириной со съёмку) и бур (вокруг себя) */
+   Проявляют землю сейсмика (во всю глубину, шириной со съёмку) и бур (вокруг себя).
+   Слой лежит там, где его услышали: линии на графике и порода на экране говорят об одной глубине */
 import { DEPTHS, units } from '../content/depths';
-import { bookMap } from '../core/region';
-import type { Reading, Session } from '../core/types';
+import { bookMap, FOLD } from '../core/region';
+import { layerOf } from '../core/tools';
+import type { Bore, Hole, Reading, Session } from '../core/types';
 
 export interface Known {
   nx: number;
@@ -12,26 +14,44 @@ export interface Known {
   deep: number;
   /* 0 не видно, 1 видно. Строка за строкой сверху вниз */
   cell: Float32Array;
-  /* растёт с каждой новой открытой клеткой: по нему видно, что пора перерисовать */
+  /* растёт с каждым новым знанием: по нему видно, что пора перерисовать */
   turn: number;
   at: (x: number, y: number) => number;
+  /* верх каждого из шести слоёв под точкой x: где смотрели, там измеренный, где нет, там по учебнику */
+  column: (x: number) => number[];
 }
 const NX = 256,
   NY = 96;
 /* край съёмки проявляется не сразу: у крайних геофонов эхо слабое, и чем глубже, тем уже слышно */
 const FEATHER = 120,
   TAPER = 90,
-  LAMP = 130;
+  LAMP = 130,
+  /* шаг поправок к карте района и как широко действует встреча бура со слоем */
+  STEP = 8,
+  BUMP = 260,
+  /* обрыв линии короче этого сшиваем напрямую. Если слой не слышен дальше, он гнётся вместе с нижним */
+  TEAR = 90,
+  FAR = 200,
+  GAP = 6;
 const soft = (t: number) => {
   const q = Math.min(1, Math.max(0, t));
   return q * q * (3 - 2 * q);
 };
 export const EYE = units(DEPTHS.eye);
 
-export const createKnown = (s: Session) => {
+type Layers = (k: number, x: number) => number;
+export const createKnown = (s: Session, exact: Layers, book: Layers) => {
   const deep = s.D + 120,
     dx = s.W / (NX - 1),
-    dy = deep / (NY - 1);
+    dy = deep / (NY - 1),
+    n = Math.ceil(s.W / STEP) + 1;
+  /* насколько слой на самом деле выше или ниже карты района: купол, разлом, ошибка прибора */
+  const bend = Array.from({ length: 6 }, () => new Float32Array(n));
+  const shape = (k: number, x: number) => {
+    const u = Math.min(n - 1.001, Math.max(0, x / STEP)),
+      i = Math.floor(u);
+    return exact(k, x) + bend[k][i] * (1 - u + i) + bend[k][i + 1] * (u - i);
+  };
   const k: Known = {
     nx: NX,
     ny: NY,
@@ -49,16 +69,69 @@ export const createKnown = (s: Session) => {
         c = (q: number, r: number) => k.cell[(j + r) * NX + i + q];
       return (c(0, 0) * (1 - a) + c(1, 0) * a) * (1 - b) + (c(0, 1) * (1 - a) + c(1, 1) * a) * b;
     },
+    column(x) {
+      const g = s.ground(x),
+        y = [g, 0, 0, 0, 0, 0],
+        sure = [true];
+      for (let q = 1; q < 6; q++) {
+        y[q] = shape(q, x);
+        sure[q] = exact(q, x) - g <= EYE || k.at(x, y[q]) > 0.5;
+      }
+      /* догадка не спорит с тем, что видели: она всегда между проверенными соседями */
+      for (let q = 1; q < 6; q++)
+        if (!sure[q]) y[q] = Math.max(book(q, x), g + EYE + GAP * q, y[q - 1] + GAP);
+      for (let q = 4; q > 0; q--) if (!sure[q]) y[q] = Math.min(y[q], y[q + 1] - GAP);
+      return y;
+    },
   };
   const put = (n: number, v: number) => {
     if (v <= k.cell[n] + 1e-3) return false;
     k.cell[n] = v;
     return true;
   };
+  /* бур прошёл точку в породе c: слои до c выше неё, следующие ниже */
+  const met = (x: number, y: number, c: number) => {
+    let moved = false;
+    for (let q = 1; q < 6; q++) {
+      const off = q <= c ? Math.min(0, y - shape(q, x)) : Math.max(0, y - shape(q, x));
+      if (Math.abs(off) < 0.05) continue;
+      moved = true;
+      const from = Math.max(0, Math.ceil((x - BUMP) / STEP)),
+        to = Math.min(n - 1, Math.floor((x + BUMP) / STEP));
+      for (let i = from; i <= to; i++) bend[q][i] += off * soft(1 - Math.abs(i * STEP - x) / BUMP);
+    }
+    return moved;
+  };
   return {
     known: k,
     /* сейсмика услышала полосу от a до b */
     seismic(o: Reading) {
+      for (let q = 5; q > 0; q--) {
+        const heard: [number, number][] = [],
+          /* что ждать от слоя, если смотреть на соседа снизу */
+          rest = q < 5 ? FOLD[q] / FOLD[q + 1] : 0,
+          hint = (i: number) => (q < 5 ? bend[q + 1][i] * rest : 0);
+        for (const l of o.lines as { s: number; p: number[][] }[])
+          if (layerOf(l) === q) for (const [x, y] of l.p) heard.push([x, y - exact(q, x)]);
+        heard.sort((a, b) => a[0] - b[0]);
+        let j = -1;
+        for (let i = Math.ceil(o.a / STEP); i * STEP <= o.b; i++) {
+          const x = i * STEP;
+          while (j < heard.length - 1 && heard[j + 1][0] <= x) j++;
+          const l = heard[j],
+            r = heard[j + 1];
+          if (l && (l[0] === x || (r && r[0] - l[0] < TEAR))) {
+            const t = r && r[0] > l[0] ? (x - l[0]) / (r[0] - l[0]) : 0;
+            bend[q][i] = l[1] + ((r ?? l)[1] - l[1]) * t;
+          } else {
+            const near = [l, r]
+                .filter(Boolean)
+                .sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x))[0],
+              extra = near ? near[1] - hint(Math.round(near[0] / STEP)) : 0;
+            bend[q][i] = hint(i) + (near ? extra * soft(1 - Math.abs(near[0] - x) / FAR) : 0);
+          }
+        }
+      }
       let any = false;
       for (let i = 0; i < NX; i++) {
         const x = i * dx,
@@ -69,10 +142,12 @@ export const createKnown = (s: Session) => {
       }
       if (any) k.turn++;
     },
-    /* бур прошёл отрезок: вокруг него порода известна */
-    bored(pts: number[][]) {
+    /* бур прошёл отрезок: вокруг него порода известна, и слои лежат там, где он их встретил */
+    bored(pts: number[][], rock: (i: number) => unknown) {
       let any = false;
-      for (const [px, py] of pts) {
+      pts.forEach(([px, py], n) => {
+        const c = rock(n);
+        if (typeof c === 'number') any = met(px, py, c) || any;
         const d = py - s.ground(px),
           i0 = Math.max(0, Math.floor((px - LAMP) / dx)),
           i1 = Math.min(NX - 1, Math.ceil((px + LAMP) / dx)),
@@ -82,60 +157,81 @@ export const createKnown = (s: Session) => {
           for (let i = i0; i <= i1; i++)
             any =
               put(j * NX + i, soft((1 - Math.hypot(i * dx - px, j * dy - d) / LAMP) * 1.7)) || any;
-      }
+      });
       if (any) k.turn++;
     },
   };
+};
+
+/* порода у каждой точки ствола, по керну */
+const cored = (pts: number[][], core: Bore['core']) => {
+  let s = 0,
+    c = 0;
+  return pts.map((p, i) => {
+    if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+    while (c < core.length - 1 && core[c].s1 < s) c++;
+    return core[c]?.c;
+  });
 };
 
 /* сессия, в которой глубина слоя это знание, а не данность. До сейсмики и бура `regional` отвечает по учебнику */
 export const hideDepth = (s: Session): Session => {
   const exact = s.regional,
     book = bookMap(s),
-    { known, seismic, bored } = createKnown(s),
+    { known, seismic, bored } = createKnown(s, exact, book),
     measure = s.measure,
     spud = s.spud,
     drill = s.drill;
   s.known = known;
   s.book = book;
-  s.regional = (k, x) => {
-    const y = exact(k, x);
-    if (k < 1 || y - s.ground(x) <= EYE || known.at(x, y) > 0.5) return y;
-    /* слой, которого не видно, точно лежит глубже того, что видно */
-    return Math.max(book(k, x), s.ground(x) + EYE + 6 * k);
-  };
+  s.regional = (k, x) => known.column(x)[k];
   s.measure = (id, x, y) => {
     const o = measure(id, x, y);
     if (o?.id === 'snd') seismic(o);
     return o;
   };
+  /* берём точки через шаг, а на смене породы все: там и проходит граница */
+  const learn = (pts: number[][], core: Bore['core'], from: number, every: number) => {
+    const rock = cored(pts, core),
+      at = pts
+        .map((_, i) => i)
+        .filter(
+          (i) =>
+            i >= from &&
+            (!(i % every) ||
+              i === pts.length - 1 ||
+              rock[i] !== rock[i - 1] ||
+              rock[i] !== rock[i + 1]),
+        );
+    bored(
+      at.map((i) => pts[i]),
+      (n) => rock[at[n]],
+    );
+  };
+  const whole = (h: Hole) => {
+    learn(h.pts, h.core, 0, 6);
+    return h;
+  };
   s.drill = (p) => {
     const h = drill(p);
-    if (h) bored(h.pts.filter((_, i) => !(i % 6)));
-    return h;
+    return h && whole(h);
   };
   s.spud = (p) => {
     const B = spud(p);
     if (!B) return B;
     let last = 0;
     const go = B.go,
-      lift = B.lift,
-      learn = () => {
-        if (B.pts.length < last) last = 0;
-        if (B.pts.length - last < 4) return;
-        bored(B.pts.slice(last).filter((_, i, l) => !(i % 5) || i === l.length - 1));
-        last = B.pts.length;
-      };
+      lift = B.lift;
     B.go = (ds) => {
       const e = go(ds);
-      learn();
+      if (B.pts.length < last) last = 0;
+      if (B.pts.length - last > 3 || e) {
+        learn(B.pts, B.core, last, 3);
+        last = B.pts.length;
+      }
       return e;
     };
-    B.lift = () => {
-      const h = lift();
-      bored(h.pts.filter((_, i) => !(i % 5)));
-      return h;
-    };
+    B.lift = () => whole(lift());
     return B;
   };
   return s;

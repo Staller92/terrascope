@@ -154,10 +154,54 @@ const build = (blocks: Block[], width: number, depth: number, truth: boolean) =>
   return group;
 };
 
-/* слои такими, какими их сейчас знает игрок: где не смотрели, там линии из учебника, и их прикрывает дымка (`haze.ts`) */
+/* слои такими, какими их сейчас знает игрок: где не смотрели, там линии из учебника, и их прикрывает дымка (`haze.ts`).
+   Узнали точнее, и линия плавно переезжает на своё место */
 export const buildRegion = (s: Session) => {
   shift.value = ((s.seed * 377) % 997) + 0.5;
-  return build([{ layer: s.regional, cuts: [] }], s.W, s.D, false);
+  const n = Math.ceil((s.W + 2 * MARGIN) / STEP) + 1,
+    want = Array.from({ length: 6 }, () => new Float32Array(n)),
+    now = Array.from({ length: 6 }, () => new Float32Array(n));
+  const learn = () => {
+    for (let i = 0; i < n; i++) {
+      const c = s.known!.column(Math.min(s.W, Math.max(0, i * STEP - MARGIN)));
+      for (let k = 0; k < 6; k++) want[k][i] = c[k];
+    }
+  };
+  learn();
+  want.forEach((w, k) => now[k].set(w));
+  const group = build([{ layer: (k, x) => s.known!.column(x)[k], cuts: [] }], s.W, s.D, false);
+  const mesh = group.children as THREE.Mesh[];
+  let moving = false;
+  return {
+    group,
+    learn() {
+      learn();
+      moving = true;
+    },
+    frame(dt: number) {
+      if (!moving) return;
+      moving = false;
+      const step = Math.min(1, dt * 5);
+      for (let k = 1; k < 6; k++)
+        for (let i = 0; i < n; i++) {
+          const d = want[k][i] - now[k][i];
+          if (Math.abs(d) > 0.3) moving = true;
+          now[k][i] += Math.abs(d) > 0.3 ? d * step : d;
+        }
+      for (let k = 0; k < 6; k++) {
+        const p = mesh[k].geometry.getAttribute('position'),
+          down = mesh[k].geometry.getAttribute('down');
+        for (let i = 0; i < n; i++) {
+          const top = now[k][i],
+            next = k < 5 ? Math.max(top, now[k + 1][i]) + 40 : s.D * 3;
+          p.setY(i * 2, -(k ? top - 40 : top - 3));
+          p.setY(i * 2 + 1, -next);
+          down.setX(i * 2 + 1, next - top);
+        }
+        p.needsUpdate = down.needsUpdate = true;
+      }
+    },
+  };
 };
 
 /* точные слои после находки. Слой у разлома рвётся по самому разлому, поэтому землю режем на блоки */

@@ -3,6 +3,8 @@ import { landformOf } from '../content/landforms';
 import { interpolate } from './math';
 import type { Session } from './types';
 
+/* купол снизу гнёт глубокие слои сильнее, чем верхние */
+export const FOLD = [0, 0.15, 0.35, 0.7, 0.9, 1];
 /* насколько ниже поверхности лежит верх слоя k, если до гранита B. j: у каждой карты толщины чуть свои */
 export const layerOver = (k: number, B: number, j: number[] = [1, 1, 1, 1]) =>
   k === 1

@@ -25,19 +25,15 @@ export const createShow = (stage: Stage) => {
     bore = createBoreView(stage);
   let work: Tween | null = null;
   let finds: Promise<void> | undefined;
-  let rocks: THREE.Group | null = null,
+  let rocks: ReturnType<typeof buildRegion> | null = null,
     drawn = 0;
-  /* глубину узнали точнее: чертим слои заново. Под дымкой старых линий не видно */
-  const chart = () => {
-    if (rocks) {
-      stage.scene.remove(rocks);
-      rocks.traverse((m) => m instanceof THREE.Mesh && m.geometry.dispose());
-    }
-    drawn = session.known!.turn;
-    stage.scene.add((rocks = buildRegion(session)));
-  };
   stage.onFrame((dt) => {
-    if (haze.frame(dt) && session.known!.turn - drawn > 0) chart();
+    if (rocks && session.known!.turn !== drawn) {
+      drawn = session.known!.turn;
+      rocks.learn();
+    }
+    rocks?.frame(dt);
+    haze.frame(dt);
     land?.follow(stage.center());
     aim.frame(dt, stage.span() / innerWidth, stage.center());
   });
@@ -80,10 +76,11 @@ export const createShow = (stage: Stage) => {
       lamp.power.value = 0;
       stage.calm(0);
       land = buildLand(s.ground, s.W);
-      rocks = null;
-      chart();
+      rocks = buildRegion(s);
+      drawn = s.known!.turn;
       stage.scene.add(
         land.group,
+        rocks.group,
         haze.begin(s),
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
         aim.build(s),
@@ -99,7 +96,6 @@ export const createShow = (stage: Stage) => {
       layers.set(o, layer);
       hidden.delete(o.id);
       const develop = o.id === 'snd';
-      if (develop) chart();
       layer.show(0);
       act.step(0);
       stage.scene.add(layer.group, act.group);

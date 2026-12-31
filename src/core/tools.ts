@@ -69,6 +69,13 @@ export const sampleLine = (w, x0, h, st, f) => {
   for (let x = x0 - h; x <= x0 + h; x += st) if (x >= 0 && x <= w.W) o.push(f(x));
   return o;
 };
+/* как громко отзывается верх каждого слоя. Границы лежат по порядку, поэтому геолог знает, которая чья */
+const ECHO = [0, 0.28, 0.34, 0.46, 0.52, 0.85],
+  WALK = 8;
+/* эта линия сейсмики граница слоя? Какого? 0, если это дуга от тела или помеха */
+export const layerOf = (l: { s: number; p: number[][] }) =>
+  l.p[1][0] - l.p[0][0] === WALK ? Math.max(0, ECHO.indexOf(l.s)) : 0;
+
 export const MEASURE = {
   mag(w, x0, h, nz) {
     return {
@@ -124,11 +131,11 @@ export const MEASURE = {
         return g + (y - g) * er(x);
       };
     const gone = (x, y) => w.bodies.some((q) => q.type === 'diamond' && ellipseRho(q, x, y) < 1.15);
-    [0, 0.28, 0.34, 0.46, 0.52, 0.85].forEach((s, k) => {
+    ECHO.forEach((s, k) => {
       if (!k) return;
       let p = [],
         py = null;
-      for (let x = a; x <= b; x += 8) {
+      for (let x = a; x <= b; x += WALK) {
         const y = w.layer(k, x);
         if (gone(x, y) || (py !== null && Math.abs(y - py) > 16)) {
           if (p.length > 3) L.push({ s, p });

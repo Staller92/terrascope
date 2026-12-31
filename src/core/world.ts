@@ -5,7 +5,7 @@ import { HAZARDS, TWINS } from '../content/hazards';
 import { ORES } from '../content/ores';
 import { cloneConfig } from './config';
 import { bodyGap, bodyTop, makeBody } from './geometry';
-import { layerOver } from './region';
+import { FOLD, layerOver } from './region';
 import { clamp, createRng, interpolate, lerp, noise1 } from './math';
 import { solveWorld } from './well';
 
@@ -65,7 +65,7 @@ export const tryWorld = (
     s1 = seed * 3 + 1;
   /* верхние пласты лежат почти ровно, глубокие повторяют кровлю гранита */
   const lay = (k, B) => layerOver(k, B, j),
-    fold = [0, 0.15, 0.35, 0.7, 0.9, 1];
+    fold = FOLD;
   const flat = (k, x) => {
     const g = ground(x);
     if (!k) return g;
