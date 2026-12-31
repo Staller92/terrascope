@@ -1,5 +1,5 @@
 /* ═══ НЕПРОЯВЛЕННАЯ ГЛУБИНА ═══ слово автора: глубокие слои скрыты до сейсмики, и это должно быть красиво.
-   Внизу тёмный камень без имени, чуть не в фокусе. Цвет его даёт учебник: сверху теплее, глубже холоднее.
+   Внизу тёмный камень без имени, в глубокой тени. Цвет его даёт учебник: сверху теплее, глубже холоднее.
    Волна сейсмики проходит, и порода за ней встаёт в резкость. Точных линий этот слой не знает */
 import * as THREE from 'three/webgpu';
 import {
@@ -54,34 +54,19 @@ const skin = () => {
   const p = positionWorld.xy,
     down: Node = attribute('down', 'float'),
     lines: Node = attribute('lines', 'vec3');
-  /* край проявленного неровный, как у промывки снимка */
-  const wob = vec2(noise(310).r.sub(0.5), noise(260).g.sub(0.5))
-    .mul(64)
-    .add(vec2(noise(83).b.sub(0.5), noise(71).r.sub(0.5)).mul(26));
   const seen = (x: number, y: number): Node =>
-    texture(
-      film!,
-      vec2(p.x.add(wob.x).add(x).div(size.x), down.add(wob.y).add(y).div(size.y)).clamp(
-        0.002,
-        0.998,
-      ),
-    ).r;
+    texture(film!, vec2(p.x.add(x).div(size.x), down.add(y).div(size.y)).clamp(0.002, 0.998)).r;
   const known = seen(0, 0);
-  /* мягкий свет от проявленной породы: границы кадра нет, резкость уходит постепенно */
+  /* мягкий свет от проявленной породы */
   const near = seen(-120, 0)
-      .add(seen(120, 0))
-      .add(seen(-62, 40))
-      .add(seen(62, 40))
-      .add(known.mul(2))
-      .div(6),
-    cover = ramp(0.99, 0.56, known).max(
-      ramp(1, 0.4, near)
-        .mul(0.5)
-        .mul(ramp(60, 190, down)),
-    );
+    .add(seen(120, 0))
+    .add(seen(-62, 40))
+    .add(seen(62, 40))
+    .add(known.mul(2))
+    .div(6);
 
-  /* порода без имени: тёмный камень, чуть не в фокусе. Рисунок сложен из двух пород в разном размере,
-     поэтому ни на одну из них не похож и ничего не подсказывает. Мягкость одна и та же при любом приближении */
+  /* порода без имени: тёмный камень. Неизвестность даёт темнота, а не размытие. Рисунок сложен из двух пород в разном размере,
+     поэтому ни на одну из них не похож и ничего не подсказывает. */
   const lum = (c: Node): Node => c.dot(vec3(0.3, 0.55, 0.15));
   const grain = (i: number, uv: Node, soft: number): Node =>
     lum((texture(tiles[i], uv) as Node).bias(soft).rgb).div(
@@ -89,16 +74,34 @@ const skin = () => {
     );
   const bow = vec2(0, noise(1300).r.sub(0.5).mul(76).add(noise(460).b.sub(0.5).mul(16))),
     q = p.add(bow);
-  const slab = grain(2, vec2(q.x.div(1730), q.y.div(-865)), 1.5),
-    crack = grain(3, vec2(q.x.div(-1130), q.y.div(565)).add(0.37), 1.8),
+  const slab = grain(2, vec2(q.x.div(1730), q.y.div(-865)), 0.2),
+    crack = grain(3, vec2(q.x.div(-1130), q.y.div(565)).add(0.37), 0.4),
     stone = mix(slab, crack, noise(880).g.mul(0.5).add(0.2)).pow(1.25);
+  /* край проявленного это скол: камень обломан где дальше, где ближе, и в изломе лежит тень */
+  const chip: Node = noise(210)
+      .r.mul(0.62)
+      .add(noise(64).g.mul(0.34))
+      .add(stone.sub(0.9).mul(0.12))
+      .sub(0.12)
+      .mul(1.05)
+      .clamp(0.06, 0.92),
+    lift = known.sub(chip),
+    cover = lift
+      .div(-0.07)
+      .add(0.5)
+      .clamp(0, 1)
+      .max(
+        ramp(0.42, 0, lift)
+          .mul(0.4)
+          .mul(ramp(90, 200, down)),
+      );
   /* цвет даёт только учебник: сверху теплее, глубже холоднее, без единой границы */
   const deep = ramp(60, 700, down),
     sway = noise(700).b.sub(0.5).mul(150),
     past = (line: Node, half: number): Node => ramp(-half, half, down.sub(line).add(sway));
   const earth: Node = mix(
-    mix(vec3(0.27, 0.165, 0.098), vec3(0.108, 0.092, 0.092), past(lines.x, 130)),
-    vec3(0.05, 0.053, 0.064),
+    mix(vec3(0.17, 0.108, 0.07), vec3(0.078, 0.067, 0.067), past(lines.x, 130)),
+    vec3(0.04, 0.042, 0.05),
     past(lines.y.add(lines.z).div(2), 230),
   );
   /* большие пятна света и тени, чтобы толща не была ровной стеной */
@@ -107,6 +110,7 @@ const skin = () => {
     .mul(stone)
     .mul(relief)
     .mul(mix(float(1), float(0.34), deep.pow(0.8)))
+    .mul(ramp(0, -0.24, lift).mul(0.7).add(0.3))
     .mul(
       near
         .mul(ramp(60, 190, down))
@@ -118,8 +122,8 @@ const skin = () => {
   /* лампа бура ложится на камень мягким кругом */
   const glow = lamp.power.div(reach.div(74).pow(2).add(1)).mul(stone).mul(0.17);
   /* порода встаёт в резкость у самой волны: там тонкий холодный кант */
-  const rim = ramp(0.48, 0.74, known)
-    .mul(ramp(1, 0.8, known))
+  const rim = ramp(0.2, 0, lift.sub(0.04).abs())
+    .mul(ramp(0.04, 0.2, known))
     .mul(ramp(330, 60, source.distance(p).sub(front).abs()))
     .mul(ramp(400, 320, p.x.sub(source.x).abs()))
     .mul(wake);
@@ -127,7 +131,7 @@ const skin = () => {
     mix(still, still.mul(0.8), quiet)
       .mul(dusk)
       .add(vec3(1, 0.66, 0.34).mul(glow))
-      .add(vec3(0.5, 0.74, 0.95).mul(rim).mul(0.55)),
+      .add(vec3(0.5, 0.74, 0.95).mul(rim).mul(0.34)),
     cover,
   );
 };

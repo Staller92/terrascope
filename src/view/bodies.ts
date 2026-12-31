@@ -40,24 +40,25 @@ const makeSkin = (type: string) => {
   let color: Node,
     outside: Node = vec3(0.01, 0.008, 0.01),
     halo: Node = ramp(1.2, 1, r).mul(0.5);
-  /* сколько от породы под телом остаётся видно */
-  let body: Node = float(1);
   if (type === 'water') {
-    /* водоносный слой это не бассейн, а мокрая порода: рисунок виден насквозь, темнее и синее, на сколах блестит вода */
-    const pores = noise(64, p.mul(vec2(1, 2.6)))
-        .g.mul(0.6)
-        .add(noise(23, p.mul(vec2(1, 1.8))).r.mul(0.4)),
-      flow = noise(150, p.mul(vec2(1, 3)).add(vec2(time.mul(5), 0))).b,
-      soak = ramp(0.32, 0.72, pores);
-    color = mix(vec3(0.004, 0.045, 0.075), vec3(0.01, 0.19, 0.28), soak);
-    const glint = ramp(0.6, 0.74, noise(17, p.mul(vec2(1, 2.4))).b).mul(ramp(0.5, 0.72, flow));
-    color = color.add(vec3(0.42, 0.72, 0.78).mul(glint));
-    body = float(0.76)
-      .add(soak.mul(0.16))
-      .add(glint.mul(0.2))
-      .mul(ramp(1.06, 0.8, r).mul(0.35).add(0.65));
-    outside = vec3(0.006, 0.03, 0.045);
-    halo = ramp(1.5, 0.95, r.add(noise(44).b.sub(0.5).mul(0.5))).mul(0.5);
+    /* как в утверждённом образце: бирюзовая линза с гладью, под ней мокрые потёки. Воздуха над водой почти нет */
+    const level = d.y.add(half.mul(0.62)).add(time.mul(0.8).add(p.x.div(17)).sin().mul(0.4)),
+      deep = level.div(half.mul(1.5)).clamp(0, 1),
+      flow = ramp(0.52, 0.74, noise(70, p.mul(vec2(1, 4)).add(vec2(time.mul(3), 0))).r);
+    const water = mix(vec3(0.06, 0.4, 0.46), vec3(0.004, 0.05, 0.085), deep.pow(0.55))
+      .mul(wall(1.7).mul(0.7).add(0.72))
+      .add(vec3(0.03, 0.09, 0.1).mul(flow).mul(deep.oneMinus()));
+    const shine = ramp(2.4, 0.4, level.sub(1).abs()).mul(edge(level));
+    color = mix(wall(1.6).mul(0.1), water, edge(level)).add(vec3(0.45, 0.78, 0.8).mul(shine));
+    /* потёки: тёмные мокрые полосы разной длины, к краям линзы реже */
+    const run = noise(21, vec2(p.x, p.y.mul(0.05))).g,
+      reach = noise(60, vec2(p.x, 7)).r.mul(3).add(1.1),
+      wet = ramp(0.42, 0.62, run)
+        .mul(reach.sub(d.y.div(half).sub(0.4)).div(reach.mul(0.65)).clamp(0, 1))
+        .mul(edge(d.y))
+        .mul(ramp(0.95, 0.6, d.x.div(shape.z).abs()));
+    outside = vec3(0.012, 0.035, 0.045);
+    halo = ramp(1.5, 1, r).mul(0.5).max(wet.mul(0.6));
   } else if (type === 'void') {
     const low = ramp(-0.5, 1, d.y.div(half)),
       rim = ramp(0.86, 0.99, rise).mul(low).mul(0.22);
@@ -109,7 +110,7 @@ const makeSkin = (type: string) => {
       halo = halo.max(milk.mul(0.96));
     }
   }
-  return material(mix(outside, color, inside), mix(halo, body, inside).mul(opened()));
+  return material(mix(outside, color, inside), mix(halo, float(1), inside).mul(opened()));
 };
 const skins = new Map<string, THREE.Material>();
 const skin = (type: string) => {
@@ -118,7 +119,7 @@ const skin = (type: string) => {
 };
 
 const buildBody = (b: Body, target: boolean) => {
-  const thick = b.b * (b.type === 'gold' ? VEIN : 1.7);
+  const thick = b.b * (b.type === 'gold' ? VEIN : b.type === 'water' ? 4.4 : 1.7);
   const c = Math.cos(b.t),
     s = Math.sin(b.t),
     w = Math.hypot(1.7 * b.a * c, thick * s),
@@ -136,7 +137,8 @@ const buildBody = (b: Body, target: boolean) => {
   g.setAttribute('aim', new THREE.BufferAttribute(new Float32Array(n).fill(+target), 1));
   const m = new THREE.Mesh(g, skin(b.type));
   m.position.set(b.x, -b.y, 0);
-  m.renderOrder = ORDER.body + +target;
+  /* найденная руда поверх долота: труба входит в неё, а не закрывает */
+  m.renderOrder = target ? ORDER.well + 5 : ORDER.body;
   return m;
 };
 export const buildBodies = (world: World) => {
@@ -166,11 +168,13 @@ export const buildCrack = (
       .div(6)
       .add(0.5)
       .clamp(0, 1),
-    seam = ramp(
-      2.4,
-      0.7,
-      off.add(noise(120).b.sub(0.5).mul(22)).add(noise(34).r.sub(0.5).mul(7)).abs(),
-    ).mul(ramp(0.3, 0.5, noise(75).b).mul(0.6).add(0.4)),
+    /* сама трещина чёрная и то шире, то уже, как в образце */
+    seam: Node = noise(95)
+      .b.mul(6.5)
+      .sub(0.4)
+      .sub(off.add(noise(120).b.sub(0.5).mul(22)).add(noise(34).r.sub(0.5).mul(7)).abs())
+      .div(1.6)
+      .clamp(0, 1),
     shade = ramp(24, 6, m).mul(0.4);
   const q = positionWorld.xy,
     chips = (texture(art.get('cave')!, q.mul(vec2(1, -1)).div(vec2(420, 210))) as Node).rgb,

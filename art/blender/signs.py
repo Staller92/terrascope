@@ -90,10 +90,10 @@ def field(rx, ry):
 def rust():  # железная шляпа: бурые ноздреватые камни в рыжей земле
     def shade(N, P, s):
         a, b = tri(N, fbm, s, 3.2), tri(N, fbm, s + 7, 11)
-        c = mix(hx('#41251a'), hx('#8a4a27'), smooth(0.3, 0.7, a))
-        c = mix(c, hx('#c07a35'), 0.7 * smooth(0.56, 0.72, b))
+        c = mix(hx('#35231a'), hx('#7a4d2b'), smooth(0.3, 0.7, a))
+        c = mix(c, hx('#c98f45'), 0.75 * smooth(0.56, 0.72, b))
         return mix(c, hx('#2b1712'), 0.85 * smooth(0.6, 0.74, tri(N, noise, s + 3, 8)))
-    ground(lambda X, Y, d, w: mix(mix(hx('#8a4a26'), hx('#643219'), w), hx('#4f3822'), smooth(0.55, 1, d)))
+    ground(lambda X, Y, d, w: mix(mix(hx('#7d5230'), hx('#573821'), w), hx('#4f3822'), smooth(0.55, 1, d)))
     for i, (x, y, s) in enumerate([(-0.42, 0.1, 0.3), (0.02, -0.06, 0.2), (0.36, 0.12, 0.25), (-0.08, 0.28, 0.24), (0.68, -0.08, 0.12), (-0.76, -0.1, 0.13), (0.2, -0.3, 0.07), (-0.3, -0.28, 0.08)]):
         stone((x, y, s * 0.38), s, 40 + i, shade)
     grass(46, 1, rim(1.05, 0.56), 0.17, 0.55)

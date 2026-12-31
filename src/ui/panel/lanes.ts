@@ -70,6 +70,8 @@ export const drawCurve = (
   f: Strip,
   scale: number,
   zero: { y: number; unit: number },
+  /* где уже закрашено соседней съёмкой: второй раз не красим, иначе видно шов */
+  full: [number, number][] = [],
 ) => {
   const part = f.part(o),
     p = (o.pts as number[][]).slice(0, Math.max(2, Math.ceil(o.pts.length * part))),
@@ -83,6 +85,16 @@ export const drawCurve = (
     usual = ORDINARY[o.id as 'mag' | 'grav'],
     high = Math.max(f.top, Y(usual)),
     low = Math.min(f.top + f.height, Y(-usual));
+  cx.save();
+  cx.beginPath();
+  let at = left;
+  for (const [a, b] of [...full].sort((q, w) => q[0] - w[0])) {
+    if (a > at) cx.rect(at, f.top, Math.min(a, right) - at, f.height);
+    at = Math.max(at, b);
+  }
+  if (at < right) cx.rect(at, f.top, right - at, f.height);
+  cx.clip();
+  full.push([left, right]);
   /* серая полоса: так гуляет пустая порода */
   cx.fillStyle = 'rgba(255,244,228,.1)';
   cx.fillRect(left, high, right - left, low - high);
@@ -104,6 +116,7 @@ export const drawCurve = (
   cx.fillStyle = f.tone + '92';
   area();
   cx.fill();
+  cx.restore();
   cx.restore();
   run();
   cx.lineJoin = 'round';

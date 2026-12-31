@@ -113,7 +113,8 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
           zero = zeroOf(all, scale, f);
         cx.fillStyle = 'rgba(255,240,220,.35)';
         cx.fillRect(0, zero.y, W, 1);
-        for (const o of of(l.id)) drawCurve(cx, o, f, scale, zero);
+        const full: [number, number][] = [];
+        for (const o of of(l.id)) drawCurve(cx, o, f, scale, zero, full);
         cx.font = FONT;
         cx.textAlign = 'right';
         cx.fillStyle = 'rgba(255,240,220,.7)';

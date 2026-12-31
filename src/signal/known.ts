@@ -23,9 +23,11 @@ export interface Known {
 const NX = 256,
   NY = 96;
 /* край съёмки проявляется не сразу: у крайних геофонов эхо слабое, и чем глубже, тем уже слышно */
-const FEATHER = 120,
-  TAPER = 90,
+const FEATHER = 105,
+  TAPER = 30,
   LAMP = 130,
+  /* с этой доли клетка уже проглядывает на экране, и слой обязан лежать на месте */
+  SEEN = 0.03,
   /* шаг поправок к карте района и как широко действует встреча бура со слоем */
   STEP = 8,
   BUMP = 260,
@@ -75,7 +77,7 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
         sure = [true];
       for (let q = 1; q < 6; q++) {
         y[q] = shape(q, x);
-        sure[q] = exact(q, x) - g <= EYE || k.at(x, y[q]) > 0.5;
+        sure[q] = exact(q, x) - g <= EYE || k.at(x, y[q]) > SEEN;
       }
       /* догадка не спорит с тем, что видели: она всегда между проверенными соседями */
       for (let q = 1; q < 6; q++)

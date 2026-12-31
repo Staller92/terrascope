@@ -111,7 +111,8 @@ export const createCore = (canvas: HTMLCanvasElement, name: (c: number | string)
     let low = H + 20;
     for (let i = B.core.length - 1; i >= 0; i--) {
       const c = B.core[i],
-        a = Math.max(top + 10, Y(c.s0) + 12);
+        /* то, что под долотом сейчас, подписано всегда, даже если вошли в него только что */
+        a = Math.min(i === B.core.length - 1 ? H - 6 : 1e9, Math.max(top + 10, Y(c.s0) + 12));
       if (Y(c.s1) < 14 || low - a < 17 || a > H - 4) continue;
       low = a;
       cx.strokeStyle = 'rgba(8,6,5,.85)';
