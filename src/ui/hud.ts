@@ -96,7 +96,7 @@ export const createHud = (
     glints = createGlints(),
     graph = el('canvas'),
     tools = el('div'),
-    sight = createSight(root, on.order);
+    sight = createSight(root, say, on.order);
   tools.id = 'tools';
   graph.id = 'graph';
   graph.setAttribute('aria-label', 'Показания приборов');
@@ -193,7 +193,7 @@ export const createHud = (
         const button = el('button', 'chip'),
           value = el('em'),
           inside = IN_SECTION.includes(l.id),
-          home = inside ? section && legend : rows.find((r) => r.ids.includes(l.id))?.row;
+          home = rows.find((r) => r.ids.includes(l.id))?.row ?? (inside && section ? legend : null);
         /* в свёрнутой панели видны не все дорожки */
         if (!home) continue;
         button.style.setProperty('--tone', skin().tone[l.id]);

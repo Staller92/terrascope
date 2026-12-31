@@ -35,6 +35,8 @@ export const createBoring = (d: {
   /* одно слово на весь экран */
   shout: (t: string) => void;
   draw: () => void;
+  /* развязка: графики сворачиваются, чтобы руду было видно */
+  unveil: () => void;
   relic: (id: RelicId, fresh: boolean, paid: number) => void;
   verdict: (v: {
     won: boolean;
@@ -329,6 +331,7 @@ export const createBoring = (d: {
     const b = B!,
       s = S();
     phase = 'scene';
+    d.unveil();
     d.draw();
     /* тишина перед ударом: полсекунды, не больше */
     show.bore.mood('wait');
@@ -351,7 +354,7 @@ export const createBoring = (d: {
     stage.follow({ x, y, tall: 330, at: 0.5 });
     const open = show.reveal(world, { x, y });
     await wait(stage, 1.5);
-    stage.rest(x);
+    stage.rest(x, y);
     await open;
     d.message('');
     phase = 'off';
@@ -371,7 +374,7 @@ export const createBoring = (d: {
     left: stage.toScreen(x, 0).x > innerWidth / 2,
     low:
       stage.toScreen(x, y).y <
-      (document.querySelector('footer')?.getBoundingClientRect().top ?? innerHeight) - 165,
+      30 + (document.querySelector('footer')?.getBoundingClientRect().top ?? innerHeight) / 2,
   });
   const finish = async () => {
     const b = B!,
@@ -390,10 +393,14 @@ export const createBoring = (d: {
       return d.draw();
     }
     const world = s.reveal();
+    d.unveil();
     addTask(d.journal, false, s.holes);
     writeJournal(d.journal);
     d.draw();
-    if (world) await show.reveal(world, { x: world.target.x, y: world.target.y });
+    if (world) {
+      stage.rest(at, world.target.y);
+      await show.reveal(world, { x: world.target.x, y: world.target.y });
+    }
     phase = 'off';
     d.message('');
     d.verdict({

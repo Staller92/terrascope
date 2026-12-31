@@ -58,6 +58,11 @@
   display: none !important;
 }
 
+/* пустой низ шапки отдаём земле, иначе раскрытая панель сдвигает кнопки за край */
+#hud.tight header {
+  padding-bottom: 4px;
+}
+
 /* смета скважины: три числа в ряд */
 .facts {
   display: flex;

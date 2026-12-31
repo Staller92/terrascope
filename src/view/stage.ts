@@ -37,7 +37,7 @@ export interface Stage {
   /* ехать за долотом: tall метров по высоте над кнопками, at на какой доле высоты держать точку. null отпускает */
   follow: (v: { x: number; y: number; tall: number; at: number } | null) => void;
   /* отъехать и показать участок целиком */
-  rest: (x: number) => void;
+  rest: (x: number, see?: number | null) => void;
   /* толчок камеры, сила в точках экрана */
   shake: (v: number) => void;
   /* прожить столько секунд разом: для снимков и проверок. show: нарисовать последний кадр */
@@ -79,7 +79,13 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   const point = (e: Eye) => {
     aim = { ...aim, ...keepInside(e, map.width, map.depth, aim, map.clear) };
   };
-  const calmTop = () => restTop(aim, map.depth, map.clear);
+  /* в развязке руда должна попасть в кадр, даже если она у самого дна, а экран низкий */
+  let must: number | null = null;
+  const calmTop = () =>
+    Math.min(
+      restTop(aim, map.depth, map.clear),
+      must === null ? Infinity : 0.78 * aim.tall * map.clear - must,
+    );
   const chasing = () => {
     if (!chase) return;
     const clear = aim.tall * map.clear,
@@ -188,7 +194,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     }),
     look: (x) => point({ ...aim, x }),
     home: () => {
-      back = null;
+      back = must = null;
       own = false;
       point({ x: map.width / 2, top: calmTop(), z: 1 });
     },
@@ -240,7 +246,8 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       if (chase && !v) point({ x: aim.x, top: aim.top, z: Math.min(aim.z, ZOOM) });
       chase = v;
     },
-    rest(x) {
+    rest(x, see = null) {
+      must = see;
       chase = back = null;
       own = false;
       point({ x, top: calmTop(), z: 1 });

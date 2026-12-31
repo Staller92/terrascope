@@ -61,6 +61,16 @@ body {
   gap: 16px;
   padding: 14px 18px 40px;
   text-shadow: 0 1px 10px #1a2430cc;
+  isolation: isolate;
+}
+/* тень под словами шапки. Своя высота, чтобы растаять до нуля: по краю шапки она обрывалась чертой на небе */
+#hud header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 170px;
+  pointer-events: none;
   background:
     radial-gradient(ellipse 560px 150px at 0 0, #1b2836b8, transparent),
     radial-gradient(ellipse 260px 90px at 100% 0, #1b283680, transparent);
@@ -526,7 +536,7 @@ body {
   border-radius: 8px;
   background: var(--main);
   color: #241700;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .chest small:empty {
@@ -1103,6 +1113,7 @@ body {
   .verdict.left {
     left: 12px;
   }
+  /* руда в верхней половине земли: карточка внизу, и наоборот */
   .verdict.low {
     top: auto;
     bottom: calc(var(--foot, 80px) + 12px);
@@ -1205,7 +1216,8 @@ body {
   }
   /* на узком телефоне «Радиометрия» тоже влезает целиком */
   #tools b {
-    font-size: clamp(9px, 1.6vw, 13px);
+    font-size: clamp(11.5px, 1.6vw, 13px);
+    letter-spacing: -0.01em;
   }
   #tools small {
     display: block;

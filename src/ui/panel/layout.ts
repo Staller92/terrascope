@@ -23,6 +23,8 @@ export interface Look {
   size?: Size;
   /* идёт бурение: земля важнее, графики в узкой полосе */
   live?: boolean;
+  /* сколько точек внизу заняли кнопки. Мерит экран: на телефоне их два ряда, при бурении один */
+  buttons?: number;
 }
 export const IN_SECTION: ToolId[] = ['cur', 'ip', 'snd'];
 const TALL: Record<LaneId, number> = {
@@ -38,22 +40,28 @@ const GAP = 5,
   BUTTONS = 150,
   SHARE = 0.5 /* окно без кнопок делим пополам: земля и показания */,
   DRILL = 0.36 /* на спуске земле нужно больше */,
-  SKYLINE = 200; /* раскрытая панель оставляет земле столько: прицел, вышка и фраза видны */
+  SKYLINE = 200; /* земле всегда остаётся столько: прицел, вышка и фраза видны */
+/* короткий телефон прямо: две кривые делят строку подписей, промежутки тоньше, иначе кнопки не поместятся */
+const SHORT = { screen: 700, gap: 3, sky: 176 };
+const short = (screen: number, wide: number) => screen < SHORT.screen && wide <= 480;
+const squat = (screen: number, wide: number) => screen <= LOW.screen && wide >= LOW.wide;
+/* у кривых в подписи остаётся только число: на слова нет места, их говорит фраза */
+export const terse = (screen: number, wide: number) => short(screen, wide) || squat(screen, wide);
 /* строка подписей. Рядом две кривые подписывать можно только на широком экране: ответы длинные */
-export const TAG = { row: 19, wide: 760, pair: 340 };
+export const TAG = { row: 19, wide: 760, pair: 340, low: 16 };
 /* раскрытая панель отдаёт место разрезу и кривым, а не кружкам и полоскам */
 const MOST: Partial<Record<LaneId, number>> = { soil: 1.2, rad: 1.3, mag: 2, grav: 2 };
 /* низкое окно, телефон на боку: кнопки в один ряд, дорожки ещё тоньше.
    screen, wide и row те же, что в блоке низкого окна в hud.css. land: земля, задание и фраза над панелью.
-   Разрез ниже 74 точек не делаем: метры справа налезут друг на друга */
-export const LOW = { screen: 500, wide: 561, row: 61, land: 141, sky: 104, gap: 4 };
+   Разрез ниже 66 точек не делаем: метры справа налезут друг на друга */
+export const LOW = { screen: 500, wide: 561, row: 61, land: 124, sky: 110, gap: 3 };
 const SLIM: Record<LaneId, number> = {
-  soil: 16,
-  rad: 18,
-  section: 74,
-  axis: 18,
-  mag: 20,
-  grav: 20,
+  soil: 14,
+  rad: 15,
+  section: 66,
+  axis: 16,
+  mag: 19,
+  grav: 19,
 };
 
 /* легенда разреза. На телефоне прямо два самых длинных ответа рядом не помещаются, поэтому у каждого
@@ -90,7 +98,7 @@ const strip = (has: Set<ToolId>, low: boolean): { lanes: Lane[]; tags: Tags[]; h
     return { lanes: [{ id: 'section', top: 2, height }], tags: [], height: height + 4 };
   }
   const curves = of[0] === 'mag' || of[0] === 'grav',
-    first = low ? 2 : 2 + TAG.row;
+    first = 2 + (low ? TAG.low : TAG.row);
   let y = first;
   const lanes = of.map((id): Lane => {
     const height = curves ? (low ? 30 : 46) : SLIM[id],
@@ -110,18 +118,26 @@ export const layout = (
   has: Set<ToolId>,
   screen: number,
   wide: number = LOW.wide,
-  { size = 'mid', live = false }: Look = {},
+  { size = 'mid', live = false, buttons }: Look = {},
 ): { lanes: Lane[]; tags: Tags[]; height: number } => {
-  const low = screen <= LOW.screen && wide >= LOW.wide;
+  const low = squat(screen, wide),
+    tight = short(screen, wide);
   if (size === 'low') return strip(has, low);
   const least = low ? SLIM : LEAST,
-    gap = low ? LOW.gap : GAP,
+    gap = low ? LOW.gap : tight ? SHORT.gap : GAP,
+    /* больше этого панель не растёт никогда: иначе она вытолкнет кнопки за край */
+    most =
+      screen -
+      (buttons ?? (low ? LOW.row : BUTTONS)) -
+      (low ? LOW.sky : tight ? SHORT.sky : SKYLINE) -
+      legend(has, wide).add,
     room =
       size === 'tall'
-        ? screen - (low ? LOW.row + LOW.sky : BUTTONS + SKYLINE) - legend(has, wide).add
-        : low
-          ? screen - LOW.row - LOW.land
-          : (screen - BUTTONS) * (live ? DRILL : SHARE);
+        ? most
+        : Math.min(
+            most,
+            low ? screen - LOW.row - LOW.land : (screen - BUTTONS) * (live ? DRILL : SHARE),
+          );
   const section = IN_SECTION.some((id) => has.has(id));
   const order = (['soil', 'rad', 'section', 'axis', 'mag', 'grav'] as LaneId[]).filter((id) =>
     id === 'section' ? section : id === 'axis' ? has.size > 0 : has.has(id),
@@ -131,22 +147,36 @@ export const layout = (
   /* с кем дорожка делит строку подписей */
   const mate = (id: LaneId): LaneId[] => {
     const pair = (id === 'soil' || id === 'rad' ? ['soil', 'rad'] : ['mag', 'grav']) as LaneId[],
-      both = wide >= (pair[0] === 'soil' ? TAG.pair : TAG.wide);
+      both = wide >= (pair[0] === 'soil' || tight ? TAG.pair : TAG.wide);
     return both ? pair.filter((q) => order.includes(q)) : [id];
   };
   const place = (k: number) => {
     let y = has.size ? 2 : 0;
     const tags: Tags[] = [];
+    /* телефон на боку: все узкие дорожки подписаны одной строкой сверху, разрез своей */
+    if (low && !live) {
+      const ids = order.filter((id) => id !== 'section' && id !== 'axis') as ToolId[];
+      if (ids.length) {
+        tags.push({ top: y, ids });
+        y += TAG.low;
+      }
+    }
     const lanes = order.map((id): Lane => {
       const own = id !== 'section' && id !== 'axis';
-      if (own && low) tags.push({ top: y, ids: [id as ToolId] });
-      else if (own && mate(id)[0] === id) {
+      if (low) {
+        const ids =
+          id === 'section' ? IN_SECTION.filter((q) => has.has(q)) : live && own ? [id] : [];
+        if (ids.length) {
+          tags.push({ top: y, ids: ids as ToolId[] });
+          if (id === 'section') y += TAG.low;
+        }
+      } else if (own && mate(id)[0] === id) {
         tags.push({ top: y, ids: mate(id) as ToolId[] });
         y += TAG.row;
       }
       const height =
           id === 'axis'
-            ? TALL.axis
+            ? least.axis
             : Math.max(least[id], Math.round(TALL[id] * Math.min(k, MOST[id] ?? 9))),
         lane = { id, top: y, height };
       y += height + (id === 'section' ? 0 : gap);

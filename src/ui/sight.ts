@@ -1,5 +1,6 @@
 /* всё, что лежит поверх земли: прицел с кнопкой заказа, след курсора, имена слоёв и метки глубины.
-   Прицел стоит там, куда нажали. Деньги списывает только кнопка рядом с ним, случайное нажатие на землю ничего не стоит */
+   Прицел стоит там, куда нажали. Деньги списывает только кнопка заказа. С мышью она стоит у прицела, на телефоне
+   внизу, в плашке урока: там её достаёт большой палец, и нажатие на землю в неё не попадёт */
 import { digits, METRE } from '../content/scale';
 
 interface Dot {
@@ -31,7 +32,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   e.textContent = text;
   return e;
 };
-export const createSight = (root: HTMLElement, onOrder: () => void) => {
+export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () => void) => {
   const line = el('div', 'cursor'),
     ghost = el('div', 'ghost'),
     spot = el('div', 'spot'),
@@ -73,13 +74,17 @@ export const createSight = (root: HTMLElement, onOrder: () => void) => {
       stand(line, v.top, v.floor);
       stand(ghost, v.ghost, v.floor);
       const at = v.spot && v.spot.y <= v.floor ? v.spot : null;
-      spot.hidden = !at;
+      /* под ручку графиков прицел не лезет */
+      spot.hidden = !at || at.y > v.floor - (document.querySelector('footer.open') ? 38 : 14);
       if (at) move(spot, at);
       for (const e of [line, spot]) e.classList.toggle('quiet', v.quiet);
       /* подпись живёт сама по себе: прицел может стоять у края, а кнопка должна быть на экране целиком */
       const by = at ?? v.top;
       root.dataset.aim = by && by.x < innerWidth / 2 ? 'left' : 'right';
       note.hidden = !by || v.quiet;
+      const home = matchMedia('(max-width: 660px), (max-height: 500px)').matches ? dock : note;
+      if (order.parentElement !== home) home.append(order);
+      if (!by || v.quiet) order.hidden = true;
       if (by && !v.quiet) {
         deep.textContent = v.deep;
         deep.hidden = !v.deep;
@@ -95,7 +100,9 @@ export const createSight = (root: HTMLElement, onOrder: () => void) => {
           h = note.offsetHeight,
           low = v.limit - h - 8,
           fit = (x: number) => Math.max(8, Math.min(innerWidth - w - 8, x));
-        /* на телефоне прямо кнопка встаёт под прицелом, по середине: сбоку для неё нет места */
+        /* между шапкой и фразой места не осталось: где стоит прицел, видно по вертикали на графике */
+        note.classList.toggle('squeezed', low < 48);
+        /* на телефоне прямо подпись встаёт под прицелом, по середине: сбоку для неё нет места */
         if (innerWidth < 480)
           move(note, {
             x: fit(by.x - w / 2),
@@ -105,7 +112,8 @@ export const createSight = (root: HTMLElement, onOrder: () => void) => {
           const right = by.x + 30 + w < innerWidth - 8;
           move(note, {
             x: fit(right ? by.x + 30 : by.x - 30 - w),
-            y: Math.max(64, Math.min(low, by.y - 18)),
+            /* посередине шапка пуста: там подпись может подняться до самого верха */
+            y: Math.max(by.x > 420 && by.x < innerWidth - 420 ? 10 : 64, Math.min(low, by.y - 18)),
           });
         }
       }

@@ -48,7 +48,8 @@ let session: Session;
 let tool: Choice = null;
 let message: Say = '';
 /* высоту панели выбирает игрок, она живёт до конца игры */
-let size: Size = 'mid';
+let size: Size = 'mid',
+  was: Size | null = null; /* какой она была до развязки */
 /* прицел стоит там, куда нажали. Мышь оставляет только след: по нему сравнивают места */
 let aimed: Cursor | null = null,
   hover: Cursor | null = null;
@@ -59,6 +60,7 @@ const state = () =>
     tool,
     message,
     size,
+    buttons,
     live: boring.live,
     /* на спуске цифры у графиков говорят про место под долотом */
     cursor: boring.bore ? { x: boring.bore.tip.x, depth: null } : (hover ?? aimed),
@@ -66,7 +68,7 @@ const state = () =>
     part: show.part,
     rig: boring.phase === 'off' ? null : boring.groups(),
   });
-const lanes = () => panelOf(session, boring.live, size).lanes;
+const lanes = () => panelOf(session, boring.live, size, buttons).lanes;
 /* развязка: прицел больше не заслоняет находку, пока игрок сам не поведёт курсором */
 let over = false;
 const draw = () => {
@@ -77,8 +79,15 @@ const draw = () => {
   hud.draw(state());
   stage.render();
 };
+/* сколько места внизу заняли сами кнопки: от этого зависит, до какой высоты можно раскрыть графики */
+let buttons: number | undefined;
 const fit = () => {
-  const foot = hud.footer.getBoundingClientRect().height;
+  const foot = hud.footer.getBoundingClientRect().height,
+    tools = foot - hud.graph.parentElement!.getBoundingClientRect().height;
+  if (tools > 20 && Math.abs(tools - (buttons ?? 0)) > 1) {
+    buttons = tools;
+    if (session?.readings.length) draw();
+  }
   root.style.setProperty('--foot', `${foot}px`);
   root.classList.toggle('tight', innerHeight - foot < 300);
   stage.resize(session.W, session.D, foot);
@@ -99,6 +108,8 @@ const start = () => {
   );
   tool = null;
   over = false;
+  size = was ?? size;
+  was = null;
   /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
   aimed = { x: session.W / 2, depth: 260 };
   hover = null;
@@ -210,7 +221,7 @@ const hud = createHud(root, {
   size: (d) => resize(SIZES[SIZES.indexOf(size) + d] ?? size),
   /* панель тянут пальцем: она встаёт на ближайшую из трёх высот */
   pull(up, first) {
-    const tall = (q: Size) => panelOf(session, boring.live, q).height;
+    const tall = (q: Size) => panelOf(session, boring.live, q, buttons).height;
     if (first) held = tall(size);
     resize(nearest({ low: tall('low'), mid: tall('mid'), tall: tall('tall') }, held + up));
   },
@@ -237,6 +248,10 @@ const boring = createBoring({
   draw() {
     if (boring.phase === 'off' && tool === 'drill') tool = null;
     draw();
+  },
+  unveil() {
+    was ??= size;
+    size = 'low';
   },
   relic: cards.relic,
   verdict: cards.verdict,

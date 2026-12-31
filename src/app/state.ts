@@ -3,7 +3,7 @@ import type { Session, ToolId } from '../core/types';
 import { TOOLS } from '../content/tools';
 import { skin } from '../skins/skin';
 import type { HudState, Mode, Say } from '../ui/hud';
-import { layout, type Size } from '../ui/panel/layout';
+import { layout, terse, type Size } from '../ui/panel/layout';
 import { say } from '../ui/profile';
 
 /* роли приборов по таблице автора: docs/instruments.md. Каротаж он убрал, его здесь нет */
@@ -26,14 +26,21 @@ const lanesOf = (s: Session, live: boolean) => {
     main = new Set([...all].filter((id) => id !== 'soil' && id !== 'rad'));
   return live && main.size ? main : all;
 };
-export const panelOf = (s: Session, live: boolean, size: Size) =>
-  layout(lanesOf(s, live), innerHeight, innerWidth, { size, live });
+export const panelOf = (s: Session, live: boolean, size: Size, buttons?: number) =>
+  layout(lanesOf(s, live), innerHeight, innerWidth, { size, live, buttons });
+/* маленький экран: у кривых остаётся число, слова говорит фраза */
+const brief = (id: ToolId, v: string) =>
+  terse(innerHeight, innerWidth) && (id === 'mag' || id === 'grav')
+    ? (v.split(', ').pop() ?? v)
+    : v;
 
 export const hudState = (g: {
   session: Session;
   tool: Choice;
   message: Say;
   size: Size;
+  /* высота кнопок внизу */
+  buttons?: number;
   /* камера внизу, за долотом */
   live: boolean;
   cursor: Cursor | null;
@@ -57,14 +64,14 @@ export const hudState = (g: {
     /* в день находки к деньгам приходит премия */
     money: s.money + (s.state === 'won' ? s.found : 0),
     message: g.message,
-    panel: panelOf(s, g.live, g.size),
+    panel: panelOf(s, g.live, g.size, g.buttons),
     layers: KIT.filter((id) => has.has(id)).map((id) => {
       const value = say(done, id, g.cursor?.x ?? null),
         none = !value && !!g.cursor && done.some((o) => o.id === id);
       return {
         id,
         name: name(id),
-        value: none ? 'здесь не мерили' : value,
+        value: none ? 'здесь не мерили' : brief(id, value),
         none,
         on: !g.hidden.has(id),
         active: tool === id,

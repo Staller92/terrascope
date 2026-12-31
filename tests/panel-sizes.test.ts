@@ -62,3 +62,20 @@ test('ручку отпустили где попало: панель встаё
   expect(nearest(h, 200)).toBe('mid');
   expect(nearest(h, 390)).toBe('tall');
 });
+test('раскрытая панель не выталкивает кнопки: шапка, фраза, графики и кнопки вместе не выше экрана', () => {
+  /* сколько занимают сами кнопки, замерено npm run fit */
+  for (const [h, w, buttons, least] of [
+    [900, 1440, 88, 190],
+    [720, 1280, 88, 190],
+    [844, 390, 184, 190],
+    [667, 375, 170, 170],
+    [640, 360, 170, 165],
+    [390, 844, 61, 104],
+  ])
+    for (const has of sets)
+      for (const size of SIZES)
+        expect(
+          h - buttons - layout(has, h, w, { size, buttons }).height,
+          `${w}×${h} ${size} ${[...has]}`,
+        ).toBeGreaterThanOrEqual(least);
+});
