@@ -16,6 +16,18 @@ export interface Answer {
 const peak = (o: Reading, size: (p: number[]) => number) =>
   profile(o).reduce((a, p) => (size(p) > size(a) ? p : a));
 
+/* заметно ли показание в этом месте: по нему после задачи решаем, кто и правда подсказал */
+export const loudAt = (o: Reading, x: number): boolean => {
+  const near = (v: number) => Math.abs(v - x) < 90;
+  if (o.id === 'snd')
+    return (o.lines as { s: number; p: number[][]; tail?: boolean }[]).some(
+      (l) => !layerOf(l) && !l.tail && l.s >= LOUD.snd && l.p.some((q) => near(q[0])),
+    );
+  const least =
+    o.id === 'mag' || o.id === 'grav' ? ORDINARY[o.id] : LOUD[o.id as keyof typeof LOUD];
+  return profile(o).some((p) => near(p[0]) && Math.max(...p.slice(1, 4).map(Math.abs)) >= least);
+};
+
 export const versionOf = (o: Reading): Answer => {
   const quiet: Answer = { key: `${o.id}0`, x: null };
   if (o.id === 'snd') {

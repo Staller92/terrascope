@@ -165,7 +165,7 @@ const buy = () => {
     /* прибор отработал и отложен: дальше снова осмотр, ответ остаётся на графике.
        Пока шла съёмка, игрок мог взять другой прибор: тогда его урок важнее */
     if (tool === r.id || (!tool && !hud.look.open)) {
-      message = answerOf(r, seasoned(journal)) ?? message;
+      message = answerOf(r, seasoned(journal), session) ?? message;
       tool = null;
     }
     aim();

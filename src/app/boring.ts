@@ -8,6 +8,7 @@ import { BASE, ROCKS } from '../content/rocks';
 import { cash, metres, digits } from '../content/scale';
 import { TOOLS } from '../content/tools';
 import { lesson, praise } from '../meta/credit';
+import { heardAt, learned, richer, TRACE, type Met, type Sign } from './story';
 import { addRelic, addTask, writeJournal, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
 import { drillNoise } from '../ui/drillsound';
@@ -65,7 +66,9 @@ export const createBoring = (d: {
     tall = 300,
     tubes = 0,
     warm = 0,
-    title = '';
+    title = '',
+    rich: Sign = { s: 0, ore: 0 } /* самое богатое место керна, вместе с брошенными стволами */,
+    met: Met[] = []; /* что встретили по пути: после пустой скважины это и есть добыча */
   const S = () => d.session(),
     called = (id: ToolId) => {
       const n = skin().name[id] ?? TOOLS[id].n;
@@ -134,6 +137,7 @@ export const createBoring = (d: {
   const go = (next: Point[] | null) => {
     if (!B) return;
     if (next) {
+      rich = richer(rich, B.signs);
       const before = B.s,
         r = B.steer(next);
       if (!r) return;
@@ -162,15 +166,24 @@ export const createBoring = (d: {
       }
     return null;
   };
+  /* цена поворота. Правила не дают свернуть, если денег меньше этой суммы: кнопка тогда гаснет и говорит почему */
+  const toll = (r: BoreRoute | undefined, extra = '') => {
+    const broke = S().money < S().cfg.drill.window;
+    return {
+      price: !r?.ok ? 'не повернуть' : broke ? 'нет денег' : extra + about(r.cost),
+      state: { disabled: !r?.ok || broke, dear: !!r?.ok && !broke && r.cost > S().money },
+    };
+  };
   const sides = (at: Point) =>
     [-1, 1].map((side) => {
-      const q = bypass(at, side);
+      const q = bypass(at, side),
+        t = toll(q?.r);
       return button(
         side < 0 ? 'left' : 'right',
         side < 0 ? 'Левее' : 'Правее',
-        q ? about(q.r.cost) : 'не повернуть',
+        t.price,
         () => q && go(q.next),
-        { disabled: !q || S().money < 300 },
+        t.state,
       );
     });
   const lift = () => button('lift', 'Поднять', 'насовсем', () => void finish());
@@ -188,16 +201,30 @@ export const createBoring = (d: {
     route = null;
     title = text;
     asks = [...(first ? [first] : []), ...(at ? sides(at) : []), lift()];
+    settle();
     if (B!.stuck !== 'hard') show.bore.mood('wait');
     d.message(text);
     d.draw();
+  };
+  /* если больше ничего нельзя, главной становится «Поднять» */
+  const settle = () => {
+    if (asks.every((a) => a.disabled || a.id === 'lift'))
+      asks = asks.map((a) => ({ ...a, main: a.id === 'lift' }));
   };
   const ahead = (n: number): Point => ({
     x: B!.tip.x + Math.sin(B!.tip.t) * n,
     y: B!.tip.y + Math.cos(B!.tip.t) * n,
   });
-  const onward = () => button('go', 'Дальше', rest(), () => go(null), { main: true });
+  const onward = () => {
+    const r = B!.plan(aims);
+    return button('go', 'Дальше', rest(), () => go(null), {
+      main: true,
+      dear: r.ok && r.cost > S().money,
+    });
+  };
   const depth = () => digits(metres(B!.tip.y - S().ground(B!.tip.x)));
+
+  const note = (k: Met['k']) => met.push({ k, deep: depth() });
 
   /* ── события ── */
   const on = (e: BoreEvent) => {
@@ -217,6 +244,7 @@ export const createBoring = (d: {
       case 'hard': {
         skin().sting.hard();
         show.bore.knock();
+        note('hard');
         const { slab, meter } = S().cfg.drill;
         return ask(
           'Базальт. Можно грызть насквозь, но толщина неизвестна',
@@ -235,6 +263,7 @@ export const createBoring = (d: {
       case 'water':
         skin().sting.water();
         show.bore.drown();
+        note('water');
         return ask(
           `Пласт воды. Скважину залило, откачка ${cash(e.paid ?? 0)}`,
           button(
@@ -254,9 +283,11 @@ export const createBoring = (d: {
       case 'void':
         skin().sting.fall();
         show.bore.fall();
+        note('void');
         return ask(`Пустота. Бур сорвался, новый стоит ${cash(e.paid ?? 0)}`, null, ahead(14));
       case 'dud':
         skin().sting.dud();
+        note(e.what as Met['k']);
         return ask(
           e.what === 'graphite'
             ? 'Графит. Ток проводит, блестит, но это не то'
@@ -289,38 +320,40 @@ export const createBoring = (d: {
       case 'end': {
         /* где в керне было гуще всего: это и есть подсказка, куда уходить вбок */
         const best = B!.signs.reduce((a, q) => (q.ore > a.ore ? q : a), { s: 0, ore: 0, wet: 0 }),
-          late = best.s > B!.s - 40;
+          /* следов нет совсем: тогда вбок уходим прямо отсюда */
+          late = best.ore < TRACE || best.s > B!.s - 40;
         skin().sting.dud();
         const down = { x: ahead(110).x, y: Math.min(S().D - 14, ahead(110).y) };
         const deeper = B!.plan([down]);
-        const at = B!.tip;
+        const at = B!.tip,
+          more = deeper.ok && down.y > at.y + 30,
+          t = toll(deeper, `ещё ${digits(metres(deeper.len))} м, `);
         ask(
-          best.ore < 0.12
+          best.ore < TRACE
             ? 'План пройден, руды нет и следов её нет'
             : late
               ? `План пройден. В керне вкрапления: ${ore.what} где-то рядом`
               : `План пройден. Гуще всего вкрапления были на ${digits(metres(best.s))} м`,
-          button(
-            'go',
-            'Глубже',
-            deeper.ok && down.y > at.y + 30 ? about(deeper.cost) : 'дно карты',
-            () => go([down]),
-            { main: true, disabled: !deeper.ok || down.y <= at.y + 30 },
-          ),
+          button('go', 'Глубже', more ? t.price : 'дно карты', () => go([down]), {
+            ...t.state,
+            main: true,
+            disabled: !more || t.state.disabled,
+          }),
           null,
         );
         const near = [-1, 1].map((side) => {
           const next = [{ x: at.x + side * 85, y: (late ? at.y : at.y - (B!.s - best.s)) + 4 }],
-            r = B!.plan(next);
+            t = toll(B!.plan(next));
           return button(
             side < 0 ? 'left' : 'right',
             side < 0 ? 'Вбок левее' : 'Вбок правее',
-            r.ok ? about(r.cost) : 'не повернуть',
+            t.price,
             () => go(next),
-            { disabled: !r.ok || S().money < 300 },
+            t.state,
           );
         });
         asks.splice(1, 0, ...near);
+        settle();
         return d.draw();
       }
     }
@@ -362,7 +395,7 @@ export const createBoring = (d: {
       won: true,
       title: `${ORES[s.mineral].n}, ${['небольшое', 'среднее', 'крупное', 'огромное'][(h as any).cls ?? 1]} месторождение`,
       gain: h.gain,
-      facts: praise(s, world, h, called),
+      facts: praise(s, world, h, called, heardAt(world.target.x)),
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp,
       ...place(x, y),
@@ -381,6 +414,7 @@ export const createBoring = (d: {
       s = S();
     phase = 'scene';
     drillNoise(0, 0, 0);
+    const story = learned(richer(rich, b.signs), depth(), met, ORES[s.mineral].what);
     b.lift();
     show.bore.close();
     const at = b.pts[0][0];
@@ -389,7 +423,7 @@ export const createBoring = (d: {
     skin().sting.lift();
     if (s.state === 'play') {
       phase = 'off';
-      d.message('Скважина закрыта. Керн остался на разрезе: он говорит правду');
+      d.message(story);
       return d.draw();
     }
     const world = s.reveal();
@@ -407,7 +441,7 @@ export const createBoring = (d: {
       won: false,
       title: `${ORES[s.mineral].n} ${s.mineral === 'diamond' ? 'остались' : /[ьа]$/.test(ORES[s.mineral].n) ? 'осталась' : s.mineral === 'uranium' ? 'остался' : 'осталось'} в земле`,
       gain: 0,
-      facts: world ? lesson(s, world, called) : ['Деньги кончились'],
+      facts: world ? lesson(s, world, called, heardAt(world.target.x)) : ['Деньги кончились'],
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp: 0,
       ...place(at, world?.target.y ?? 0),
@@ -463,6 +497,8 @@ export const createBoring = (d: {
     warm = 0;
     tubes = 0;
     hold = 0.8;
+    met = [];
+    rich = { s: 0, ore: 0 };
     phase = 'run';
     skin().sting.start();
     show.aim(null);

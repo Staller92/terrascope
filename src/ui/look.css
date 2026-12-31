@@ -58,6 +58,13 @@
   display: none !important;
 }
 
+/* дороже, чем осталось денег */
+#tools small.dear {
+  color: #ff8d70;
+}
+#tools .main small.dear {
+  color: #8a1c00;
+}
 /* пустой низ шапки отдаём земле, иначе раскрытая панель сдвигает кнопки за край */
 #hud.tight header {
   padding-bottom: 4px;

@@ -48,6 +48,8 @@ export interface HudState {
       pressed: boolean;
       disabled: boolean;
       main?: boolean;
+      /* дороже, чем осталось: можно рискнуть, но цена красная */
+      dear?: boolean;
       /* на какой вопрос отвечает: всплывает под мышью */
       hint?: string;
     }[];
@@ -225,7 +227,7 @@ export const createHud = (
       words = el('span');
     if (t.id in skin().tone) b.style.setProperty('--tone', skin().tone[t.id as ToolId]);
     words.append(el('b', '', t.name));
-    if (t.price) words.append(el('small', '', t.price));
+    if (t.price) words.append(el('small', t.dear ? 'dear' : '', t.price));
     if (skin().icon[t.id]) b.append(icon(t.id));
     b.append(words);
     b.disabled = t.disabled;

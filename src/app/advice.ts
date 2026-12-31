@@ -1,6 +1,6 @@
 /* что игра говорит про прибор до и после замера. Новичку подробно, опытному геологу коротко */
 import { place } from '../content/scale';
-import type { Reading, ToolId } from '../core/types';
+import type { Reading, Session, ToolId } from '../core/types';
 import { TOOLS } from '../content/tools';
 import { rankOf, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
@@ -23,13 +23,32 @@ export const lessonOf = (id: ToolId, short: boolean): Say => {
   };
 };
 /* что обнаружено, кто так отвечает и чем это уточнить. Кто из них настоящий, игра не говорит */
-export const answerOf = (r: Reading, short: boolean): Say | null => {
+/* ответ всё ещё растёт у самого края съёмки, а дальше этим прибором не мерили: вершина где-то там.
+   ERT, IP и сейсмика у края слышат только верх, к ним это не относится */
+const edge = (r: Reading, x: number, all: Reading[], width: number) => {
+  if (r.id !== 'mag' && r.id !== 'grav' && r.id !== 'soil' && r.id !== 'rad') return 0;
+  const a = r.pts[0][0],
+    b = r.pts[r.pts.length - 1][0],
+    side = x - a < (b - a) * 0.08 ? -1 : b - x < (b - a) * 0.08 ? 1 : 0,
+    next = x + side * 60;
+  const known = all.some(
+    (o) => o.id === r.id && o.pts[0][0] < next && o.pts[o.pts.length - 1][0] > next,
+  );
+  return !side || known || next < 0 || next > width ? 0 : side;
+};
+export const answerOf = (r: Reading, short: boolean, s: Session): Say | null => {
   const a = versionOf(r),
     v = skin().version[a.key];
   if (!v) return null;
-  const far = a.x !== null && Math.abs(a.x - r.x) > 70;
+  const far = a.x !== null && Math.abs(a.x - r.x) > 70,
+    grows = a.x !== null ? edge(r, a.x, s.readings, s.W) : 0,
+    where = grows
+      ? ` К ${grows < 0 ? 'левому' : 'правому'} краю ответ растёт: померь дальше.`
+      : far
+        ? ` Сильнее всего у отметки ${place(a.x!)}.`
+        : '';
   return {
-    text: `${v.so}.${far ? ` Сильнее всего у отметки ${place(a.x!)}.` : ''}`,
+    text: `${v.so}.${where}`,
     tail: short ? '' : v.next,
   };
 };
