@@ -64,6 +64,13 @@ export const pick = (readings: Reading[], id: ToolId, x: number): number[] | nul
 export const topElement = (p: number[]) =>
   p.slice(1).reduce((b, v, i) => (v > p[1 + b] ? i : b), 0);
 
+/* в этих пределах кривая гуляет и без находки: так ведёт себя пустая порода. Полосу рисует и график */
+export const ORDINARY = { mag: 40, grav: 0.12 };
+/* одно слово к числу: выделяется или нет. Что именно под кривой, прибор не знает и не говорит */
+const level = (v: number, usual: number, [none, up, down]: string[]) => {
+  const a = Math.abs(v) / usual;
+  return a < 1 ? none : `${a < 2.5 ? 'чуть ' : a > 7 ? 'намного ' : ''}${v > 0 ? up : down}`;
+};
 const sign = (v: number, t: string) => (v > 0 ? '+' : v < 0 ? '−' : '') + t;
 const times = (v: number) => '×' + (v + 1).toFixed(1).replace('.', ',');
 /* глубину прибор знает только примерно, поэтому это всегда промежуток */
@@ -76,13 +83,19 @@ const round = (d: number) => digits(down(d));
 const echoes = (readings: Reading[], x: number) => {
   const o = readings.findLast((q) => q.id === 'snd' && x >= q.a && x <= q.b);
   if (!o) return '';
-  const found = new Set<number>();
+  const found = new Map<number, number>();
   for (const l of o.lines as { s: number; p: number[][] }[]) {
     if (l.s < 0.32 || x < l.p[0][0] || x > l.p[l.p.length - 1][0]) continue;
-    const q = l.p.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a));
-    found.add(Math.round((q[2] * METRE) / 100) * 100);
+    const q = l.p.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a)),
+      d = Math.round((q[2] * METRE) / 100) * 100;
+    found.set(d, Math.max(l.s, found.get(d) ?? 0));
   }
-  const list = [...found].sort((a, b) => a - b).slice(0, 4);
+  /* места на четыре числа: называем самые громкие, самая яркая линия в списке всегда */
+  const list = [...found]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([d]) => d)
+    .sort((a, b) => a - b);
   return list.length ? `эхо ≈ ${list.map(digits).join(', ')} м` : 'эха нет';
 };
 /* то же самое словами: для подписи слоя под курсором */
@@ -93,9 +106,9 @@ export const say = (readings: Reading[], id: ToolId, x: number | null) => {
   const v = q[1];
   switch (id) {
     case 'mag':
-      return sign(Math.round(v), `${Math.abs(Math.round(v))} нТл`);
+      return `${level(v, ORDINARY.mag, ['обычный фон', 'выше фона', 'ниже фона'])}, ${sign(Math.round(v), `${digits(Math.abs(v))} нТл`)}`;
     case 'grav':
-      return sign(Math.round(v * 100), `${Math.abs(v).toFixed(2).replace('.', ',')} мГал`);
+      return `${level(v, ORDINARY.grav, ['как вокруг', 'плотнее соседей', 'легче соседей'])}, ${sign(Math.round(v * 100), `${Math.abs(v).toFixed(2).replace('.', ',')} мГал`)}`;
     case 'cur':
       return Math.abs(v) < 0.2
         ? `до ${round(q[4])} м обычно`

@@ -1,5 +1,6 @@
 /* узкие дорожки: пробы почвы кружками, радиометрия полосой жара, магнитка и гравика кривыми */
 import type { Reading, ToolId } from '../../core/types';
+import { ORDINARY } from '../profile';
 
 export interface Strip {
   X: (x: number) => number;
@@ -77,15 +78,33 @@ export const drawCurve = (
     cx.beginPath();
     p.forEach((q, i) => (i ? cx.lineTo(f.X(q[0]), Y(q[1])) : cx.moveTo(f.X(q[0]), Y(q[1]))));
   };
-  run();
-  cx.lineTo(f.X(p[p.length - 1][0]), zero.y);
-  cx.lineTo(f.X(p[0][0]), zero.y);
-  cx.closePath();
-  const g = cx.createLinearGradient(0, f.top, 0, zero.y);
-  g.addColorStop(0, f.tone + 'aa');
-  g.addColorStop(1, f.tone + '10');
-  cx.fillStyle = g;
+  const left = f.X(p[0][0]),
+    right = f.X(p[p.length - 1][0]),
+    usual = ORDINARY[o.id as 'mag' | 'grav'],
+    high = Math.max(f.top, Y(usual)),
+    low = Math.min(f.top + f.height, Y(-usual));
+  /* серая полоса: так гуляет пустая порода */
+  cx.fillStyle = 'rgba(255,244,228,.1)';
+  cx.fillRect(left, high, right - left, low - high);
+  const area = () => {
+    run();
+    cx.lineTo(right, zero.y);
+    cx.lineTo(left, zero.y);
+    cx.closePath();
+  };
+  cx.fillStyle = f.tone + '22';
+  area();
   cx.fill();
+  /* цветом горит только то, что из полосы вышло */
+  cx.save();
+  cx.beginPath();
+  cx.rect(left, f.top, right - left, high - f.top);
+  cx.rect(left, low, right - left, f.top + f.height - low);
+  cx.clip();
+  cx.fillStyle = f.tone + '92';
+  area();
+  cx.fill();
+  cx.restore();
   run();
   cx.lineJoin = 'round';
   cx.strokeStyle = f.tone;

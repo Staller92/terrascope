@@ -103,12 +103,15 @@ const point = (x: number | null, depth: number | null = null) => {
   aim();
   stage.render();
 };
+/* здесь этим прибором уже снимали: второй раз он ответит то же самое */
+const taken = (id: Choice, x: number) =>
+  session.readings.some((o) => o.id === id && Math.abs(o.x - x) < 60);
 /* пока прибор выбран, под курсором видно, какой участок он возьмёт */
 const aim = () => {
   const id = tool === 'drill' ? null : tool,
     x = cursor?.x ?? null;
   /* место уже снято: предпросмотр не мешает смотреть на ответ */
-  const seen = x !== null && session.readings.some((o) => o.id === id && Math.abs(o.x - x) < 60);
+  const seen = x !== null && id !== null && taken(id, x);
   show.aim(
     id && x !== null && !seen && session.state === 'play' && !show.working()
       ? { id, x: Math.round(x / 10) * 10 }
@@ -232,6 +235,10 @@ const act = (x: number, depth: number | null) => {
   if (tool === 'drill') {
     if (depth !== null) boring.point(x, session.ground(x) + depth);
     return;
+  }
+  if (taken(tool, x)) {
+    message = 'Здесь уже снимали, ответ на графике. Деньги целы';
+    return draw();
   }
   const o = session.measure(tool, x);
   if (!o) message = 'На этот прибор уже не хватает денег';
