@@ -1,5 +1,5 @@
 /* ═══ НЕПРОЯВЛЕННАЯ ГЛУБИНА ═══ слово автора: глубокие слои скрыты до сейсмики, и это должно быть красиво.
-   Как снимок не в фокусе: внизу угадываются мягкие пятна пород, какими их знает учебник, над ними плывёт дымка.
+   Внизу тёмный камень без имени, чуть не в фокусе. Цвет его даёт учебник: сверху теплее, глубже холоднее.
    Волна сейсмики проходит, и порода за ней встаёт в резкость. Точных линий этот слой не знает */
 import * as THREE from 'three/webgpu';
 import {
@@ -80,59 +80,43 @@ const skin = () => {
         .mul(ramp(60, 190, down)),
     );
 
-  /* не в фокусе: дальняя ступень той же картинки, края зёрен расплываются, цвет земли прежний.
-     Рядом с буром камера ближе, поэтому и ступень ближе */
-  const melt = vec2(noise(150).r.sub(0.5), noise(190).b.sub(0.5)).mul(vec2(0.07, 0.05));
-  const blot = (i: number): Node => {
-    const uv = vec2(p.x.div(1024), down.div(512)).add(melt),
-      tap = (x: number, y: number, l: number): Node =>
-        (textureLevel(tiles[i], uv.add(vec2(x, y)), float(l).sub(night.mul(1.5)) as Node) as Node)
-          .rgb;
-    return tap(0, 0, 4.9)
-      .add(tap(0.013, 0.021, 5.3))
-      .add(tap(-0.011, 0.043, 5.8))
-      .div(3)
-      .mul(ROCKS[i].light);
-  };
-  /* пласты лежат, а не клубятся: всё вытянуто вдоль земли */
-  const flat = (k: number) => vec2(p.x.mul(k), p.y);
-  const sway = noise(700, flat(0.55))
-      .b.sub(0.5)
-      .mul(120)
-      .add(noise(170, flat(0.4)).g.sub(0.5).mul(34)),
+  /* порода без имени: тёмный камень, чуть не в фокусе. Рисунок сложен из двух пород в разном размере,
+     поэтому ни на одну из них не похож и ничего не подсказывает. Мягкость одна и та же при любом приближении */
+  const lum = (c: Node): Node => c.dot(vec3(0.3, 0.55, 0.15));
+  const grain = (i: number, uv: Node, soft: number): Node =>
+    lum((texture(tiles[i], uv) as Node).bias(soft).rgb).div(
+      lum((textureLevel(tiles[i], uv, float(8) as Node) as Node).rgb).add(0.02),
+    );
+  const bow = vec2(0, noise(1300).r.sub(0.5).mul(76).add(noise(460).b.sub(0.5).mul(16))),
+    q = p.add(bow);
+  const slab = grain(2, vec2(q.x.div(1730), q.y.div(-865)), 1.5),
+    crack = grain(3, vec2(q.x.div(-1130), q.y.div(565)).add(0.37), 1.8),
+    stone = mix(slab, crack, noise(880).g.mul(0.5).add(0.2)).pow(1.25);
+  /* цвет даёт только учебник: сверху теплее, глубже холоднее, без единой границы */
+  const deep = ramp(60, 700, down),
+    sway = noise(700).b.sub(0.5).mul(150),
     past = (line: Node, half: number): Node => ramp(-half, half, down.sub(line).add(sway));
-  const rock: Node = mix(
-    mix(mix(blot(0), blot(1), past(lines.x, 34)), blot(2), past(lines.y, 44)),
-    blot(3),
-    past(lines.z, 60),
+  const earth: Node = mix(
+    mix(vec3(0.27, 0.165, 0.098), vec3(0.108, 0.092, 0.092), past(lines.x, 130)),
+    vec3(0.05, 0.053, 0.064),
+    past(lines.y.add(lines.z).div(2), 230),
   );
-  /* свет сюда почти не доходит: чем глубже, тем темнее и холоднее */
-  const deep = ramp(70, 640, down),
-    light = mix(float(0.62), float(0.17), deep.pow(0.72)),
-    gray: Node = vec3(rock.dot(vec3(0.3, 0.55, 0.15)));
-  /* две тонкие дымки плывут вдоль пластов навстречу друг другу */
-  const drift = time.mul(6),
-    veil: Node = noise(760, flat(0.3).add(vec2(drift.mul(0.3), 0)))
-      .r.mul(0.6)
-      .add(noise(330, flat(0.24).sub(vec2(drift.mul(0.5), time))).b.mul(0.4)),
-    mist = ramp(0.42, 0.72, veil)
-      .mul(ramp(40, 220, down))
-      .mul(ramp(900, 300, down).mul(0.7).add(0.3));
-  const still = mix(rock, gray.mul(vec3(0.8, 0.95, 1.16)), deep.mul(0.5).add(0.12))
+  /* большие пятна света и тени, чтобы толща не была ровной стеной */
+  const relief = noise(1500).b.mul(0.5).add(noise(520).r.mul(0.3)).add(0.6);
+  const still: Node = earth
+    .mul(stone)
+    .mul(relief)
+    .mul(mix(float(1), float(0.34), deep.pow(0.8)))
     .mul(
-      light.mul(
-        near
-          .mul(ramp(60, 190, down))
-          .mul(night.mul(-0.9).add(1.5))
-          .add(1),
-      ),
-    )
-    .mul(mist.mul(0.34).add(0.86))
-    .add(vec3(0.022, 0.03, 0.041).mul(mist));
+      near
+        .mul(ramp(60, 190, down))
+        .mul(night.mul(-0.9).add(1.3))
+        .add(1),
+    );
   const reach = lamp.at.distance(p),
     dusk = mix(float(1), ramp(330, 40, reach).mul(0.75).add(0.16), night);
-  /* лампа бура светит сквозь дымку мягким шаром */
-  const glow = lamp.power.div(reach.div(74).pow(2).add(1)).mul(mist.mul(0.5).add(0.5)).mul(0.17);
+  /* лампа бура ложится на камень мягким кругом */
+  const glow = lamp.power.div(reach.div(74).pow(2).add(1)).mul(stone).mul(0.17);
   /* порода встаёт в резкость у самой волны: там тонкий холодный кант */
   const rim = ramp(0.48, 0.74, known)
     .mul(ramp(1, 0.8, known))
@@ -172,7 +156,7 @@ export const createHaze = () => {
         film.magFilter = film.minFilter = THREE.LinearFilter;
       }
       size.value.set(s.W, k.deep);
-      /* без приборов видно только верхнюю кромку, дальше порода уходит в дымку */
+      /* без приборов видно только верхнюю кромку, дальше порода уходит в темноту */
       for (let j = 0; j < k.ny; j++) {
         const t = Math.min(1, Math.max(0, 1 - (j * eye - 62) / 74));
         shown.fill(t * t * (3 - 2 * t), j * k.nx, (j + 1) * k.nx);
