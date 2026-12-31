@@ -791,6 +791,54 @@ body {
     font-size: 12px;
   }
 }
+/* низкое окно, телефон на боку: все кнопки в один ряд и всегда на экране.
+   Порог 500 и высота ряда 61 = 1 + 4 + 50 + 6 записаны ещё в panel/layout.ts */
+@media (max-height: 500px) and (min-width: 561px) {
+  /* текст задания лежит поверх земли и не выталкивает кнопки вниз */
+  #hud header {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  #hud footer {
+    padding-bottom: 6px;
+  }
+  .panel {
+    margin-bottom: 4px;
+  }
+  #hud .chip {
+    min-height: 20px;
+    line-height: 18px;
+  }
+  .group p {
+    display: none;
+  }
+  #tools {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 5px;
+  }
+  #tools button,
+  #hud #tools:has(> :only-child > :nth-child(2)) button {
+    flex-direction: column;
+    gap: 1px;
+    height: 50px;
+    min-height: 0;
+    padding: 0 1px;
+    text-align: center;
+    line-height: 1.1;
+  }
+  #tools i svg {
+    width: 16px;
+    height: 16px;
+  }
+  /* на узком телефоне «Радиометрия» тоже влезает целиком */
+  #tools b {
+    font-size: clamp(9px, 1.6vw, 13px);
+  }
+  #tools small {
+    display: block;
+    font-size: 12px;
+  }
+}
 #wait {
   position: fixed;
   inset: 0;
