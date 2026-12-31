@@ -38,18 +38,24 @@ const makeSkin = (type: string) => {
   let color: Node,
     outside: Node = vec3(0.01, 0.008, 0.01),
     halo: Node = ramp(1.2, 1, r).mul(0.5);
+  /* сколько от породы под телом остаётся видно */
+  let body: Node = float(1);
   if (type === 'water') {
-    const level = d.y.add(half.mul(0.3)).add(time.mul(0.8).add(p.x.div(17)).sin().mul(0.5)),
-      deep = level.div(half.mul(1.5)).clamp(0, 1);
-    const glint = ramp(0.55, 0.75, noise(70, p.mul(vec2(1, 4)).add(vec2(time.mul(3), 0))).r).mul(
-      deep.oneMinus(),
-    );
-    const water = mix(vec3(0.09, 0.42, 0.52), vec3(0.004, 0.035, 0.09), deep.pow(0.6)).add(
-      glint.mul(0.1),
-    );
-    const shine = ramp(2.6, 0.6, level.sub(1).abs()).mul(edge(level));
-    color = mix(wall(1.6).mul(0.16), water, edge(level)).add(vec3(0.55, 0.8, 0.85).mul(shine));
-    halo = ramp(1.55, 1, r).mul(0.62);
+    /* водоносный слой это не бассейн, а мокрая порода: рисунок виден насквозь, темнее и синее, на сколах блестит вода */
+    const pores = noise(64, p.mul(vec2(1, 2.6)))
+        .g.mul(0.6)
+        .add(noise(23, p.mul(vec2(1, 1.8))).r.mul(0.4)),
+      flow = noise(150, p.mul(vec2(1, 3)).add(vec2(time.mul(5), 0))).b,
+      soak = ramp(0.32, 0.72, pores);
+    color = mix(vec3(0.004, 0.045, 0.075), vec3(0.01, 0.19, 0.28), soak);
+    const glint = ramp(0.6, 0.74, noise(17, p.mul(vec2(1, 2.4))).b).mul(ramp(0.5, 0.72, flow));
+    color = color.add(vec3(0.42, 0.72, 0.78).mul(glint));
+    body = float(0.76)
+      .add(soak.mul(0.16))
+      .add(glint.mul(0.2))
+      .mul(ramp(1.06, 0.8, r).mul(0.35).add(0.65));
+    outside = vec3(0.006, 0.03, 0.045);
+    halo = ramp(1.5, 0.95, r.add(noise(44).b.sub(0.5).mul(0.5))).mul(0.5);
   } else if (type === 'void') {
     const low = ramp(-0.5, 1, d.y.div(half)),
       rim = ramp(0.86, 0.99, rise).mul(low).mul(0.22);
@@ -58,10 +64,19 @@ const makeSkin = (type: string) => {
       .mul(ramp(1.02, 0.7, dip));
     color = color.add(vec3(0.95, 0.72, 0.48).mul(rim));
   } else {
-    const ore = (
-      texture(art.get(type) ?? art.get('hard')!, p.mul(vec2(1, -1)).div(vec2(256, 128))) as Node
-    ).rgb;
-    /* выступает из стены: верхний левый край ловит солнце, нижний в тени */
+    /* базальт одинаковый везде: и в основании, и плитой среди пластов. Мельче и темнее, чтобы плита читалась */
+    const raw = (
+        type === 'hard'
+          ? wall(2.1).mul(0.62)
+          : (
+              texture(
+                art.get(type) ?? art.get('hard')!,
+                p.mul(vec2(1, -1)).div(vec2(256, 128)),
+              ) as Node
+            ).rgb
+      ) as Node,
+      tint = type === 'hard' ? vec3(0.86, 0.92, 1.08) : vec3(1, 1, 1);
+    const ore: Node = raw.mul(tint);
     const sun = ramp(0.78, 1.02, dip.mul(-1).add(rise).add(0.85)).mul(ramp(0.6, 1, r));
     color = ore.mul(mix(float(0.62), float(1.12), ramp(1, 0.6, r))).add(
       ore
@@ -77,7 +92,7 @@ const makeSkin = (type: string) => {
     outside = mix(outside, ore.mul(0.55), stain.mul(0.8));
     halo = halo.max(stain.mul(0.62));
   }
-  return material(mix(outside, color, inside), mix(halo, float(1), inside).mul(opened()));
+  return material(mix(outside, color, inside), mix(halo, body, inside).mul(opened()));
 };
 const skins = new Map<string, THREE.Material>();
 const skin = (type: string) => {
@@ -125,13 +140,30 @@ export const buildCrack = (
   const { geometry } = ribbon(pts, 26),
     off: Node = attribute('off', 'float'),
     along: Node = attribute('along', 'float');
-  const m = off.add(noise(120).b.sub(0.5).mul(22)).abs(),
-    core = ramp(4.2, 2, m),
-    rim = ramp(17, 7, m.add(noise(26).r.sub(0.5).mul(12)));
+  /* не проволока, а зона дробления: щебень разной ширины, а сама трещина тонкая и местами закрыта */
+  const m = off.add(noise(150).b.sub(0.5).mul(26)).abs(),
+    wide = noise(210).r.mul(9).add(5),
+    zone: Node = wide
+      .sub(m.add(noise(22).g.sub(0.5).mul(9)))
+      .div(6)
+      .add(0.5)
+      .clamp(0, 1),
+    seam = ramp(
+      2.4,
+      0.7,
+      off.add(noise(120).b.sub(0.5).mul(22)).add(noise(34).r.sub(0.5).mul(7)).abs(),
+    ).mul(ramp(0.3, 0.5, noise(75).b).mul(0.6).add(0.4)),
+    shade = ramp(24, 6, m).mul(0.4);
+  const q = positionWorld.xy,
+    chips = (texture(art.get('cave')!, q.mul(vec2(1, -1)).div(vec2(420, 210))) as Node).rgb,
+    rubble = chips.mul(vec3(1.25, 0.98, 0.74));
   const fade = truth ? opened() : ramp(130, 45, along);
   const mesh = new THREE.Mesh(
     geometry,
-    material(mix(vec3(0.045, 0.032, 0.026), vec3(0.004), core), rim.mul(0.72).max(core).mul(fade)),
+    material(
+      mix(mix(vec3(0.012, 0.009, 0.008), rubble, zone), vec3(0.006), seam),
+      zone.mul(0.78).max(shade).max(seam).mul(fade),
+    ),
   );
   mesh.renderOrder = truth ? ORDER.body - 1 : ORDER.rock + 7;
   return mesh;
