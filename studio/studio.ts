@@ -136,7 +136,8 @@ export const go = async (s: Studio, count: number, free = false) => {
       }
       const it = await cycle(s, cur ?? store.begin(s.repo.head()));
       if (it.status !== 'accepted' && it.status !== 'rejected') return;
-      store.set('left', left - 1);
+      /* число могли убавить, пока цикл шёл: ./terra stop --after */
+      store.set('left', Math.min(left, +(store.get('left') ?? 0)) - 1);
       if (it.status === 'accepted' && checkpoint(s)) return;
     }
   } finally {

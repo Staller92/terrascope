@@ -23,6 +23,7 @@ const HELP = `Конвейер Terrascope. Сам критикует, прави
     ./terra run 5             пять циклов, run 100: до ста
     ./terra run 5 --ask       каждую правку подтверждаешь ты
     ./terra stop              остановить, работа сохранится
+    ./terra stop --after      закончить нынешний цикл и остановиться
     ./terra resume            продолжить с того же места
     ./terra wish "озеро шире" сказать директору, чего хочешь
 
@@ -133,6 +134,10 @@ const main = async () => {
     }
     case 'stop':
       if (!busy(store)) return say('Конвейер и так стоит');
+      if (flags.has('--after')) {
+        store.set('left', 1);
+        return say('Закончит нынешний цикл и остановится');
+      }
       stop(home);
       say('Останавливается. Текущий шаг прервётся, сделанное сохранится');
       break;
