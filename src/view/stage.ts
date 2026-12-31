@@ -42,6 +42,8 @@ export interface Stage {
   shake: (v: number) => void;
   /* прожить столько секунд разом: для снимков и проверок. show: нарисовать последний кадр */
   advance: (seconds: number, show?: boolean) => void;
+  /* лупа: квадрат стены шириной wide единиц вокруг точки, заново нарисованный крупно */
+  loupe: (x: number, y: number, wide: number, to: HTMLCanvasElement) => void;
   /* сколько работы у видеокарты в последнем кадре: для замеров */
   stats: () => { calls: number; triangles: number; textures: number };
 }
@@ -119,9 +121,40 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     camera.updateProjectionMatrix();
     for (const f of each) f(dt);
   };
+  let glass: { x: number; y: number; wide: number; to: HTMLCanvasElement } | null = null;
+  /* лишний кадр крупным планом: забираем середину и сразу рисуем обычный поверх, игрок его не видит */
+  const magnify = () => {
+    const { x, y, wide, to } = glass!,
+      { left, right, top, bottom, position } = camera,
+      at = position.clone(),
+      side = Math.min(canvas.width, canvas.height),
+      w = (wide / 2) * (canvas.width / side),
+      h = (wide / 2) * (canvas.height / side);
+    glass = null;
+    position.set(0, 0, at.z);
+    Object.assign(camera, { left: x - w, right: x + w, top: h - y, bottom: -h - y });
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    to.getContext('2d')!.drawImage(
+      canvas,
+      (canvas.width - side) / 2,
+      (canvas.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      to.width,
+      to.height,
+    );
+    position.copy(at);
+    Object.assign(camera, { left, right, top, bottom });
+    camera.updateProjectionMatrix();
+  };
   const frame = (dt: number) => {
     step(dt);
-    if (map.width) renderer.render(scene, camera);
+    if (!map.width) return;
+    if (glass) magnify();
+    renderer.render(scene, camera);
   };
   if (!STILL)
     renderer.setAnimationLoop((t: number) => {
@@ -213,6 +246,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       point({ x, top: calmTop(), z: 1 });
     },
     shake: (v) => (jolt = Math.max(jolt, STILL ? 0 : v)),
+    loupe: (x, y, wide, to) => (glass = { x, y, wide, to }),
     advance(seconds, show = true) {
       for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30);
       if (show) frame(0);

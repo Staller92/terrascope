@@ -78,6 +78,7 @@ export const createSight = (root: HTMLElement, onOrder: () => void) => {
       for (const e of [line, spot]) e.classList.toggle('quiet', v.quiet);
       /* подпись живёт сама по себе: прицел может стоять у края, а кнопка должна быть на экране целиком */
       const by = at ?? v.top;
+      root.dataset.aim = by && by.x < innerWidth / 2 ? 'left' : 'right';
       note.hidden = !by || v.quiet;
       if (by && !v.quiet) {
         deep.textContent = v.deep;
@@ -98,7 +99,7 @@ export const createSight = (root: HTMLElement, onOrder: () => void) => {
         if (innerWidth < 480)
           move(note, {
             x: fit(by.x - w / 2),
-            y: by.y + 28 > low ? Math.max(64, by.y - h - 28) : by.y + 28,
+            y: by.y + 28 > low ? Math.max(48, Math.min(low, by.y - h - 28)) : by.y + 28,
           });
         else {
           const right = by.x + 30 + w < innerWidth - 8;

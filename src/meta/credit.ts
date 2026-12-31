@@ -40,7 +40,11 @@ export const praise = (s: Session, w: World, h: Hole, name: (id: ToolId) => stri
     more = Math.round((h.gain * (1 - h.acc)) / (1 + h.acc) / 10) * 10;
   return [
     first,
-    by.length ? `Подсказали: ${sum(by)}` : 'Без приборов: чистая удача',
+    by.length
+      ? `Подсказали: ${sum(by)}`
+      : s.readings.length
+        ? 'Приборы здесь ничего не слышали: чистая удача'
+        : 'Без приборов: чистая удача',
     h.acc >= 0.85
       ? 'Точно в середину'
       : `${h.acc < 0.4 ? 'Попал с краю' : 'Почти в середину'}. Точнее было бы +${cash(more)}`,

@@ -11,6 +11,7 @@ import { magnet } from '../view/survey/magnet';
 import { seismic } from '../view/survey/seismic';
 import { soil } from '../view/survey/soil';
 import type { Skin } from './skin';
+import { ROCK } from './wall';
 import { BRIEF, LESSON, VERSION } from './words';
 
 export const CINE: Skin = {
@@ -112,6 +113,7 @@ export const CINE: Skin = {
   lesson: LESSON,
   version: VERSION,
   brief: BRIEF,
+  rock: ROCK,
   word: {
     where: 'Где искать',
     what: 'Что искать',

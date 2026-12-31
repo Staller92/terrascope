@@ -102,7 +102,10 @@ export const createPlan = (on: {
       }
       const end = v.aims[v.aims.length - 1];
       label.textContent = v.label;
-      if (end) label.style.transform = `translate(${end.x}px, ${end.y}px)`;
+      if (!end) return;
+      /* у правого края подпись встаёт слева от цели: справа стоят метки глубины */
+      const back = end.x > innerWidth - 160 ? 52 + label.offsetWidth : 0;
+      label.style.transform = `translate(${end.x - back}px, ${end.y}px)`;
     },
   };
 };

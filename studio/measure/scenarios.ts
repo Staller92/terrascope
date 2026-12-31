@@ -166,6 +166,64 @@ export const SCENARIOS: Test[] = [
     },
   },
   {
+    id: 'modes',
+    name: 'После замера снова осмотр, график бесплатный',
+    async run(d) {
+      const p = await d.open(Q, DESK);
+      await survey(p, 'Магнитка', 1200);
+      const mode = () =>
+        p.evaluate(() => document.querySelector<HTMLElement>('#hud')!.dataset.mode);
+      must((await mode()) === 'look', `после замера режим ${await mode()}`);
+      const a = await facts(p),
+        g = (await p.locator('#graph').boundingBox())!;
+      for (const k of [0.2, 0.5, 0.8])
+        await p.mouse.dblclick(g.x + g.width * k, g.y + g.height / 2);
+      await p.mouse.click(500, 330);
+      await run(p, 0.5, true);
+      const b = await facts(p);
+      must(a.money === b.money && b.readings.length === 1, 'нажатие на график стоило денег');
+      must(await p.locator('.look:not([hidden])').count(), 'осмотр породы не открылся');
+      await press(p, 'Гравика');
+      must((await mode()) === 'survey', 'прибор выбран, а режим не разведка');
+      must(!(await p.locator('.look:not([hidden])').count()), 'карточка мешает выбрать место');
+      await p.keyboard.press('Escape');
+      must((await mode()) === 'look', 'Escape не возвращает к осмотру');
+      await p.context().close();
+      return 'осмотр, разведка и обратно, списаний нет';
+    },
+  },
+  {
+    id: 'panel',
+    name: 'Три высоты графиков, при плане скважины они остаются',
+    async run(d) {
+      const p = await d.open(Q, DESK),
+        t = await target(p);
+      for (const m of ['Магнитка', 'Геохимия', 'IP']) await survey(p, m, 1200);
+      const tall = () =>
+          p.evaluate(() => parseInt(document.querySelector<HTMLElement>('.panel')!.style.height)),
+        /* панель едет плавно: спрашиваем, куда она едет */
+        press3 = async (name: string) => {
+          await p.getByRole('button', { name }).click();
+          return tall();
+        };
+      const mid = await tall(),
+        most = await press3('Больше места графикам'),
+        back = await press3('Меньше графиков, больше земли'),
+        least = await press3('Меньше графиков, больше земли');
+      must(most > mid + 40 && back === mid && least < mid - 40, `высоты ${least}, ${mid}, ${most}`);
+      await press3('Больше места графикам');
+      await plan(p, t.x, t.y);
+      const names = await p.locator('.panel .chip').allInnerTexts();
+      for (const m of ['Магнитка', 'Геохимия', 'IP'])
+        must(
+          names.some((n) => n.startsWith(m)),
+          `при плане пропал график: ${m}`,
+        );
+      await p.context().close();
+      return `высоты ${least}, ${mid}, ${most}, при плане все графики на месте`;
+    },
+  },
+  {
     id: 'methods',
     name: 'Семь приборов и деньги',
     async run(d) {

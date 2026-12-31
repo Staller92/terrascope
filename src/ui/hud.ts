@@ -2,17 +2,42 @@
 import type { ToolId } from '../core/types';
 import { skin } from '../skins/skin';
 import { cash } from '../content/scale';
-import { IN_SECTION, type Lane } from './panel/layout';
+import { createGlints } from './glints';
+import { createHandle } from './handle';
+import { createLook } from './look';
+import { IN_SECTION, type Lane, type Size, type Tags } from './panel/layout';
 import { createSight } from './sight';
 
 export type Pick = string;
 /* фраза над кнопками: одной строкой или уроком, где главное крупно, а оговорка тише */
-export type Say = string | { head?: string; text: string; tail?: string };
+export type Say =
+  | string
+  | {
+      head?: string;
+      text: string;
+      tail?: string;
+      /* смета: подпись и число. bad: денег не хватает */
+      facts?: { n: string; v: string; bad?: boolean }[];
+    };
+/* чем игрок занят: рассматривает землю, выбирает место прибору или ведёт скважину */
+export type Mode = 'look' | 'survey' | 'drill';
 export interface HudState {
   money: number;
   message: Say;
-  panel: { lanes: Lane[]; height: number };
-  layers: { id: ToolId; name: string; value: string; on: boolean; active: boolean }[];
+  mode: Mode;
+  /* выбранный прибор: его значок стоит у фразы */
+  tool: ToolId | null;
+  panel: { lanes: Lane[]; tags: Tags[]; height: number };
+  size: Size;
+  /* none: под курсором этим прибором не мерили */
+  layers: {
+    id: ToolId;
+    name: string;
+    value: string;
+    none?: boolean;
+    on: boolean;
+    active: boolean;
+  }[];
   /* приборы стоят по роли: где искать, что искать, на какой глубине */
   groups: {
     title: string;
@@ -23,6 +48,8 @@ export interface HudState {
       pressed: boolean;
       disabled: boolean;
       main?: boolean;
+      /* на какой вопрос отвечает: всплывает под мышью */
+      hint?: string;
     }[];
   }[];
 }
@@ -47,6 +74,9 @@ export const createHud = (
     chest: () => void;
     /* измерить там, где стоит прицел */
     order: () => void;
+    /* высота панели: стрелкой на шаг или ручкой, на сколько точек подняли */
+    size: (d: 1 | -1) => void;
+    pull: (up: number, first: boolean) => void;
   },
 ) => {
   const head = el('header'),
@@ -55,18 +85,23 @@ export const createHud = (
     money = el('b'),
     chest = el('button', 'round chest'),
     sound = el('button', 'round');
-  const message = el('div', 'say'),
+  const say = el('div', 'say'),
+    badge = el('i'),
+    message = el('div'),
     foot = el('footer'),
     panel = el('div', 'panel'),
     labels = el('div', 'labels'),
     legend = el('div', 'legend'),
+    handle = createHandle({ step: on.size, drag: on.pull }),
+    glints = createGlints(),
     graph = el('canvas'),
     tools = el('div'),
     sight = createSight(root, on.order);
   tools.id = 'tools';
   graph.id = 'graph';
   graph.setAttribute('aria-label', 'Показания приборов');
-  message.setAttribute('role', 'status');
+  say.setAttribute('role', 'status');
+  say.append(badge, message);
   const speaker = (mute: boolean) => {
     sound.innerHTML = skin().icon[mute ? 'off' : 'on'];
     sound.setAttribute('aria-label', mute ? 'Включить звук' : 'Выключить звук');
@@ -79,7 +114,7 @@ export const createHud = (
   right.append(money, chest, sound);
   head.append(task, right);
   panel.append(graph, labels);
-  foot.append(panel, tools);
+  foot.append(handle.root, panel, tools);
   const live = el('div', 'live'),
     deep = el('b'),
     rock = el('span'),
@@ -89,7 +124,8 @@ export const createHud = (
   shout.hidden = true;
   live.append(deep, rock);
   live.hidden = core.hidden = true;
-  root.replaceChildren(space, head, ...sight.parts, core, live, shout, message, foot);
+  root.replaceChildren(space, head, glints.root, ...sight.parts, core, live, shout, say, foot);
+  const look = createLook(root);
   let shape = '';
   /* деньги не прыгают, а досчитываются */
   const purse = { now: null as number | null, want: 0, said: '' };
@@ -98,30 +134,68 @@ export const createHud = (
   const speak = (t: Say) => {
     if (t === said) return;
     said = t;
+    say.hidden = !t;
     if (typeof t === 'string') return message.replaceChildren(t);
+    const facts = el('div', 'facts');
+    for (const f of t.facts ?? []) {
+      const q = el('div', f.bad ? 'bad' : '');
+      q.append(el('small', '', f.n), el('strong', '', f.v));
+      facts.append(q);
+    }
     message.replaceChildren(
       ...(t.head ? [el('b', '', t.head)] : []),
-      el('span', '', t.text),
+      ...(t.facts ? [facts] : []),
+      ...(t.text ? [el('span', '', t.text)] : []),
       ...(t.tail ? [el('small', '', t.tail)] : []),
     );
+  };
+  /* значок и цвет у фразы: по ним видно, чем занят игрок */
+  let worn = '';
+  const wear = (s: HudState) => {
+    const key = s.mode + (s.tool ?? '');
+    if (key === worn) return;
+    worn = key;
+    root.dataset.mode = s.mode;
+    badge.innerHTML = skin().icon[s.tool ?? s.mode] ?? '';
+    say.style.setProperty('--tone', s.tool ? skin().tone[s.tool] : '');
   };
   const draw = (s: HudState) => {
     purse.want = s.money;
     if (purse.now === null) purse.now = s.money;
+    wear(s);
     speak(s.message);
     panel.style.height = `${s.panel.height}px`;
+    panel.dataset.size = s.size;
+    foot.classList.toggle('open', !!s.panel.lanes.length);
+    handle.draw({
+      shown: !!s.panel.lanes.length,
+      least: s.size === 'low',
+      most: s.size === 'tall',
+    });
     /* названия дорожек не пересоздаём на каждое движение курсора: иначе по ним не попасть */
-    const next = s.panel.lanes.map((l) => `${l.id}${l.top}`).join() + s.layers.map((l) => l.id);
+    const next =
+      s.panel.lanes.map((l) => `${l.id}${l.top}`).join() +
+      s.panel.tags.map((t) => `${t.top}${t.ids}`) +
+      s.layers.map((l) => l.id);
     if (next !== shape) {
       shape = next;
       chips.clear();
       labels.replaceChildren();
       legend.replaceChildren();
-      const top = (id: string) => s.panel.lanes.find((q) => q.id === id)?.top ?? 0;
+      const rows = s.panel.tags.map((t) => {
+          const row = el('div', 'tags');
+          row.style.top = `${t.top}px`;
+          labels.append(row);
+          return { row, ids: t.ids };
+        }),
+        section = s.panel.lanes.find((q) => q.id === 'section');
       for (const l of s.layers) {
         const button = el('button', 'chip'),
           value = el('em'),
-          inside = IN_SECTION.includes(l.id);
+          inside = IN_SECTION.includes(l.id),
+          home = inside ? section && legend : rows.find((r) => r.ids.includes(l.id))?.row;
+        /* в свёрнутой панели видны не все дорожки */
+        if (!home) continue;
         button.style.setProperty('--tone', skin().tone[l.id]);
         button.append(
           inside ? el('i', `swatch ${l.id}`) : icon(l.id),
@@ -130,20 +204,18 @@ export const createHud = (
         );
         button.onclick = () => on.layer(l.id);
         chips.set(l.id, { button, value });
-        if (inside) legend.append(button);
-        else {
-          button.style.top = `${top(l.id)}px`;
-          labels.append(button);
-        }
+        home.append(button);
       }
       if (legend.childElementCount) {
-        legend.style.top = `${top('section')}px`;
+        legend.style.top = `${section!.top}px`;
         labels.append(legend);
       }
     }
     for (const l of s.layers) {
-      const c = chips.get(l.id)!;
+      const c = chips.get(l.id);
+      if (!c) continue;
       c.value.textContent = l.value;
+      c.value.classList.toggle('none', !!l.none);
       c.button.setAttribute('aria-pressed', String(l.on));
       c.button.classList.toggle('active', l.active);
     }
@@ -158,6 +230,7 @@ export const createHud = (
     b.append(words);
     b.disabled = t.disabled;
     b.setAttribute('aria-pressed', String(t.pressed));
+    if (t.hint) b.title = t.hint;
     b.onclick = () => on.pick(t.id);
     return b;
   };
@@ -178,7 +251,9 @@ export const createHud = (
   return {
     footer: foot,
     task,
-    message,
+    message: say,
+    look,
+    glints,
     chest,
     space,
     core,

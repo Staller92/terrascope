@@ -46,8 +46,8 @@ test('панель растёт вверх под строки, а разрез 
         now = layout(has, 844, 390),
         add = now.height - was.height;
       expect(add).toBe(legend(has, 390).add);
-      if (ids.length === 1) expect(add).toBe(0);
-      expect(add).toBeLessThanOrEqual([0, 0, 24, 44][ids.length]);
+      if (ids.length === 1 && ids[0] !== 'snd') expect(add).toBe(0);
+      expect(add).toBeLessThanOrEqual([0, 10, 28, 46][ids.length]);
       expect(now.lanes.map((l) => [l.id, l.height])).toEqual(
         was.lanes.map((l) => [l.id, l.height]),
       );

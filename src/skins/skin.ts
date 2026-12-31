@@ -6,6 +6,7 @@ import type { Survey } from '../view/survey/kit';
 import type { Sting } from '../ui/drillsound';
 import type { AimLook } from '../view/aim';
 import type { Layer } from '../view/marks';
+import type { RockCard } from './wall';
 import type { Brief, Lesson, Version } from './words';
 
 type PerTool<T> = Partial<Record<ToolId, T>>;
@@ -33,6 +34,8 @@ export interface Skin {
   sign: Record<string, string>;
   /* то же про следы руд в слоях */
   stain: Record<string, string>;
+  /* карточки пород, которые открывает осмотр. Ключ тот же, что у породы в content/rocks.ts */
+  rock: Record<string, RockCard>;
   /* остальные слова на экране */
   word: Record<string, string>;
   icon: Record<string, string>;

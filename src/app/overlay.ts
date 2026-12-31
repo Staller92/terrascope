@@ -3,12 +3,13 @@ import { BASE, ROCKS } from '../content/rocks';
 import { place, say } from '../content/scale';
 import type { Session } from '../core/types';
 import { skin } from '../skins/skin';
+import type { Spot } from '../ui/glints';
 import type { createHud } from '../ui/hud';
 import type { createPanel } from '../ui/panel';
 import type { Lane } from '../ui/panel/layout';
 import type { SightView } from '../ui/sight';
 import type { Show } from '../view/show';
-import type { Stage } from '../view/stage';
+import { STILL, type Stage } from '../view/stage';
 import type { createBoring } from './boring';
 import type { Choice, Cursor } from './state';
 
@@ -22,6 +23,8 @@ export const createOverlay = (d: {
   tool: () => Choice;
   /* что можно заказать там, где стоит прицел */
   order: () => SightView['order'];
+  /* что ещё не рассматривали */
+  spots: () => Spot[];
 }) => {
   const { stage, show, hud, boring } = d;
   /* всё, что пробурено: и закрытые стволы, и тот, что идёт сейчас */
@@ -61,12 +64,14 @@ export const createOverlay = (d: {
             : x - span / 2,
         span: boring.home !== null ? whole : span,
         width: s.W,
-        cursor: live ? null : (hover ?? aim),
+        cursor: live ? boring.bore && { x: boring.bore.tip.x, depth: null } : (hover ?? aim),
         aim: false,
+        live,
         wells: wells(s),
         plan: boring.path(),
         ground: s.ground,
       });
+    hud.glints.draw(!tool && !live && s.state === 'play' && !STILL ? d.spots() : []);
     const at = live ? null : aim,
       words = hud.message.getBoundingClientRect();
     hud.sight.draw({
@@ -75,7 +80,7 @@ export const createOverlay = (d: {
       ghost: live ? null : on(s, hover),
       floor: footer,
       /* подпись с кнопкой не ложится на фразу внизу */
-      limit: words.height > 4 ? words.top : footer,
+      limit: words.height > 4 && innerHeight > 500 ? words.top : footer - 28,
       deep: at && at.depth !== null ? say(at.depth) : '',
       place: at ? place(at.x) : '',
       tone: tool === 'drill' ? 'var(--main)' : tool ? skin().tone[tool] : '#fff',

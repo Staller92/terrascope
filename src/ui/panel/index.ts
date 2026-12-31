@@ -4,11 +4,14 @@ import { METRE } from '../../content/scale';
 import { skin } from '../../skins/skin';
 import { pick } from '../profile';
 import { drawCurve, drawGamma, drawSamples, scaleOf, zeroOf, type Strip } from './lanes';
+import { drawContours } from './contour';
 import type { Lane } from './layout';
 import { DEPTH, drawDepths, drawEchoes, drawHeat } from './section';
+import { hatchLane, hatchSection } from './unseen';
 import { drawWells } from './wells';
 
-const FONT = '500 11.5px system-ui, sans-serif';
+const FONT = '500 11.5px system-ui, sans-serif',
+  DARK = '#0b0d14';
 export interface PanelState {
   readings: Reading[];
   lanes: Lane[];
@@ -22,6 +25,8 @@ export interface PanelState {
   /* место под курсором и глубина, если курсор под землёй. aim: игрок целится буром */
   cursor: { x: number; depth: number | null } | null;
   aim: boolean;
+  /* идёт бурение: вертикаль стоит под долотом, видно, как оно подходит к замеченному месту */
+  live: boolean;
   /* скважины: керн по стволу говорит правду. plan: куда собираемся */
   wells: { pts: number[][]; core: { c: number | string; s0: number; s1: number }[] }[];
   plan: number[][] | null;
@@ -47,11 +52,12 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
       g.span.toFixed(1),
       g.active,
       g.aim,
+      g.live,
       g.cursor?.x,
       g.cursor?.depth,
       [...g.hidden],
       g.readings.map(g.part),
-      g.lanes.map((l) => l.top),
+      g.lanes.map((l) => [l.top, l.height]),
       g.wells.map((w) => w.pts.length),
       g.plan?.length,
       g.plan?.at(-1),
@@ -96,8 +102,17 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
             cx.fillText(`${String((x * METRE) / 1000).replace('.', ',')} км`, X(x), l.top + 13);
         continue;
       }
-      cx.fillStyle = l.id === 'section' ? '#0b0d14' : '#ffffff08';
-      cx.fillRect(0, l.top, W, l.height);
+      /* в свёрнутой панели кривые лежат в одной полосе: фон у неё один */
+      const under = g.lanes.some(
+          (q) => q !== l && q.top === l.top && g.lanes.indexOf(q) < g.lanes.indexOf(l),
+        ),
+        mates = g.lanes.filter((q) => q.top === l.top).map((q) => q.id as string);
+      if (!under) {
+        cx.fillStyle = l.id === 'section' ? DARK : '#ffffff08';
+        cx.fillRect(0, l.top, W, l.height);
+        const here = g.readings.filter((o) => mates.includes(o.id));
+        if (l.id !== 'section') hatchLane(cx, dpr, here, { X, part: g.part, W, ...l });
+      }
       cx.fillStyle = 'rgba(255,236,210,.07)';
       for (const x of marks) cx.fillRect(X(x), l.top, 1, l.height);
       if (l.id === 'soil') for (const o of of('soil')) drawSamples(cx, o, strip('soil'));
@@ -116,6 +131,7 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         const full: [number, number][] = [];
         for (const o of of(l.id)) drawCurve(cx, o, f, scale, zero, full);
         cx.font = FONT;
+        if (mates.length > 1) continue;
         cx.textAlign = 'right';
         cx.fillStyle = 'rgba(255,240,220,.7)';
         cx.fillText(
@@ -139,8 +155,11 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         cx.beginPath();
         cx.rect(0, l.top, W, l.height);
         cx.clip();
+        const deep = g.readings.filter((o) => ['cur', 'ip', 'snd'].includes(o.id));
+        hatchSection(cx, dpr, W, deep, f('cur'), DARK);
         for (const o of of('cur')) drawHeat(cx, o, f('cur'));
         for (const o of of('ip')) drawHeat(cx, o, f('ip'));
+        for (const o of of('ip')) drawContours(cx, o, f('ip'));
         for (const o of of('snd')) drawEchoes(cx, o, f('snd'), g.faults);
         drawWells(cx, g.wells, g.plan, g.ground, f('cur'));
         cx.restore();
@@ -148,15 +167,17 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         drawDepths(cx, W, f('cur'));
       }
     }
-    if (g.cursor) cross(g, X, H);
+    if (g.cursor) cross(g, X);
   };
 
-  function cross(g: PanelState, X: (x: number) => number, H: number) {
+  function cross(g: PanelState, X: (x: number) => number) {
     const c = g.cursor!,
       x = X(c.x),
       done = g.readings.filter((o) => g.part(o) >= 1);
-    cx.fillStyle = 'rgba(255,255,255,.75)';
-    cx.fillRect(x - 0.5, 0, 1, H);
+    cx.fillStyle = g.live ? '#ffc04ad0' : 'rgba(255,255,255,.75)';
+    /* строки подписей вертикаль не перечёркивает */
+    for (const l of g.lanes)
+      if (l.id !== 'axis') cx.fillRect(x - (g.live ? 1 : 0.5), l.top, g.live ? 2 : 1, l.height);
     for (const l of g.lanes) {
       if ((l.id !== 'mag' && l.id !== 'grav') || g.hidden.has(l.id)) continue;
       const q = pick(done, l.id, c.x);

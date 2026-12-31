@@ -1,6 +1,6 @@
 /* общий разрез: место по горизонтали, глубина вниз.
-   ERT закрашивает фон от фиолетового (проводит) до жёлтого (не проводит), IP ложится сверху жаром,
-   сейсмика белыми линиями, разломы пунктиром там, где их пересекла сейсмика */
+   ERT закрашивает фон от фиолетового (проводит) до жёлтого (не проводит), IP ложится сверху линиями заряда
+   (contour.ts) и лёгким жаром между ними, сейсмика белыми линиями, разломы пунктиром там, где их пересекла сейсмика */
 import { DEPTHS, units } from '../../content/depths';
 import { METRE } from '../../content/scale';
 import type { Reading } from '../../core/types';
@@ -78,10 +78,8 @@ const bake = (o: Reading) => {
         p = color(ERT, v);
         a = 0.62 + 0.38 * Math.min(1, Math.abs(v) / 0.4);
       } else {
-        const k = Math.min(1, Math.max(0, (v - 0.09) / 0.42)),
-          line = [0.2, 0.34, 0.48].some((q) => Math.abs(v - q) < 0.008);
-        p = line ? [255, 214, 150] : color(IP, v);
-        a = line ? 0.95 : k ** 0.8 * 0.9;
+        p = color(IP, v);
+        a = Math.min(1, Math.max(0, (v - 0.14) / 0.42)) * 0.42;
       }
       im.data.set([...p, 255 * a * soft], (y * w + x) * 4);
     }
@@ -96,7 +94,8 @@ export interface Frame {
   part: (o: Reading) => number;
   power: number;
 }
-const depthOf = (f: Frame) => (d: number) => f.top + (d / DEPTH) * (f.bottom - f.top);
+export const depthOf = (f: Pick<Frame, 'top' | 'bottom'>) => (d: number) =>
+  f.top + (d / DEPTH) * (f.bottom - f.top);
 
 export const drawHeat = (cx: CanvasRenderingContext2D, o: Reading, f: Frame) => {
   const Y = depthOf(f),

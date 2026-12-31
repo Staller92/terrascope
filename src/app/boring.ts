@@ -11,7 +11,7 @@ import { lesson, praise } from '../meta/credit';
 import { addRelic, addTask, writeJournal, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
 import { drillNoise } from '../ui/drillsound';
-import type { HudState } from '../ui/hud';
+import type { HudState, Say } from '../ui/hud';
 import type { PlanView } from '../ui/plan';
 import type { Show } from '../view/show';
 import type { Stage } from '../view/stage';
@@ -31,7 +31,7 @@ export const createBoring = (d: {
   show: Show;
   journal: Journal;
   session: () => Session;
-  message: (t: string) => void;
+  message: (t: Say) => void;
   /* одно слово на весь экран */
   shout: (t: string) => void;
   draw: () => void;
@@ -77,20 +77,34 @@ export const createBoring = (d: {
         y = top + (f.k === 5 ? BASE : S().regional(f.k + 1, f.x) - top) * f.f;
       return !f.gone && pts.some((p) => Math.abs(p[0] - f.x) <= f.half && Math.abs(p[1] - y) <= 12);
     });
+  const about = (v: number) => `≈ ${cash(v)}`;
   const replan = () => {
     if (phase === 'plan') {
       if (!ownRig) x0 = aims[0].x;
       route = S().survey({ x0, aims });
       const by = finds(route.pts),
-        dep = aims[aims.length - 1].y - S().ground(aims[aims.length - 1].x);
+        dep = aims[aims.length - 1].y - S().ground(aims[aims.length - 1].x),
+        left = S().money - route.cost;
       d.message(
         !route.ok
           ? 'Так круто труба не согнётся: отведи изгиб выше или ближе'
-          : S().money < route.cost
-            ? `Денег хватит не до конца: нужно ≈ ${cash(route.cost)}`
-            : by.length
-              ? `Глубина ${digits(metres(dep))} м. По пути: ${by.map((f) => `${RELICS[f.id].n.toLowerCase()} +${cash(RELICS[f.id].v)}`).join(', ')}`
-              : `Глубина ${digits(metres(dep))} м. Потяни линию, если надо что-то обойти`,
+          : {
+              facts: [
+                { n: 'Глубина', v: `${digits(metres(dep))} м` },
+                { n: 'Бурение', v: about(route.cost) },
+                left < 0
+                  ? { n: 'Не хватает', v: about(-left), bad: true }
+                  : { n: 'Останется', v: about(left) },
+              ],
+              text: by.length
+                ? `По пути: ${by.map((f) => `${RELICS[f.id].n.toLowerCase()} +${cash(RELICS[f.id].v)}`).join(', ')}`
+                : '',
+              tail: by.length
+                ? ''
+                : left < 0
+                  ? 'Денег хватит не до конца'
+                  : 'Потяни линию, если надо что-то обойти',
+            },
       );
     } else if (B) {
       route = B.plan(aims);
@@ -113,7 +127,6 @@ export const createBoring = (d: {
     deeds.set(id, run);
     return { id, name, price, pressed: false, disabled: false, ...o };
   };
-  const about = (v: number) => `≈ ${cash(v)}`;
 
   /* ── развилка ── */
   const go = (next: Point[] | null) => {

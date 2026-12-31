@@ -51,7 +51,7 @@ for (const [size, [width, height]] of Object.entries(SIZES))
         .locator('#tools')
         .getByRole('button', { name: new RegExp(`^${name}`) })
         .click();
-      await page.mouse.click(width / 2, height * 0.45);
+      await page.mouse.click(width / 2, height * 0.3);
       await page.locator('.order:not(:disabled)').click();
     }
     if (scene.drill) {

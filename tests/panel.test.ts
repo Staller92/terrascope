@@ -19,7 +19,7 @@ test('дорожки не налезают друг на друга и поме�
     }
 });
 test('без снимков панели нет, порядок как на картинке автора', () => {
-  expect(layout(new Set(), 900)).toEqual({ lanes: [], height: 0 });
+  expect(layout(new Set(), 900)).toEqual({ lanes: [], tags: [], height: 0 });
   expect(layout(new Set(all), 900).lanes.map((l) => l.id)).toEqual([
     'soil',
     'rad',
