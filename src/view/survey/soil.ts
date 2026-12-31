@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform, uv, vec3 } from 'three/tsl';
 import { material, ORDER, ramp, type Node } from '../art';
-import { add, clamp01, dust, ease, sprite, type Survey } from './kit';
+import { add, clamp01, dust, ease, sizeOf, sprite, type Survey } from './kit';
 
 const SECONDS = 4;
 /* когда на какой точке: этим же пользуются пробы, чтобы выскочить вовремя */
@@ -11,7 +11,7 @@ export const soilStep = (p: number, n: number) => clamp01((p - 0.04) / 0.88) * n
 export const soil: Survey = (s, o) => {
   const group = new THREE.Group(),
     n = o.pts.length,
-    car = sprite('auger', 1.5),
+    car = sprite('auger', sizeOf('soil')),
     puff = dust(60);
   const depth: Node = uniform(0),
     q = uv(),
@@ -43,7 +43,7 @@ export const soil: Survey = (s, o) => {
         dig = Math.sin(clamp01((part - 0.4) / 0.6) * Math.PI),
         g = s.ground(x);
       car.alpha.value = clamp01(p / 0.04) * clamp01((1 - p) / 0.06);
-      car.put(x + 14, g + dig * 1.5, part < 0.4 ? 0.02 * Math.sin(part * 40) : 0);
+      car.put(x, g + dig * 1.5, part < 0.4 ? 0.02 * Math.sin(part * 40) : 0);
       core.position.set(x, -g, 0);
       depth.value = dig;
       core.visible = dig > 0.02;

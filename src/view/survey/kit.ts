@@ -17,7 +17,15 @@ export interface Act {
 export type Survey = (s: Session, o: Reading) => Act;
 
 export type Gear = string;
+/* размер техники один и у наведения, и в работе */
+export const sizeOf = (id: ToolId) => skin().aim[id]?.size ?? 1;
 const art = new Map<string, THREE.Texture>();
+/* у техники с винтами в картинке несколько снимков в ряд, винт на них повёрнут по-разному */
+export const gearTexel = (id: Gear, map: THREE.Texture): Node => {
+  const n = skin().frame[id][4] ?? 1,
+    at = time.mul(26).mod(n).floor();
+  return texture(map, vec2(n > 1 ? uv().x.add(at).div(n) : uv().x, uv().y.oneMinus()));
+};
 const skins = new Map<string, { m: THREE.Material; alpha: Node }>();
 export const loadGear = async () => {
   await Promise.all(
@@ -27,12 +35,12 @@ export const loadGear = async () => {
 const dye = (id: Gear) => {
   if (!skins.has(id)) {
     const alpha: Node = uniform(1),
-      t: Node = texture(art.get(id)!, vec2(uv().x, uv().y.oneMinus()));
+      t = gearTexel(id, art.get(id)!);
     skins.set(id, { m: keep(material(t.rgb, t.a.mul(alpha))), alpha });
   }
   return skins.get(id)!;
 };
-const plane = (id: Gear, size: number) => {
+export const gearPlane = (id: Gear, size: number) => {
   const [w, high, low, cx] = skin().frame[id];
   return new THREE.PlaneGeometry(w * size, (high + low) * size).translate(
     cx * size,
@@ -42,7 +50,7 @@ const plane = (id: Gear, size: number) => {
 };
 export const sprite = (id: Gear, size = 1, order = ORDER.rig) => {
   const { m, alpha } = dye(id),
-    mesh = new THREE.Mesh(plane(id, size), m);
+    mesh = new THREE.Mesh(gearPlane(id, size), m);
   mesh.renderOrder = order;
   return {
     mesh,
@@ -56,7 +64,7 @@ export const sprite = (id: Gear, size = 1, order = ORDER.rig) => {
 /* ряд одинаковых вещей вдоль земли. up задаёт, насколько каждая вылезла и подпрыгнула */
 export const row = (id: Gear, xs: number[], s: Session, size = 1) => {
   const { m, alpha } = dye(id),
-    mesh = new THREE.InstancedMesh(plane(id, size), m, xs.length),
+    mesh = new THREE.InstancedMesh(gearPlane(id, size), m, xs.length),
     t = new THREE.Matrix4();
   mesh.renderOrder = ORDER.rig + 1;
   mesh.frustumCulled = false;
@@ -105,18 +113,30 @@ export const add = (g: THREE.BufferGeometry, m: THREE.Material, order: number) =
   return mesh;
 };
 
-/* винт в полёте: дрожащая полоса */
-let blades: THREE.Material | undefined;
-export const rotor = (r: number) => {
-  blades ??= keep(
-    (() => {
-      const q = uv().sub(0.5).mul(2),
-        body = ramp(1, 0.75, vec2(q.x, q.y).length()),
-        beat = time.mul(90).add(q.x.mul(5)).sin().mul(0.18).add(0.42);
-      return material(vec3(0.82, 0.86, 0.9), body.mul(beat));
-    })(),
-  );
-  return add(new THREE.PlaneGeometry(2 * r, Math.max(4, r * 0.11)), blades, ORDER.rig + 1);
+/* кабель по траве: от одной вещи к другой, между ними провисает */
+export const cable = (s: Session, a: number, b: number, n: number, color: string) => {
+  const p: number[] = [],
+    q: number[] = [],
+    idx: number[] = [],
+    N = n * 10;
+  for (let i = 0; i <= N; i++) {
+    const x = a + ((b - a) * i) / N,
+      y = 7 - 6 * Math.sin(((i % 10) / 10) * Math.PI) ** 0.7 - s.ground(x);
+    p.push(x, y + 1.5, 0, x, y - 1.5, 0);
+    q.push(1, 0);
+    if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i, 2 * i - 1, 2 * i + 1);
+  }
+  const g = new THREE.BufferGeometry(),
+    alpha: Node = uniform(1),
+    v: Node = attribute('v', 'float'),
+    c = new THREE.Color(color);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('v', new THREE.Float32BufferAttribute(q, 1));
+  g.setIndex(idx);
+  return {
+    mesh: add(g, material(vec3(c.r, c.g, c.b).mul(v.mul(0.9).add(0.25)), alpha), ORDER.rig + 1),
+    alpha,
+  };
 };
 
 /* пыль из-под плиты и бурка: born растёт от 0 до 1 */

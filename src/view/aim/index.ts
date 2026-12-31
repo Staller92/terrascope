@@ -1,10 +1,11 @@
 /* наведение: что показать, пока игрок выбирает место, и как это превращается в работающий прибор */
 import * as THREE from 'three/webgpu';
-import { positionWorld, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { positionWorld, uniform, uv, vec3 } from 'three/tsl';
 import type { Session, ToolId } from '../../core/types';
 import { skin } from '../../skins/skin';
 import { keep, material, ORDER, picture, ramp, time, type Node } from '../art';
 import { STILL } from '../stage';
+import { gearPlane, gearTexel } from '../survey/kit';
 import { buildBeam, knob } from './beam';
 
 export type AimKind = 'corridor' | 'points' | 'field' | 'wave';
@@ -41,19 +42,14 @@ export const createAim = () => {
   /* голограмма: силуэт техники цветом прибора, по нему бегут строки развёртки */
   const ghost = async (id: string, look: AimLook) => {
     if (ghosts.has(id)) return;
-    const [w, high, low, cx] = skin().frame[look.gear],
-      show: Node = uniform(0),
+    const show: Node = uniform(0),
       map = await picture(`gear/${look.gear}`),
-      t: Node = texture(map, vec2(uv().x, uv().y.oneMinus())),
+      t = gearTexel(look.gear, map),
       light = t.rgb.dot(vec3(0.35, 0.5, 0.15)),
       scan = positionWorld.y.div(knob.px.mul(3)).sub(time.mul(5)).fract().sub(0.5).abs(),
       bar = ramp(0.1, 0, uv().y.sub(time.mul(0.55).fract()).abs());
     const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w * look.size, (high + low) * look.size).translate(
-        cx * look.size,
-        ((high - low) / 2) * look.size,
-        0,
-      ),
+      gearPlane(look.gear, look.size),
       keep(
         material(
           vec3(knob.tone).mul(light.mul(1.5).add(0.45)).add(bar.mul(0.5)),

@@ -2,15 +2,14 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, uniform, uv, vec3 } from 'three/tsl';
 import { ORDER, ramp, time, type Node } from '../art';
-import { add, clamp01, ease, glow, rotor, sprite, toneOf, valueAt, type Survey } from './kit';
+import { add, clamp01, ease, glow, sizeOf, sprite, toneOf, valueAt, type Survey } from './kit';
 
 const HEIGHT = 96,
-  R = 330,
-  K = 1.7,
-  BLADES = [-44, -30, 0, 30, 44].map((x) => x * K);
+  R = 330;
 
 export const magnet: Survey = (s, o) => {
   const group = new THREE.Group(),
+    K = sizeOf('mag'),
     drone = sprite('drone', K),
     a = Math.max(0, o.x - o.half),
     b = Math.min(s.W, o.x + o.half),
@@ -48,8 +47,7 @@ export const magnet: Survey = (s, o) => {
       ),
       ORDER.field + 3,
     );
-  const blades = BLADES.map(() => rotor(19 * K));
-  group.add(beam, field, drone.mesh, ...blades);
+  group.add(beam, field, drone.mesh);
   const where = (p: number) => a + (b - a) * ease(clamp01((p - 0.06) / 0.88));
   return {
     group,
@@ -64,11 +62,7 @@ export const magnet: Survey = (s, o) => {
         tilt = -0.07 + 0.02 * Math.sin(t * 5);
       drone.alpha.value = out;
       drone.put(x, y, tilt);
-      blades.forEach((m, i) => {
-        m.position.set(x + BLADES[i], -y + 86 * K + BLADES[i] * tilt, 0);
-        m.visible = out > 0.5;
-      });
-      field.position.set(x, -y + 16 * K, 0);
+      field.position.set(x, -y + 17 * K, 0);
       beam.position.set(x, -s.ground(x) - 450, 0);
       alive.value = out;
       pull.value = clamp01(Math.abs(valueAt(o.pts, x)) / top) ** 1.4;

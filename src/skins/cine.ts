@@ -14,17 +14,18 @@ import type { Skin } from './skin';
 
 export const CINE: Skin = {
   art: {},
-  /* как снято в art/blender/gear.py */
+  /* кадр техники, как снято в art/blender/fleet: ширина, выше и ниже земли, сдвиг, сколько снимков винта */
   frame: {
-    drone: [140, 96, 4, 0],
-    heli: [204, 84, 4, 0],
-    truck: [190, 88, 6, 0],
-    gravimeter: [64, 82, 6, 0],
-    auger: [84, 116, 6, 24],
-    station: [104, 48, 6, 8],
-    peg: [14, 32, 20, 0],
-    geophone: [18, 22, 12, 0],
+    drone: [140, 98, 4, 0, 3],
+    heli: [190, 58, 5, -13, 3],
+    truck: [196, 104, 8, 0],
+    gravimeter: [92, 92, 7, 15],
+    auger: [146, 126, 8, -34],
+    station: [158, 74, 8, 2],
+    peg: [20, 26, 14, 0],
+    geophone: [24, 20, 12, 0],
   },
+  rig: { pic: 'rig/crawler', wide: 320, tall: 282, left: 202, low: 14 },
   scene: {
     mag: magnet,
     grav: gravity,
@@ -37,13 +38,13 @@ export const CINE: Skin = {
   trace: TRACES,
   /* четыре типа наведения с картинки автора. Техника ждёт там, откуда начнёт работу */
   aim: {
-    mag: { kind: 'corridor', gear: 'drone', size: 1.7, from: 0, lift: 96, count: 11, reach: 220 },
-    rad: { kind: 'corridor', gear: 'heli', size: 1.5, from: 0, lift: 62, count: 11, reach: 120 },
-    grav: { kind: 'points', gear: 'gravimeter', size: 1.9, from: 0, lift: 0, count: 9, reach: 260 },
+    mag: { kind: 'corridor', gear: 'drone', size: 1.45, from: 0, lift: 96, count: 11, reach: 220 },
+    rad: { kind: 'corridor', gear: 'heli', size: 1.8, from: 0, lift: 62, count: 11, reach: 120 },
+    grav: { kind: 'points', gear: 'gravimeter', size: 1.6, from: 0, lift: 0, count: 9, reach: 260 },
     soil: {
       kind: 'points',
       gear: 'auger',
-      size: 1.5,
+      size: 1.35,
       from: 0,
       lift: 0,
       count: 0,
@@ -53,7 +54,7 @@ export const CINE: Skin = {
     cur: {
       kind: 'field',
       gear: 'station',
-      size: 1.7,
+      size: 1.35,
       from: 0.5,
       lift: 0,
       count: 17,
@@ -62,7 +63,7 @@ export const CINE: Skin = {
     ip: {
       kind: 'field',
       gear: 'station',
-      size: 1.7,
+      size: 1.35,
       from: 0.5,
       lift: 0,
       count: 17,
@@ -71,7 +72,7 @@ export const CINE: Skin = {
     snd: {
       kind: 'wave',
       gear: 'truck',
-      size: 1.5,
+      size: 1.6,
       from: 0.5,
       lift: 0,
       count: 13,

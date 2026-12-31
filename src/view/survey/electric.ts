@@ -7,11 +7,13 @@ import type { Reading, Session } from '../../core/types';
 import { noise, ORDER, ramp, time, type Node } from '../art';
 import {
   add,
+  cable,
   clamp01,
   down,
   glow,
   pop,
   row,
+  sizeOf,
   slab,
   spread,
   sprite,
@@ -27,7 +29,8 @@ const rig = (s: Session, o: Reading, tone: Node, seconds: number, charge: boolea
     b = Math.min(s.W - 20, o.x + o.half),
     deep = (o.ny - 1) * o.st,
     pegs = row('peg', spread(a, b, PEGS), s, 1.8),
-    box = sprite('station', 1.7);
+    box = sprite('station', sizeOf(o.id)),
+    wire = cable(s, a, b, PEGS - 1, '#d9651a');
   const front: Node = uniform(0),
     power: Node = uniform(0),
     flash: Node = uniform(0),
@@ -64,6 +67,7 @@ const rig = (s: Session, o: Reading, tone: Node, seconds: number, charge: boolea
       glow(mix(tone, vec3(1), light.mul(0.28).clamp(0, 0.7)), body.mul(power)),
       ORDER.well + 2,
     ),
+    wire.mesh,
     box.mesh,
     pegs.mesh,
   );
@@ -81,6 +85,7 @@ const rig = (s: Session, o: Reading, tone: Node, seconds: number, charge: boolea
         return { lift: (1 - Math.min(1, t * 1.4)) * 70, grow: t > 0 ? pop(t) : 0.001 };
       });
       pegs.alpha.value = away;
+      wire.alpha.value = clamp01((plant - 0.7) / 0.3) * away;
       box.alpha.value = clamp01(p / 0.06) * away;
       box.put(o.x + (b - a) / PEGS / 2, s.ground(o.x) - 1);
       front.value = charge ? deep : deep * clamp01(live);

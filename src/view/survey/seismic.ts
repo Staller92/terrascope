@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, uniform, vec3 } from 'three/tsl';
 import { ORDER, ramp, time, type Node } from '../art';
-import { add, clamp01, dust, glow, row, slab, spread, sprite, type Survey } from './kit';
+import { add, clamp01, dust, glow, row, sizeOf, slab, spread, sprite, type Survey } from './kit';
 
 const SPEED = 1380; /* сколько метров проходит волна за всю сцену */
 const DEEP = 1000,
@@ -12,7 +12,7 @@ const waveAt = (p: number) => Math.max(0, (p - HITS[0]) / 0.86) * SPEED;
 
 export const seismic: Survey = (s, o) => {
   const group = new THREE.Group(),
-    truck = sprite('truck', 1.5),
+    truck = sprite('truck', sizeOf('snd')),
     puff = dust(130),
     ear = spread(Math.max(20, o.a + 20), Math.min(s.W - 20, o.b - 20), 13).filter(
       (x) => Math.abs(x - o.x) > 140,

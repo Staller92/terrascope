@@ -3,16 +3,16 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, mix, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Hole } from '../core/types';
 import { edge, material, noise, ORDER, picture, time, type Node, ramp } from './art';
+import { skin } from '../skins/skin';
 import { ribbon } from './ribbon';
 
-/* как снято в art/blender/rig.py: метры кадра, устье и земля в нём */
-const RIG = { wide: 440, tall: 360, left: 240, low: 24 };
 let rigArt: THREE.Texture;
 export const loadRig = async () => {
-  rigArt = await picture('rig/rig');
+  rigArt = await picture(skin().rig.pic);
 };
 export const buildRig = (x: number, ground: number) => {
-  const t: Node = texture(rigArt, vec2(uv().x, uv().y.oneMinus()));
+  const RIG = skin().rig,
+    t: Node = texture(rigArt, vec2(uv().x, uv().y.oneMinus()));
   const m = new THREE.Mesh(new THREE.PlaneGeometry(RIG.wide, RIG.tall), material(t.rgb, t.a));
   m.position.set(x + RIG.wide / 2 - RIG.left, -ground + RIG.tall / 2 - RIG.low, 0);
   m.renderOrder = ORDER.rig;

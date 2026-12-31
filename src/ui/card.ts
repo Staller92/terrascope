@@ -24,6 +24,9 @@ export interface Verdict {
   facts: string[];
   relics: RelicId[];
   xp: number;
+  /* где встать, чтобы не закрыть буровую и руду */
+  left: boolean;
+  low: boolean;
 }
 export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Journal) => {
   const relic = el('div', 'card relic'),
@@ -82,6 +85,8 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
       verdict.hidden = !v;
       if (!v) return;
       verdict.classList.toggle('lost', !v.won);
+      verdict.classList.toggle('left', v.left);
+      verdict.classList.toggle('low', v.low);
       const facts = el('ul');
       for (const f of v.facts) facts.append(el('li', '', f));
       const finds = el('div', 'finds');

@@ -2,7 +2,19 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mix, uniform, vec3 } from 'three/tsl';
 import { ORDER, ramp, time, type Node } from '../art';
-import { add, clamp01, ease, glow, pop, spread, sprite, toneOf, valueAt, type Survey } from './kit';
+import {
+  add,
+  clamp01,
+  ease,
+  glow,
+  pop,
+  sizeOf,
+  spread,
+  sprite,
+  toneOf,
+  type Survey,
+  valueAt,
+} from './kit';
 
 const STOPS = 9;
 
@@ -13,7 +25,7 @@ export const gravity: Survey = (s, o) => {
     xs = spread(a, b, STOPS),
     top = Math.max(0.16, ...o.pts.map((p: number[]) => Math.abs(p[1]))),
     pull = xs.map((x) => valueAt(o.pts, x) / top);
-  const tool = sprite('gravimeter', 1.9);
+  const tool = sprite('gravimeter', sizeOf('grav'));
   /* по столбу стрелок на точку: длина и направление из кривой */
   const p: number[] = [],
     local: number[] = [],

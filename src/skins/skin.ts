@@ -12,7 +12,9 @@ export interface Skin {
   /* какую картинку взять вместо основной: 'gear/drone' → 'mods/ocean/submarine' */
   art: Record<string, string>;
   /* кадр картинки техники в метрах карты: ширина, выше земли, ниже земли, сдвиг середины */
-  frame: Record<string, readonly [number, number, number, number]>;
+  frame: Record<string, readonly [number, number, number, number, number?]>;
+  /* буровая: картинка, размер кадра на карте, где в нём устье и земля */
+  rig: { pic: string; wide: number; tall: number; left: number; low: number };
   /* как прибор наводится на место: рисунок и голограмма техники */
   aim: PerTool<AimLook>;
   /* как прибор работает на экране. Сцена получает только показание */

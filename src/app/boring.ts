@@ -40,6 +40,8 @@ export const createBoring = (d: {
     facts: string[];
     relics: RelicId[];
     xp: number;
+    left: boolean;
+    low: boolean;
   }) => void;
 }) => {
   const { stage, show } = d;
@@ -331,9 +333,17 @@ export const createBoring = (d: {
       ],
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp,
+      ...place(x, y),
     });
     d.draw();
   };
+  /* карточка итога встаёт туда, где не закроет ни буровую, ни руду */
+  const place = (x: number, y: number) => ({
+    left: stage.toScreen(x, 0).x > innerWidth / 2,
+    low:
+      stage.toScreen(x, y).y <
+      (document.querySelector('footer')?.getBoundingClientRect().top ?? innerHeight) - 165,
+  });
   const finish = async () => {
     const b = B!,
       s = S();
@@ -364,6 +374,7 @@ export const createBoring = (d: {
       facts: ['Деньги кончились', 'Посмотри, где она лежала на самом деле'],
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp: 0,
+      ...place(at, world?.target.y ?? 0),
     });
     d.draw();
   };
