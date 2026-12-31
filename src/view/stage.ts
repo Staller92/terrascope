@@ -38,8 +38,10 @@ export interface Stage {
   rest: (x: number) => void;
   /* толчок камеры, сила в точках экрана */
   shake: (v: number) => void;
-  /* прожить столько секунд без показа: для снимков и проверок */
-  advance: (seconds: number) => void;
+  /* прожить столько секунд разом: для снимков и проверок. show: нарисовать последний кадр */
+  advance: (seconds: number, show?: boolean) => void;
+  /* сколько работы у видеокарты в последнем кадре: для замеров */
+  stats: () => { calls: number; triangles: number; textures: number };
 }
 
 export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => {
@@ -201,9 +203,14 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       point({ x, top: SKY, z: 1 });
     },
     shake: (v) => (jolt = Math.max(jolt, STILL ? 0 : v)),
-    advance(seconds) {
+    advance(seconds, show = true) {
       for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30);
-      frame(0);
+      if (show) frame(0);
     },
+    stats: () => ({
+      calls: renderer.info.render.drawCalls,
+      triangles: renderer.info.render.triangles,
+      textures: renderer.info.memory.textures,
+    }),
   };
 };

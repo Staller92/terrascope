@@ -4,7 +4,7 @@
 ```
 Мы делаем Terrascope, игру о геологической разведке для Steam. Репозиторий подготовлен.
 
-Сначала прочитай CLAUDE.md, docs/vision.md, docs/style.md и docs/roadmap.md. Запусти npm install и npm run check, всё должно быть зелёным.
+Сначала прочитай CLAUDE.md, memory/GAME_DESIGN.md, memory/ART_DIRECTION.md и docs/roadmap.md. Запусти npm install и npm run check, всё должно быть зелёным.
 
 Сейчас этап 1: найти вид игры. Правила, приборы и баланс закрыты замком, их не трогай.
 

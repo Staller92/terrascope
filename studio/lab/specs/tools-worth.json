@@ -1,0 +1,24 @@
+{
+  "name": "tools-worth",
+  "question": "Какие помехи и цены делают сопоставление приборов нужнее и возвращают пользу ERT",
+  "knobs": [
+    { "key": "map.decoys", "min": 1, "max": 4, "step": 1 },
+    { "key": "tool.noise", "min": 0.5, "max": 1.6, "step": 0.1 },
+    { "key": "tool.price", "min": 0.7, "max": 1.4, "step": 0.1 }
+  ],
+  "goals": [
+    { "name": "геолог", "value": "Expert.win", "aim": [0.72, 0.86], "scale": 0.25 },
+    { "name": "польза ERT", "value": "Expert.win - Expert без cur.win", "aim": "up", "scale": 0.1 },
+    {
+      "name": "мысль против скупки",
+      "value": "Expert.win - Explorer.win",
+      "aim": "up",
+      "scale": 0.6
+    }
+  ],
+  "ban": ["cur"],
+  "way": "evolve",
+  "tries": 24,
+  "maps": 14,
+  "seed": 1
+}

@@ -8,7 +8,7 @@ import { filesOf, printOf, readLocks, ROOT, writeLocks } from './locks-lib.mjs';
 const [cmd, id, words, ...globs] = process.argv.slice(2);
 const day = new Date().toISOString().slice(0, 10);
 const locks = readLocks();
-const note = (t) => appendFileSync(resolve(ROOT, 'docs/decisions.md'), `\n- ${day}. ${t}`);
+const note = (t) => appendFileSync(resolve(ROOT, 'memory/DECISIONS.md'), `\n- ${day}. ${t}`);
 const stop = (t) => {
   console.error(t);
   process.exit(1);

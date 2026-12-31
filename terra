@@ -1,0 +1,3 @@
+#!/bin/sh
+# конвейер Terrascope: ./terra help
+exec node --no-warnings "$(dirname "$0")/studio/cli.ts" "$@"

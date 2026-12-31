@@ -1,0 +1,108 @@
+{
+  "home": "../terrascope-studio",
+  "money": {
+    "perIteration": 12,
+    "perCall": { "developer": 6, "director": 1.5, "judge": 1, "reviewer": 1.5, "default": 1.2 }
+  },
+  "tokensPerIteration": 6000000,
+  "minutes": { "developer": 45, "default": 15, "iteration": 180 },
+  "turns": { "developer": 120, "default": 30 },
+  "models": {
+    "default": "sonnet",
+    "developer": "opus",
+    "director": "opus",
+    "art": "opus",
+    "judge": "opus",
+    "reviewer": "opus"
+  },
+  "effort": { "default": "medium", "developer": "high", "director": "high" },
+  "settingSources": "project",
+  "tries": { "task": 2, "approach": 2, "emptyRow": 4 },
+  "approval": "important",
+  "askAuthor": [
+    "concept",
+    "engine",
+    "ui-major",
+    "art-direction",
+    "removal",
+    "protected",
+    "spend",
+    "irreversible"
+  ],
+  "checkpointEvery": 5,
+  "maxIterations": 100,
+  "critics": ["newcomer", "design", "art", "geology", "ux"],
+  "seeds": {
+    "work": [12, 3, 21, 40],
+    "ores": ["copper", "gold", "iron", "oil"],
+    "controlCount": 4
+  },
+  "players": {
+    "maps": 60,
+    "geoMin": 0.7,
+    "geoMax": 0.92,
+    "randomMax": 0.35,
+    "gapMin": 0.35,
+    "drift": 0.05
+  },
+  "limits": {
+    "lines": 700,
+    "files": 30,
+    "drawCalls": 1.25,
+    "triangles": 1.3,
+    "weight": 1.15,
+    "weightMb": 40,
+    "slower": 1.3,
+    "shotNoise": 0.002,
+    "shotChanged": 0.004
+  },
+  "weights": {
+    "landscape": 18,
+    "realism": 12,
+    "play": 20,
+    "geology": 10,
+    "thrill": 10,
+    "style": 8,
+    "phone": 8,
+    "science": 6,
+    "speed": 8
+  },
+  "protected": [
+    "locks.json",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    "terra",
+    "CLAUDE.md",
+    ".claude/**",
+    ".github/**",
+    "studio/**",
+    "tools/**",
+    "memory/**",
+    "research/**",
+    "art/refs/**",
+    "shots/**",
+    "prototype/**",
+    "tests/golden-core.json",
+    "src/agents/**",
+    "src/lab/**"
+  ],
+  "stages": [
+    {
+      "to": 10,
+      "name": "Устойчивость",
+      "about": "проверки, скорость, повторяемость, мелкие поломки"
+    },
+    { "to": 30, "name": "Красота долины", "about": "рельеф, вода, материалы, свет, породы" },
+    {
+      "to": 45,
+      "name": "Геологическая загадка",
+      "about": "приметы, ложные цели, разнообразие карт"
+    },
+    { "to": 60, "name": "Приборы", "about": "техника, анимации съёмки, разрез" },
+    { "to": 75, "name": "Азарт", "about": "баланс, экономика, риск, бурение, награды" },
+    { "to": 90, "name": "Телефон и скорость", "about": "касания, размеры, вес, кадры в секунду" },
+    { "to": 100, "name": "Полировка", "about": "звук, атмосфера, последние дефекты" }
+  ]
+}
