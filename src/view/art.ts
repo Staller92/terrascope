@@ -83,6 +83,8 @@ export const quiet: Node = uniform(0);
 export const night: Node = uniform(0);
 /* живой свет у бура: место и сила */
 export const lamp = { at: uniform(new THREE.Vector2()) as Node, power: uniform(0) as Node };
+/* фонарь прицела: куда смотрит игрок, там порода чуть светлее. Показывает только то, что и так видно */
+export const torch = { at: uniform(new THREE.Vector2()) as Node, power: uniform(0) as Node };
 /* земля раскрывается кругом от находки */
 export const opening = { at: uniform(new THREE.Vector2()) as Node, r: uniform(0) as Node };
 export const opened = (): Node =>

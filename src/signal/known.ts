@@ -1,6 +1,6 @@
-/* ═══ ЧТО УЖЕ ВИДНО ПОД ЗЕМЛЁЙ ═══ слово автора: глубокие слои скрыты до сейсмики.
-   Одна сетка на всех: по ней и экран снимает дымку, и робот узнаёт глубину слоя.
-   Проявляют землю сейсмика (во всю глубину, шириной со съёмку) и бур (вокруг себя).
+/* ═══ ЧТО ИЗВЕСТНО О СЛОЯХ ═══ слово автора: слои земли видны сразу. Но видна карта района, а не точный разрез:
+   глубже 250 м линии ровные и приблизительные, куполов и сдвигов на них нет.
+   Уточняют их сейсмика (во всю глубину, шириной со съёмку) и бур (вокруг себя). Экран и робот знают одно и то же.
    Слой лежит там, где его услышали: линии на графике и порода на экране говорят об одной глубине */
 import { DEPTHS, units } from '../content/depths';
 import { bookMap, FOLD } from '../core/region';
@@ -34,7 +34,9 @@ const FEATHER = 105,
   /* обрыв линии короче этого сшиваем напрямую. Если слой не слышен дальше, он гнётся вместе с нижним */
   TEAR = 90,
   FAR = 200,
-  GAP = 6;
+  GAP = 6,
+  /* на сколько вокруг измеренного геолог продолжает слой по догадке */
+  GUESS = 420;
 const soft = (t: number) => {
   const q = Math.min(1, Math.max(0, t));
   return q * q * (3 - 2 * q);
@@ -54,6 +56,51 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
       i = Math.floor(u);
     return exact(k, x) + bend[k][i] * (1 - u + i) + bend[k][i + 1] * (u - i);
   };
+  /* слои целиком: где смотрели, там измеренное, дальше догадка. Считаем раз на каждое новое знание */
+  const fit = Array.from({ length: 6 }, () => new Float64Array(n));
+  let rev = 0,
+    fresh = -1;
+  const refit = () => {
+    fresh = rev;
+    const off = new Float64Array(n),
+      know = new Uint8Array(n);
+    const sure = Array.from({ length: 6 }, () => new Uint8Array(n));
+    for (let q = 1; q < 6; q++) {
+      for (let i = 0; i < n; i++) {
+        const x = Math.min(s.W, i * STEP),
+          y = shape(q, x);
+        know[i] = +(exact(q, x) - s.ground(x) <= EYE || k.at(x, y) > SEEN);
+        off[i] = y - book(q, x);
+      }
+      sure[q].set(know);
+      /* за краем съёмки слой не обрывается ступенькой: геолог продолжает его, и поправка плавно сходит на нет */
+      let near = -1;
+      const left = Array.from({ length: n }, (_, i) => (know[i] ? (near = i) : near));
+      near = -1;
+      for (let i = n - 1; i >= 0; i--) {
+        if (know[i]) near = i;
+        const x = Math.min(s.W, i * STEP);
+        let sum = 0,
+          all = 0;
+        for (const j of [left[i], near])
+          if (j >= 0) {
+            const w = soft(1 - (Math.abs(i - j) * STEP) / GUESS);
+            sum += off[j] * w;
+            all += w;
+          }
+        fit[q][i] = book(q, x) + (know[i] ? off[i] : sum / Math.max(1, all));
+      }
+    }
+    /* догадка не спорит с тем, что видели: она всегда между проверенными соседями */
+    for (let i = 0; i < n; i++) {
+      const g = s.ground(Math.min(s.W, i * STEP));
+      fit[0][i] = g;
+      for (let q = 1; q < 6; q++)
+        if (!sure[q][i]) fit[q][i] = Math.max(fit[q][i], g + EYE + GAP * q, fit[q - 1][i] + GAP);
+      for (let q = 4; q > 0; q--)
+        if (!sure[q][i]) fit[q][i] = Math.min(fit[q][i], fit[q + 1][i] - GAP);
+    }
+  };
   const k: Known = {
     nx: NX,
     ny: NY,
@@ -72,18 +119,10 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
       return (c(0, 0) * (1 - a) + c(1, 0) * a) * (1 - b) + (c(0, 1) * (1 - a) + c(1, 1) * a) * b;
     },
     column(x) {
-      const g = s.ground(x),
-        y = [g, 0, 0, 0, 0, 0],
-        sure = [true];
-      for (let q = 1; q < 6; q++) {
-        y[q] = shape(q, x);
-        sure[q] = exact(q, x) - g <= EYE || k.at(x, y[q]) > SEEN;
-      }
-      /* догадка не спорит с тем, что видели: она всегда между проверенными соседями */
-      for (let q = 1; q < 6; q++)
-        if (!sure[q]) y[q] = Math.max(book(q, x), g + EYE + GAP * q, y[q - 1] + GAP);
-      for (let q = 4; q > 0; q--) if (!sure[q]) y[q] = Math.min(y[q], y[q + 1] - GAP);
-      return y;
+      if (fresh !== rev) refit();
+      const u = Math.min(n - 1.001, Math.max(0, x / STEP)),
+        i = Math.floor(u);
+      return fit.map((l, q) => (q ? l[i] + (l[i + 1] - l[i]) * (u - i) : s.ground(x)));
     },
   };
   const put = (n: number, v: number) => {
@@ -142,6 +181,7 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
           for (let j = 0; j < NY; j++)
             any = put(j * NX + i, soft((side - (TAPER * j) / NY) / FEATHER)) || any;
       }
+      rev++;
       if (any) k.turn++;
     },
     /* бур прошёл отрезок: вокруг него порода известна, и слои лежат там, где он их встретил */
@@ -160,7 +200,10 @@ export const createKnown = (s: Session, exact: Layers, book: Layers) => {
             any =
               put(j * NX + i, soft((1 - Math.hypot(i * dx - px, j * dy - d) / LAMP) * 1.7)) || any;
       });
-      if (any) k.turn++;
+      if (any) {
+        rev++;
+        k.turn++;
+      }
     },
   };
 };
@@ -176,7 +219,7 @@ const cored = (pts: number[][], core: Bore['core']) => {
   });
 };
 
-/* сессия, в которой глубина слоя это знание, а не данность. До сейсмики и бура `regional` отвечает по учебнику */
+/* сессия, в которой глубина слоя это знание, а не данность. До сейсмики и бура `regional` отвечает по карте района */
 export const hideDepth = (s: Session): Session => {
   const exact = s.regional,
     book = bookMap(s),

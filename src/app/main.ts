@@ -3,7 +3,9 @@
 import { cloneConfig } from '../core/config';
 import { createSession } from '../core/session';
 import type { OreId, Session, ToolId } from '../core/types';
+import { place, say } from '../content/scale';
 import { FIRST_TASKS } from '../content/tasks';
+import { BASE, ROCKS } from '../content/rocks';
 import { TOOLS } from '../content/tools';
 import { listenTo } from '../signal/signal';
 import { choose } from '../skins';
@@ -56,7 +58,13 @@ const state = () =>
     rig: boring.phase === 'off' ? null : boring.groups(),
   });
 const lanes = () => layout(lanesOf(session, boring.phase !== 'off'), innerHeight, innerWidth).lanes;
+/* развязка: прицел больше не заслоняет находку, пока игрок сам не поведёт курсором */
+let over = false;
 const draw = () => {
+  if (session.state !== 'play' && !over) {
+    over = true;
+    cursor = null;
+  }
   hud.draw(state());
   stage.render();
 };
@@ -80,8 +88,10 @@ const start = () => {
     }),
   );
   tool = null;
-  cursor = null;
-  message = 'Выбери прибор и нажми на землю';
+  over = false;
+  /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
+  cursor = { x: session.W / 2, depth: 260 };
+  message = 'Рассмотри слои: нажми на след или окаменелость';
   boring.begin();
   cards.verdict(null);
   show.begin(session);
@@ -91,14 +101,12 @@ const start = () => {
   stage.render();
 };
 
-const point = (x: number | null, depth: number | null = null) => {
-  cursor =
-    x === null
-      ? null
-      : {
-          x: Math.min(session.W, Math.max(0, x)),
-          depth: depth !== null && depth > 0 && depth < session.D ? depth : null,
-        };
+/* прицел стоит там, где его оставили: увёл мышь или поднял палец, он не пропадает */
+const point = (x: number, depth: number | null = null) => {
+  cursor = {
+    x: Math.min(session.W, Math.max(0, x)),
+    depth: depth !== null && depth > 0 && depth < session.D ? depth : null,
+  };
   hud.peek(state());
   aim();
   stage.render();
@@ -136,7 +144,6 @@ const hud = createHud(root, {
     tool = tool === id ? null : (id as Choice);
     if (tool === 'drill') {
       show.hurry();
-      cursor = null;
       boring.plan(true);
     }
     message = !tool
@@ -186,19 +193,31 @@ const plan = createPlan({
 });
 root.prepend(plan.root);
 const panel = createPanel(hud.graph);
-/* пока камера внизу, разрез не приближается вместе с ней: по нему видно, где ты */
-const WINDOW = 1700;
 /* всё, что пробурено: и закрытые стволы, и тот, что идёт сейчас */
 const wells = () => [
   ...session.holes.flatMap((h) => [...(h.branches ?? []), h]),
   ...(boring.bore ? [...boring.bore.branches, boring.bore] : []),
 ];
+const named = (c: number[] | null) =>
+  (c ?? []).slice(1).map((top, i) => {
+    const low = c![i + 2] ?? top + BASE;
+    return { name: ROCKS[i + 1].n, y: stage.toScreen(0, (top + low) / 2).y };
+  });
 /* панель, курсор и метки глубины едут вместе с камерой */
 stage.onFrame((dt) => {
   if (!session) return;
   const span = stage.span(),
     x = stage.center(),
+    /* пока камера внизу, разрез не приближается вместе с ней: по нему видно, где ты */
+    whole = Math.min(session.W, Math.max(1200, stage.full())),
     floor = hud.footer.getBoundingClientRect().top;
+  /* карту увели пальцем: прицел остаётся на экране */
+  if (cursor && !boring.live && !show.working()) {
+    const edge = Math.min(span / 2, 36 * (span / innerWidth)),
+      to = Math.min(x + span / 2 - edge, Math.max(x - span / 2 + edge, cursor.x));
+    if (Math.abs(to - cursor.x) > 1) point(to, cursor.depth);
+  }
+  show.look(cursor && !boring.live && session.state === 'play' ? cursor : null);
   if (session.readings.length)
     panel({
       readings: session.readings,
@@ -207,10 +226,13 @@ stage.onFrame((dt) => {
       hidden: show.hidden,
       active: tool === 'drill' ? null : tool,
       faults: session.cracks,
-      left: boring.home !== null ? boring.home - WINDOW / 2 : x - span / 2,
-      span: boring.home !== null ? WINDOW : span,
+      left:
+        boring.home !== null
+          ? Math.min(session.W - whole, Math.max(0, boring.home - whole / 2))
+          : x - span / 2,
+      span: boring.home !== null ? whole : span,
       width: session.W,
-      cursor,
+      cursor: boring.live ? null : cursor,
       aim: false,
       wells: wells(),
       plan: boring.path(),
@@ -219,13 +241,26 @@ stage.onFrame((dt) => {
   plan.draw(boring.view());
   hud.tick(dt, boring.live ? boring.status() : null);
   if (boring.bore) core(boring.bore, skin().spark[session.mineral]);
-  const at = cursor && session.readings.length && !boring.live ? cursor : null,
+  const at = cursor && !boring.live ? cursor : null,
     top = at ? session.ground(at.x) : 0;
   hud.overlay(
     at && stage.toScreen(at.x, top),
     at && at.depth !== null ? stage.toScreen(at.x, top + at.depth) : null,
     floor,
     (d) => stage.toScreen(x + span / 2, session.ground(Math.min(session.W, x + span / 2)) + d).y,
+    /* имена слоёв слева: по ним учатся читать разрез */
+    boring.live || session.state !== 'play'
+      ? []
+      : named(
+          show.column(Math.min(session.W, Math.max(0, x - span / 2 + (70 * span) / innerWidth))),
+        ),
+    at && {
+      deep: at.depth === null ? '' : say(at.depth),
+      place: place(at.x),
+      tone: tool === 'drill' ? 'var(--main)' : tool ? skin().tone[tool] : '#fff',
+      /* у плана скважины своя подпись */
+      quiet: boring.phase === 'plan' && !!boring.path(),
+    },
   );
 });
 
@@ -257,12 +292,21 @@ const under = (px: number, py: number) => {
   const p = stage.toWorld(px, py);
   return { x: p.x, depth: p.y - session.ground(Math.min(session.W, Math.max(0, p.x))) };
 };
+/* что игрок рассматривает в стене: след руды или окаменелость */
+const clue = (x: number, depth: number) => {
+  const c = depth > 0 && x > 0 && x < session.W ? show.clue(x, session.ground(x) + depth) : null;
+  if (!c) return '';
+  if (c.trace) return skin().stain[c.trace] ?? '';
+  const r = c.fossil!.relic;
+  return r ? `${r.n}. ${r.story}` : (skin().fossil[c.fossil!.id] ?? '');
+};
 listen(canvas, stage, {
   hold: (v) => boring.boost(v),
   hover(at) {
-    if (!at) return point(null);
+    if (!at) return;
     const p = under(at.x, at.y);
-    canvas.style.cursor = !tool && !boring.live && signAt(session, p.x, p.depth) ? 'help' : '';
+    canvas.style.cursor =
+      !tool && !boring.live && (signAt(session, p.x, p.depth) || clue(p.x, p.depth)) ? 'help' : '';
     point(p.x, p.depth);
   },
   tap(px, py) {
@@ -270,8 +314,10 @@ listen(canvas, stage, {
     point(p.x, p.depth);
     /* прибор не выбран: игрок просто рассматривает землю */
     const sign = !tool && boring.phase === 'off' && signAt(session, p.x, p.depth);
-    if (sign) {
-      message = skin().sign[sign] ?? message;
+    const words =
+      (sign && skin().sign[sign]) || (!tool && boring.phase === 'off' && clue(p.x, p.depth));
+    if (words) {
+      message = words;
       return draw();
     }
     act(p.x, p.depth);

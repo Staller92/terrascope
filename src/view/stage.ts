@@ -2,7 +2,7 @@
    ?still в адресе останавливает движение: так снимаются образцы */
 import * as THREE from 'three/webgpu';
 import { quiet, time } from './art';
-import { keepInside, SKY, viewOf, ZOOM, zoomAt, type Eye, type View } from './frame';
+import { keepInside, restTop, SKY, viewOf, ZOOM, zoomAt, type Eye, type View } from './frame';
 
 const query = new URLSearchParams(location.search);
 export const STILL = query.has('still');
@@ -23,6 +23,8 @@ export interface Stage {
   home: () => void;
   drag: (px: number, py: number) => void;
   zoom: (k: number, px: number, py: number) => void;
+  /* сколько метров по ширине видно без приближения */
+  full: () => number;
   center: () => number;
   span: () => number;
   /* сколько метров по ширине будет видно, когда камера доедет */
@@ -67,6 +69,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     back: Eye | null = null,
     chase: { x: number; y: number; tall: number; at: number } | null = null,
     jolt = 0,
+    own = false /* игрок сам сдвинул или приблизил карту */,
     pace = 9;
   const each: ((dt: number) => void)[] = [],
     tweens = new Set<{ t: number; seconds: number; f: (t: number) => void; done: () => void }>();
@@ -74,6 +77,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   const point = (e: Eye) => {
     aim = { ...aim, ...keepInside(e, map.width, map.depth, aim, map.clear) };
   };
+  const calmTop = () => restTop(aim, map.depth, map.clear);
   const chasing = () => {
     if (!chase) return;
     const clear = aim.tall * map.clear,
@@ -137,7 +141,8 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       const first = !map.width;
       Object.assign(map, { width, depth, clear: 1 - Math.min(0.6, footer / innerHeight) });
       Object.assign(aim, v);
-      if (first || !chase) point(first ? { x: width / 2, top: SKY, z: 1 } : aim);
+      if (first || !chase)
+        point(first || !own ? { x: first ? width / 2 : aim.x, top: calmTop(), z: 1 } : aim);
       if (first) now = { ...aim };
     },
     toWorld: (px, py) => ({
@@ -151,10 +156,12 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     look: (x) => point({ ...aim, x }),
     home: () => {
       back = null;
-      point({ x: map.width / 2, top: SKY, z: 1 });
+      own = false;
+      point({ x: map.width / 2, top: calmTop(), z: 1 });
     },
     drag: (px, py) => {
       back = null; /* игрок сам взялся за карту: больше не возвращаем */
+      own = true;
       point({
         ...aim,
         x: aim.x - (px / innerWidth) * (aim.wide / aim.z),
@@ -163,11 +170,12 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     },
     zoom: (k, px, py) => {
       back = null;
+      own = true;
       point(zoomAt(aim, aim, k, px / innerWidth, py / innerHeight));
     },
     visit(v) {
       if (!v) {
-        if (back) point(back);
+        if (back) point(own ? back : { ...back, top: calmTop(), z: 1 });
         back = null;
         return;
       }
@@ -177,6 +185,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       const z = Math.max(1, Math.min(aim.wide / v.wide, (aim.tall * map.clear) / (v.up + v.deep)));
       point({ x: v.x, z, top: v.up });
     },
+    full: () => aim.wide,
     center: () => now.x,
     span: () => now.wide / now.z,
     reach: () => aim.wide / aim.z,
@@ -200,7 +209,8 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     },
     rest(x) {
       chase = back = null;
-      point({ x, top: SKY, z: 1 });
+      own = false;
+      point({ x, top: calmTop(), z: 1 });
     },
     shake: (v) => (jolt = Math.max(jolt, STILL ? 0 : v)),
     advance(seconds, show = true) {

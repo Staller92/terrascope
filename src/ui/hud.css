@@ -87,13 +87,72 @@ body {
   background: #14100d99;
 }
 
-/* поверх земли: курсор, метки глубины, подсказка */
+/* поверх земли: прицел, метки глубины, подсказка. Прицел на экране всегда, цвет у него от выбранного прибора */
 .cursor {
   position: absolute;
-  left: -0.5px;
+  left: -1px;
   top: 0;
-  width: 1px;
-  background: linear-gradient(#ffffff20, #ffffffb0);
+  width: 2px;
+  opacity: 0.8;
+  background: repeating-linear-gradient(var(--aim, #fff) 0 9px, transparent 9px 16px);
+  -webkit-mask: linear-gradient(#000 40%, #0006);
+  mask: linear-gradient(#000 40%, #0006);
+  filter: drop-shadow(0 0 2px #000a);
+}
+.spot {
+  position: absolute;
+  left: -21px;
+  top: -21px;
+  width: 42px;
+  height: 42px;
+  background:
+    linear-gradient(var(--aim), var(--aim)) 50% 0 / 2px 9px,
+    linear-gradient(var(--aim), var(--aim)) 50% 100% / 2px 9px,
+    linear-gradient(var(--aim), var(--aim)) 0 50% / 9px 2px,
+    linear-gradient(var(--aim), var(--aim)) 100% 50% / 9px 2px,
+    radial-gradient(#fff 0 2px, transparent 2.6px);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 2px #000);
+}
+.spot::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 2px solid var(--aim);
+  border-radius: 50%;
+}
+.note {
+  position: absolute;
+  left: 50px;
+  top: 3px;
+  padding: 2px 9px 3px;
+  border-radius: 8px;
+  background: #14100dc4;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.note b {
+  display: block;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.note small {
+  color: var(--soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.note.flip {
+  left: auto;
+  right: 50px;
+}
+.note.up {
+  top: -14px;
+}
+.quiet {
+  opacity: 0.4;
+}
+.quiet .note {
+  display: none;
 }
 .scale span {
   position: absolute;
@@ -106,6 +165,20 @@ body {
   text-shadow:
     0 0 4px #000,
     0 0 4px #000;
+}
+.scale em {
+  position: absolute;
+  left: 14px;
+  top: -10px;
+  font-size: 13.5px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 20px;
+  color: #fff6e8;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000,
+    0 0 10px #000a;
 }
 .scale span::after {
   content: '';
@@ -586,18 +659,6 @@ body {
   height: 7px;
   border-radius: 0;
   border-block: 2px solid #fff;
-}
-.spot {
-  position: absolute;
-  left: -8px;
-  top: -8px;
-  width: 16px;
-  height: 16px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 1.5px #05080cb0,
-    inset 0 0 0 1.5px #05080cb0;
 }
 #tools {
   display: grid;

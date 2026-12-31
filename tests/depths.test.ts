@@ -17,7 +17,8 @@ test('расчёт, сигнал, наведение и подсказка го�
     expect(CINE.aim[id]!.reach).toBe(deep);
     expect(CINE.hint[id]).toContain(upTo(id));
   }
-  expect(CINE.hint.snd).toContain(digits(DEPTHS.snd[0]));
+  /* сейсмика уточняет все слои, глубину в подсказке не называет: слои и так видны */
+  expect(CINE.hint.snd).not.toMatch(/\d/);
   expect(CINE.aim.snd!.reach).toBe(units(DEPTHS.snd[1]));
 });
 test('разрез на панели показывает карту до самого дна', () => {

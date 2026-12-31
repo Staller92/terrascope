@@ -1,4 +1,4 @@
-/* слово автора: глубокие слои скрыты до сейсмики. Экран и роботы узнают их из одной сетки */
+/* слово автора: слои видны сразу, но это карта района. Точное место слоя дают сейсмика и бур, экран и роботы знают одно и то же */
 import { expect, test } from 'vitest';
 import { layerOf } from '../src/core/tools';
 import { createSession } from '../src/core/session';
@@ -31,7 +31,8 @@ test('верхние слои видно сразу: по склонам и ов
     const { s, raw } = pair(n);
     for (let x = 0; x <= s.W; x += 100)
       if (raw.regional(1, x) - s.ground(x) <= EYE)
-        expect(s.regional(1, x)).toBe(raw.regional(1, x));
+        /* линия хранится через каждые 20 м, между ними прямая */
+        expect(Math.abs(s.regional(1, x) - raw.regional(1, x))).toBeLessThan(0.5);
   }
 });
 
@@ -86,7 +87,7 @@ test('бур узнаёт породу вокруг себя, но не всю �
     });
   }
   expect(met).toBeGreaterThan(30);
-  expect(news).toBeGreaterThan(15);
+  expect(news).toBeGreaterThan(12);
 });
 
 test('слои не перепутаны: каждый следующий глубже', () => {
@@ -95,5 +96,21 @@ test('слои не перепутаны: каждый следующий глу
     s.measure('snd', 900, 0);
     for (let x = 0; x <= s.W; x += 60)
       for (let k = 1; k <= 5; k++) expect(s.regional(k, x)).toBeGreaterThan(s.regional(k - 1, x));
+  }
+});
+
+test('за краем съёмки слой сходит к карте района плавно, без ступеньки', () => {
+  for (const n of seeds) {
+    const { s } = pair(n);
+    const o = s.measure('snd', 1200, 0)!;
+    for (let k = 1; k <= 5; k++) {
+      let last = s.regional(k, o.b + 10);
+      for (let x = o.b + 18; x < s.W; x += 8) {
+        const y = s.regional(k, x);
+        /* обрыв был бы в 40–60 единиц, сам наклон слоя с поправкой не больше 10 */
+        expect(Math.abs(y - last)).toBeLessThan(12);
+        last = y;
+      }
+    }
   }
 });

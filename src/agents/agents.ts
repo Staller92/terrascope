@@ -37,6 +37,12 @@ export const planAround = (G, x, y, obs, straight) => {
       }
   return B && B.p;
 };
+/* всё, что видно глазом и похоже на эту руду: приметы на земле и следы в слоях */
+export const seen = (G) =>
+  [
+    ...G.signs.filter((s) => s.k === ORES[G.mineral].sign),
+    ...G.traces.filter((s) => s.sign === ORES[G.mineral].sign),
+  ].map((s) => s.x);
 export const searchSpots = (G, half) => {
   const [a, b] = ORES[G.mineral].zone.map((p) => (G.flip ? 1 - p : p) * G.W).sort((x, y) => x - y),
     n = Math.max(1, Math.ceil((b - a) / (half * 1.9))),
@@ -76,7 +82,11 @@ export const AGENTS = {
   signs: {
     n: 'По приметам',
     play(G, r) {
-      const L = G.signs.filter((s) => s.k === ORES[G.mineral].sign).map((s) => s.x);
+      /* какая из примет настоящая, он не знает: проверяет в случайном порядке */
+      const L = seen(G)
+        .map((x) => ({ x, n: r() }))
+        .sort((a, b) => a.n - b.n)
+        .map((q) => q.x);
       while (G.state === 'play') {
         const x = L.length
           ? L.shift() + (r() - 0.5) * 60
@@ -158,7 +168,7 @@ export const AGENTS = {
               G.measure(id, x),
         keep = 1500,
         bad = [],
-        sign = G.signs.filter((s) => s.k === ORES[m].sign).map((s) => s.x);
+        sign = seen(G);
       /* 1. где искать. Глубину, на которой эта руда обычно лежит, робот знает из учебника */
       let C = [];
       const near = (x, d = 190) => sign.some((s) => Math.abs(s - x) < d),

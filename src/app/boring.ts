@@ -240,6 +240,7 @@ export const createBoring = (d: {
         );
       case 'ore':
         skin().sting.relic();
+        show.bore.gleam();
         hold = 1.4;
         d.message(`Попутно нашли: ${(ORES as any)[e.what!].what}, +${cash(e.paid ?? 0)}`);
         return d.draw();
@@ -248,6 +249,8 @@ export const createBoring = (d: {
           fresh = addRelic(d.journal, id);
         writeJournal(d.journal);
         skin().sting.relic();
+        show.bore.gleam();
+        show.take(id, B!.tip.x);
         hold = 2.1;
         d.relic(id, fresh, e.paid ?? 0);
         return d.draw();

@@ -5,7 +5,8 @@ import type { Config } from './types';
 
 export const DEFAULT_CONFIG: Config = {
   map: {
-    width: 4000,
+    /* 6 км: весь участок помещается на один экран */
+    width: 2400,
     depth: units(DEPTHS.map),
     size: 1,
     guardMin: 1,
@@ -13,10 +14,12 @@ export const DEFAULT_CONFIG: Config = {
     decoys: 2,
     strays: 4,
     falseSigns: 1,
+    traces: 2,
   },
   tool: { noise: 1, price: 1 },
   drill: {
-    rig: 400,
+    /* новая вышка дороже ухода вбок: наугад дырявить невыгодно */
+    rig: 900,
     meter: 2.4,
     radius: 240,
     lost: 700,
@@ -37,6 +40,7 @@ export const TUNABLES = [
   ['map.decoys', 'Двойников цели', 0, 5, 1, ''],
   ['map.strays', 'Случайных препятствий', 0, 10, 1, ''],
   ['map.falseSigns', 'Ложных примет на земле', 0, 4, 1, ''],
+  ['map.traces', 'Пустых следов руды в породе', 0, 6, 1, ''],
   ['tool.noise', 'Помехи приборов', 0, 3, 0.1, '×'],
   ['tool.price', 'Цена приборов', 0.2, 3, 0.1, '×'],
   ['drill.radius', 'Самый крутой изгиб трубы', 80, 600, 20, ' ед'],

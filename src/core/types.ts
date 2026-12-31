@@ -1,3 +1,4 @@
+import type { Fossil, Trace } from './clues';
 /* ═══ ДОГОВОР ═══ формы данных, которыми обмениваются части игры. Менять только вместе со всеми, кто ими пользуется */
 
 export type OreId = 'iron' | 'copper' | 'oil' | 'diamond' | 'gold' | 'uranium';
@@ -14,6 +15,8 @@ export interface Config {
     decoys: number;
     strays: number;
     falseSigns: number;
+    /* сколько пустых следов той же руды лежит в слоях */
+    traces: number;
     landform?: string;
   };
   tool: { noise: number; price: number };
@@ -190,6 +193,9 @@ export interface Session {
   holes: Hole[];
   tools: ToolId[];
   signs: { x: number; k: string }[];
+  /* то, что видно в разрезе с первой секунды: следы руд и окаменелости. Место привязано к слою */
+  traces: Trace[];
+  fossils: Fossil[];
   cracks: { x: number; k: number }[];
   flip: boolean;
   ground: (x: number) => number;

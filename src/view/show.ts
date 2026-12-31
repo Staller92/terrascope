@@ -6,11 +6,14 @@ import { buildSigns, loadSigns } from './signs';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
 import { createAim } from './aim';
-import { createHaze } from './haze';
+import { createPole } from './aim/pole';
+import type { Column } from './inrock';
 import { buildLayer, type Layer } from './marks';
 import type { Stage, Tween } from './stage';
 import { buildRegion, buildTruth, loadRocks } from './strata';
 import { skin } from '../skins/skin';
+import { buildFossils, loadFossils } from './fossils';
+import { buildTraces } from './traces';
 import { loadGear } from './survey/kit';
 import { createBoreView } from './bore';
 import { loadRig } from './well';
@@ -22,20 +25,27 @@ export const createShow = (stage: Stage) => {
     parts = new Map<Reading, number>(),
     hidden = new Set<ToolId>();
   const aim = createAim(),
-    haze = createHaze(),
+    pole = createPole(),
     bore = createBoreView(stage);
   let work: Tween | null = null;
   let finds: Promise<void> | undefined;
   let rocks: ReturnType<typeof buildRegion> | null = null,
     drawn = 0;
+  let fossils: ReturnType<typeof buildFossils> | null = null,
+    traces: ReturnType<typeof buildTraces> | null = null;
+  const settleClues = (at: Column) => {
+    fossils?.settle(at);
+    traces?.settle(at);
+  };
   stage.onFrame((dt) => {
     if (rocks && session.known!.turn !== drawn) {
       drawn = session.known!.turn;
       rocks.learn();
     }
-    rocks?.frame(dt);
-    haze.frame(dt);
-    land?.follow(stage.center());
+    /* слой сдвинулся: всё, что в нём лежит, едет вместе с ним */
+    if (rocks?.frame(dt)) settleClues(rocks.column);
+    pole.frame(dt);
+    land?.follow(stage.center(), pole.lean(stage.center()));
     aim.frame(dt, stage.span() / innerWidth, stage.center());
   });
   const settle = () => {
@@ -61,8 +71,9 @@ export const createShow = (stage: Stage) => {
         loadRig(),
         loadGear(),
         aim.load(),
+        pole.load(),
         bore.load(),
-        haze.load(),
+        loadFossils(),
         loadSigns(),
       ]);
       finds = loadBodies();
@@ -80,13 +91,18 @@ export const createShow = (stage: Stage) => {
       land = buildLand(s.ground, s.W);
       rocks = buildRegion(s);
       drawn = s.known!.turn;
+      fossils = buildFossils(s, rocks.column);
+      traces = buildTraces(s.traces);
+      traces.settle(rocks.column);
       stage.scene.add(
         land.group,
         rocks.group,
-        haze.begin(s),
         buildSigns(s),
+        traces.group,
+        fossils.group,
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
         aim.build(s),
+        pole.begin(s.ground),
         bore.begin(s),
       );
     },
@@ -117,7 +133,8 @@ export const createShow = (stage: Stage) => {
       const chase = 2 * o.half > stage.reach() * 0.96;
       const mine = stage.tween(act.seconds, (p) => {
         act.step(p);
-        if (develop) haze.wave(o.x, act.front!(p), p);
+        /* слои встают на настоящее место вслед за волной */
+        if (develop) rocks!.wave = p < 1 ? { x: o.x, far: act.front!(p) } : null;
         layer.show(p);
         parts.set(o, p);
         if (chase && p < 1) stage.look(act.where(p));
@@ -144,12 +161,24 @@ export const createShow = (stage: Stage) => {
       if (!hidden.delete(id)) hidden.add(id);
       settle();
     },
+    /* что видно в стене под курсором */
+    clue(x: number, y: number) {
+      const f = fossils?.at(x, y),
+        t = traces?.at(x, y);
+      return f ? { fossil: f } : t ? { trace: t.sign } : null;
+    },
+    take: (id: string, x: number) => fossils?.take(id, x),
+    /* верх каждого слоя, как он сейчас нарисован: для подписей */
+    column: (x: number) => rocks?.column(x) ?? null,
     aim: aim.at,
+    /* куда смотрит игрок: там стоит веха и светит фонарь */
+    look: pole.at,
     bore,
     /* земля раскрывается от найденного места: точные слои, руда, вода, пустоты */
     async reveal(world: World, at: { x: number; y: number }) {
       await finds;
       opening.at.value.set(at.x, -at.y);
+      settleClues((x) => [0, 1, 2, 3, 4, 5].map((k) => world.layer(k, x)));
       stage.scene.add(
         buildTruth(world),
         ...world.faults.map((f: { x: number; k: number }) =>

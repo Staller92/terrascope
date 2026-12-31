@@ -26,6 +26,9 @@ export interface Skin {
   hint: PerTool<string>;
   /* что сказать, когда игрок рассматривает примету на земле */
   sign: Record<string, string>;
+  /* то же про следы руд в слоях и про большие окаменелости */
+  stain: Record<string, string>;
+  fossil: Record<string, string>;
   /* остальные слова на экране */
   word: Record<string, string>;
   icon: Record<string, string>;

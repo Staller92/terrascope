@@ -25,6 +25,7 @@ import {
   quiet,
   type Node,
   ramp,
+  torch,
 } from './art';
 
 /* имя плитки, её высота в метрах, рисунок идёт вдоль слоя или строго по глубине,
@@ -56,13 +57,20 @@ export const loadRocks = async () => {
   );
 };
 
-/* сколько света даёт лампа бура на неровной стене */
-export const lampLight = (relief: Node): Node => {
-  const to = lamp.at.sub(positionWorld.xy),
-    n = vec3(relief.r.mul(2).sub(1), float(1).sub(relief.g.mul(2)), 0.75).normalize(),
-    d = to.length();
-  return n.dot(vec3(to, 34).normalize()).max(0).mul(lamp.power).div(d.div(58).pow(2).add(1));
+/* сколько света даёт лампа на неровной стене. far: на каком расстоянии он слабеет вдвое, high: как далеко лампа от стены */
+const shine = (relief: Node, src: typeof lamp, far: number, high: number): Node => {
+  const to = src.at.sub(positionWorld.xy),
+    n = vec3(relief.r.mul(2).sub(1), float(1).sub(relief.g.mul(2)), 0.75).normalize();
+  return n
+    .dot(vec3(to, high).normalize())
+    .max(0)
+    .mul(src.power)
+    .div(to.length().div(far).pow(2).add(1));
 };
+/* лампа бура */
+export const lampLight = (relief: Node): Node => shine(relief, lamp, 58, 34);
+/* фонарь прицела: мягче и шире */
+export const torchLight = (relief: Node): Node => shine(relief, torch, 135, 130);
 
 /* один материал на породу, на все участки и на раскрытие: иначе шейдеры собирались бы посреди игры */
 const shift: Node = uniform(0);
@@ -99,7 +107,8 @@ const skin = (k: number) => {
     dusk = mix(float(1), ramp(330, 40, reach).mul(0.8).add(0.17), night);
   const full = mix(lit, mix(lit, gray, 0.34).mul(0.74), quiet)
     .mul(dusk)
-    .add(rock.mul(lampLight(bump)).mul(vec3(1, 0.66, 0.34)));
+    .add(rock.mul(lampLight(bump)).mul(vec3(1, 0.66, 0.34)))
+    .add(rock.mul(torchLight(bump)).mul(vec3(1, 0.86, 0.66)));
   const under = k ? ramp(-15, 0, e).mul(0.5) : float(0);
   const side = edge(cuts.x.min(cuts.y).min(cuts.z));
   return material(
@@ -154,7 +163,7 @@ const build = (blocks: Block[], width: number, depth: number, truth: boolean) =>
   return group;
 };
 
-/* слои такими, какими их сейчас знает игрок: где не смотрели, там линии из учебника, и их прикрывает тёмный камень (`haze.ts`).
+/* слои такими, какими их сейчас знает игрок: где не смотрели, там линии с карты района, ровные и приблизительные.
    Узнали точнее, и линия плавно переезжает на своё место */
 export const buildRegion = (s: Session) => {
   shift.value = ((s.seed * 377) % 997) + 0.5;
@@ -172,20 +181,31 @@ export const buildRegion = (s: Session) => {
   const group = build([{ layer: (k, x) => s.known!.column(x)[k], cuts: [] }], s.W, s.D, false);
   const mesh = group.children as THREE.Mesh[];
   let moving = false;
-  return {
+  const view = {
     group,
+    /* пока идёт сейсмика, слой поправляется только там, куда уже дошла волна */
+    wave: null as { x: number; far: number } | null,
+    /* верх каждого слоя так, как он сейчас нарисован */
+    column: (x: number) => {
+      const u = Math.min(n - 1.001, Math.max(0, (x + MARGIN) / STEP)),
+        i = Math.floor(u);
+      return now.map((l) => l[i] + (l[i + 1] - l[i]) * (u - i));
+    },
     learn() {
       learn();
       moving = true;
     },
+    /* true, если слои ещё едут */
     frame(dt: number) {
-      if (!moving) return;
+      if (!moving) return false;
       moving = false;
+      const w = view.wave;
       const step = Math.min(1, dt * 5);
       for (let k = 1; k < 6; k++)
         for (let i = 0; i < n; i++) {
           const d = want[k][i] - now[k][i];
           if (Math.abs(d) > 0.3) moving = true;
+          if (w && Math.abs(i * STEP - MARGIN - w.x) > w.far) continue;
           now[k][i] += Math.abs(d) > 0.3 ? d * step : d;
         }
       for (let k = 0; k < 6; k++) {
@@ -200,8 +220,10 @@ export const buildRegion = (s: Session) => {
         }
         p.needsUpdate = down.needsUpdate = true;
       }
+      return true;
     },
   };
+  return view;
 };
 
 /* точные слои после находки. Слой у разлома рвётся по самому разлому, поэтому землю режем на блоки */

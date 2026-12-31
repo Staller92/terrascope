@@ -2,6 +2,8 @@
    Окно бывает нулевым: панель с игрой открывается с высоты 0. Отсюда не должно выйти ни NaN, ни минуса */
 export const SKY = 430;
 export const ZOOM = 4;
+/* столько неба остаётся, когда всё сразу не помещается: земля важнее */
+const LEAST_SKY = 235;
 
 export interface View {
   wide: number;
@@ -29,6 +31,9 @@ export const viewOf = (
   /* очень широкий экран: карта во всю ширину */
   return wide > width ? { wide: width, tall: (width * h) / w } : { wide, tall };
 };
+/* верх кадра в покое. Весь участок влезает: видно и горы, и дно. Не влезает: небо уступает место земле */
+export const restTop = (v: View, depth: number, clear: number) =>
+  SKY - Math.min(SKY - LEAST_SKY, Math.max(0, SKY + depth - v.tall * clear));
 const between = (v: number, a: number, b: number) => Math.min(Math.max(a, b), Math.max(a, v));
 /* камера не выезжает за карту и всегда стоит в понятном месте */
 export const keepInside = (e: Eye, width: number, depth: number, v: View, clear: number): Eye => {

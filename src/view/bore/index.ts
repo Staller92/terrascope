@@ -7,6 +7,7 @@ import { lamp, night, ORDER, time } from '../art';
 import type { Stage } from '../stage';
 import { buildPipe, buildRig } from '../well';
 import { createBit } from './bit';
+import { createCracks } from './cracks';
 import { createMotes } from './motes';
 import { createRadar } from './radar';
 
@@ -16,14 +17,18 @@ const DUST = ['#6b4a30', '#9a4630', '#d39a57', '#8d8a9a', '#dcc89d', '#8f8b86'].
 );
 const SPARK = new THREE.Color('#ffb04a'),
   BLUE = new THREE.Color('#6fd0e8'),
-  BLACK = new THREE.Color('#1c1a1e');
+  BLACK = new THREE.Color('#1c1a1e'),
+  GOLD = new THREE.Color('#ffc65c');
+/* как сильно порода трескается: на ходу, в базальте, на стоянке */
+const BITE = { run: 0.75, grind: 1.25, wait: 0.2, still: 0 };
 
 export type Mood = 'run' | 'wait' | 'grind' | 'still';
 export const createBoreView = (stage: Stage) => {
   const bit = createBit(),
     glow = createMotes(true, ORDER.mark + 2),
     dust = createMotes(false, ORDER.well + 2),
-    radar = createRadar(glow);
+    radar = createRadar(glow),
+    cracks = createCracks();
   let session: Session | null = null,
     B: Bore | null = null,
     pipe: ReturnType<typeof buildPipe> | null = null,
@@ -141,6 +146,12 @@ export const createBoreView = (stage: Stage) => {
         }
       }
     }
+    cracks.frame(
+      dt,
+      B?.tip.x ?? 0,
+      B ? B.tip.y + Math.cos(B.tip.t) * B.rest : 0,
+      live && B.s > 26 ? BITE[mood] : 0,
+    );
     radar.frame(dt, live ? B : null);
     glow.frame(dt);
     dust.frame(dt);
@@ -158,8 +169,9 @@ export const createBoreView = (stage: Stage) => {
       dark = night.value = 0;
       glow.clear();
       dust.clear();
+      cracks.clear();
       group = new THREE.Group();
-      group.add(radar.mesh, dust.mesh, glow.mesh);
+      group.add(radar.mesh, ...cracks.meshes, dust.mesh, glow.mesh);
       return group;
     },
     /* вышка встаёт на место, первая труба уходит в землю */
@@ -194,6 +206,7 @@ export const createBoreView = (stage: Stage) => {
     drown() {
       flood = 260;
       stage.shake(9);
+      if (B) cracks.ring(B.tip.x, B.tip.y, BLUE, 190);
       for (let i = 0; i < 5; i++) puff(14, BLUE, 1.6);
     },
     fall() {
@@ -202,11 +215,20 @@ export const createBoreView = (stage: Stage) => {
     },
     knock() {
       stage.shake(12);
+      if (B) cracks.ring(B.tip.x, B.tip.y, SPARK, 120);
       burst(60, SPARK, 260, 2, 0.7);
+    },
+    /* попутная находка: блеснуло, и дальше */
+    gleam() {
+      stage.shake(5);
+      power = 4;
+      if (B) cracks.ring(B.tip.x, B.tip.y, GOLD, 170);
+      burst(46, GOLD, 210, 2.6, 1.3);
     },
     flare() {
       stage.shake(10);
       power = 7;
+      if (B) cracks.ring(B.tip.x, B.tip.y, new THREE.Color(skin().spark[session!.mineral]), 560);
       burst(150, new THREE.Color(skin().spark[session!.mineral]), 330, 3.6, 1.8);
       burst(50, new THREE.Color('#fff2d0'), 200, 2.4, 1.2);
     },

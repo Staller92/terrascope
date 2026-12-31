@@ -2,7 +2,8 @@
    Наружу отдаётся только то, что видно на настоящей буровой: керн, эхо впереди, расход */
 import type { Body, Bore, BoreEvent, BorePlan, BoreRoute, Point, Session, World } from './types';
 import { SENSE } from '../content/sense';
-import { CELL, CHANCE, RELICS } from '../content/relics';
+import { RELICS } from '../content/relics';
+import { depthIn, relicIn } from './clues';
 import { HAZARDS } from '../content/hazards';
 import { MATERIALS, ROCKS } from '../content/rocks';
 import type { RelicId } from './types';
@@ -29,22 +30,6 @@ const between = (P: number[][], s: number) => {
 const cut = (P: number[][], s: number) => {
   const q = between(P, s);
   return [...P.slice(0, q.i), [q.x, q.y]];
-};
-
-/* находка в клетке, если есть: где лежит и что это */
-const relicIn = (w: World, seed: number, x: number) => {
-  const c = Math.floor(x / CELL),
-    h = (k: number) => hash01(seed * 131 + 77, c * 8 + k);
-  if (h(0) > CHANCE) return null;
-  const k = Math.min(5, Math.floor(h(1) * 6)),
-    top = w.layer(k, x),
-    low = k === 5 ? top + 170 : w.layer(k + 1, x),
-    y = lerp(top, low, 0.2 + 0.6 * h(2)),
-    all = (Object.keys(RELICS) as RelicId[]).filter((id) => RELICS[id].k.includes(k)),
-    sum = all.reduce((a, id) => a + RELICS[id].rare, 0);
-  let r = h(3) * sum;
-  for (const id of all) if ((r -= RELICS[id].rare) <= 0) return { id, y, c };
-  return null;
 };
 
 export const createBoring = (G: Session, w: World) => {
@@ -272,8 +257,12 @@ export const createBoring = (G: Session, w: World) => {
             return { k: 'dud', s: B.s, what: b.type };
           }
           if (!b) inside = null;
-          const r = relicIn(w, G.seed, q.x);
-          if (r && !taken.has(r.c) && Math.abs(q.y - r.y) <= Math.max(2, d)) {
+          const r = relicIn(G.seed, q.x);
+          if (
+            r &&
+            !taken.has(r.c) &&
+            Math.abs(q.y - depthIn(w, { ...r, x: q.x })) <= Math.max(2, d)
+          ) {
             taken.add(r.c);
             B.relics.push({ id: r.id, s: B.s });
             const v = RELICS[r.id].v;

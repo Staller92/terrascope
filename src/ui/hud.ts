@@ -63,6 +63,9 @@ export const createHud = (
     tools = el('div'),
     cursor = el('div', 'cursor'),
     spot = el('div', 'spot'),
+    note = el('div', 'note'),
+    noteDeep = el('b'),
+    notePlace = el('small'),
     scale = el('div', 'scale');
   tools.id = 'tools';
   graph.id = 'graph';
@@ -90,6 +93,8 @@ export const createHud = (
   const shout = el('div', 'shout');
   shout.hidden = true;
   live.append(deep, rock);
+  note.append(noteDeep, notePlace);
+  spot.append(note);
   live.hidden = core.hidden = true;
   root.replaceChildren(space, head, scale, cursor, spot, core, live, shout, message, foot);
   const marks = [500, 1000, 1500, 2000].map((v) => {
@@ -98,6 +103,13 @@ export const createHud = (
     m.dataset.d = String(d);
     scale.append(m);
     return m;
+  });
+
+  const names = Array.from({ length: 5 }, () => {
+    const e = el('em');
+    e.hidden = true;
+    scale.append(e);
+    return e;
   });
 
   let shape = '';
@@ -218,14 +230,36 @@ export const createHud = (
       aim: { x: number; y: number } | null,
       floor: number,
       depthY: (d: number) => number,
+      layers: { name: string; y: number }[],
+      say: { deep: string; place: string; tone: string; quiet: boolean } | null,
     ) {
       spot.hidden = !aim || aim.y > floor;
       if (aim) spot.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
+      if (say) {
+        root.style.setProperty('--aim', say.tone);
+        noteDeep.textContent = say.deep;
+        notePlace.textContent = say.place;
+        spot.classList.toggle('quiet', say.quiet);
+        cursor.classList.toggle('quiet', say.quiet);
+        /* у правого края подпись переходит налево, у нижнего поднимается */
+        if (aim) {
+          note.classList.toggle('flip', aim.x > innerWidth - 150);
+          note.classList.toggle('up', aim.y > floor - 74);
+        }
+      }
       cursor.hidden = !c;
       if (c) {
         cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
         cursor.style.height = `${Math.max(0, floor - c.y)}px`;
       }
+      names.forEach((e, i) => {
+        const l = layers[i],
+          y = l?.y ?? -1;
+        e.hidden = !l || y > floor - 14 || y < 120;
+        if (e.hidden) return;
+        if (e.textContent !== l.name) e.textContent = l.name;
+        e.style.transform = `translateY(${y}px)`;
+      });
       for (const m of marks) {
         const y = depthY(+m.dataset.d!);
         m.hidden = y > floor - 72 || y < 90;
