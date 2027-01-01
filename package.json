@@ -1,6 +1,8 @@
 {
   "name": "terrascope",
   "version": "0.1.0",
+  "author": "likhtarovich_dzmitry (https://t.me/bloodninja_31)",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,0 +1,10 @@
+# Сборщик статистики Terrascope. Как поставить: README.md рядом
+name = "terrascope-stats"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "terrascope-stats"
+# сюда вставить номер базы, который напечатает команда: npx wrangler d1 create terrascope-stats
+database_id = ""

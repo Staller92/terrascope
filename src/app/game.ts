@@ -12,6 +12,7 @@ import type { createBoring } from './boring';
 import type { Host } from './host';
 import type { createInspect } from './inspect';
 import type { Choice, Cursor, panelOf } from './state';
+import type { Track } from './stats';
 import type { createSurvey } from './survey';
 
 export interface Game {
@@ -75,4 +76,6 @@ export interface Game {
   resize: (to: Size) => void;
   /* цель скважины и прицел одно и то же место */
   follow: () => void;
+  /* анонимный счёт событий: src/app/stats.ts */
+  track: Track;
 }

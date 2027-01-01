@@ -39,6 +39,13 @@ export const createAiming = (g: Game) => {
     if (!o || o.off || !g.aimed) return;
     const r = g.session.measure(g.tool as ToolId, g.aimed.x);
     if (!r) return;
+    g.track('survey', {
+      stage: g.task,
+      ore: g.session.mineral,
+      tool: r.id,
+      n: g.session.readings.length,
+      money: g.session.money,
+    });
     g.hush = performance.now() + 450;
     scan(r.id);
     buzz(12, 'order');

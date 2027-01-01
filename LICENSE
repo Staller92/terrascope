@@ -1,0 +1,19 @@
+Terrascope
+
+Copyright (c) 2027 likhtarovich_dzmitry (Instagram), @bloodninja_31 (Telegram).
+All rights reserved. Все права защищены.
+
+Автор игры: https://t.me/bloodninja_31, https://www.instagram.com/likhtarovich_dzmitry
+
+Исходный код, картинки, тексты и правила игры в этом репозитории принадлежат автору.
+Репозиторий открыт для чтения. Копировать, изменять, распространять игру или её части и использовать их
+в своих проектах можно только с письменного разрешения автора.
+
+The source code, art, texts and game rules in this repository belong to the author. The repository is
+public for reading only. Copying, modifying, distributing the game or its parts, or using them in other
+projects requires the author's written permission.
+
+Чужое в репозитории остаётся под своими лицензиями: библиотеки из package.json, сканы Poly Haven (CC0),
+их список в art/blender/fetch_assets.py.
+Third-party material keeps its own licences: the libraries in package.json and the Poly Haven scans (CC0)
+listed in art/blender/fetch_assets.py.

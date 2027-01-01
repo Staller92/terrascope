@@ -24,6 +24,8 @@ const fake = (version: string, extra: Record<string, unknown> = {}) => {
       disableVerticalSwipes: note('noSwipes'),
       enableClosingConfirmation: note('confirm'),
       disableClosingConfirmation: note('noConfirm'),
+      openLink: note('link'),
+      openTelegramLink: note('tgLink'),
       setHeaderColor: note('header'),
       setBackgroundColor: note('back'),
       setBottomBarColor: note('bottom'),
@@ -152,4 +154,16 @@ test('чужая запись в облаке не журнал', () => {
   expect(parseJournal('{"a":1}')).toBeNull();
   expect(parseJournal(null)).toBeNull();
   expect(parseJournal('{"xp":4,"relics":{}}')).toEqual(j({ xp: 4 }));
+});
+
+test('ссылки автора: страницу Telegram окно открывает у себя, остальное в браузере', () => {
+  const { tg, calls } = fake('9.0'),
+    h = hostOf(tg);
+  calls.length = 0;
+  h.open('https://t.me/bloodninja_31');
+  h.open('https://www.instagram.com/likhtarovich_dzmitry');
+  expect(calls).toEqual([
+    'tgLink:https://t.me/bloodninja_31',
+    'link:https://www.instagram.com/likhtarovich_dzmitry',
+  ]);
 });

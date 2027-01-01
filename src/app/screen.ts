@@ -77,6 +77,12 @@ export const createScreen = (g: Game) => {
         tools: KIT,
       }),
     );
+    g.track('contract', {
+      stage: g.task,
+      ore: g.session.mineral,
+      budget: t.budget,
+      streak: journal.streak,
+    });
     g.tool = null;
     g.over = false;
     g.size = g.was ?? g.size;

@@ -10,6 +10,8 @@ interface WebApp {
   isVersionAtLeast(v: string): boolean;
   ready(): void;
   expand(): void;
+  openLink?(url: string): void;
+  openTelegramLink?(url: string): void;
   disableVerticalSwipes?(): void;
   enableClosingConfirmation?(): void;
   disableClosingConfirmation?(): void;
@@ -37,6 +39,8 @@ export interface Host {
   /* журнал из облака Telegram. Нет облака или оно молчит: null */
   load(key: string): Promise<string | null>;
   save(key: string, value: string): void;
+  /* открыть ссылку: страницу Telegram внутри Telegram, остальное в браузере */
+  open(url: string): void;
 }
 
 const SCRIPT = 'https://telegram.org/js/telegram-web-app.js',
@@ -89,6 +93,7 @@ const OUTSIDE: Host = {
   haptic: () => false,
   load: async () => null,
   save() {},
+  open: (url) => void window.open(url, '_blank', 'noopener'),
 };
 /* ошибка в чужом окне не должна останавливать игру */
 const quiet = (f: () => void) => {
@@ -138,6 +143,12 @@ export const hostOf = (tg: WebApp | null): Host => {
         setTimeout(() => done(null), CLOUD_WAIT);
         quiet(() => cloud.getItem(key, (err, value) => done(err || !value ? null : value)));
       }),
+    open(url) {
+      const own = /^https:\/\/t\.me\//.test(url);
+      if (since('6.1') && (own ? tg.openTelegramLink : tg.openLink))
+        return quiet(() => (own ? tg.openTelegramLink!(url) : tg.openLink!(url)));
+      OUTSIDE.open(url);
+    },
     save(key, value) {
       const cloud = tg.CloudStorage;
       /* облако берёт до 4096 знаков на запись: журнал в десять раз короче */

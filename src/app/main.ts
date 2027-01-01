@@ -30,6 +30,7 @@ import { createInspect } from './inspect';
 import { createOverlay } from './overlay';
 import { wirePointer } from './pointer';
 import { createScreen } from './screen';
+import { createStats } from './stats';
 
 /* игра не запустилась: игрок видит причину, а не пустой экран */
 const trouble = (e: unknown) => {
@@ -96,13 +97,19 @@ const g = {
   show,
   host,
   journal,
+  track: createStats(import.meta.env.VITE_STATS_URL, {
+    place: host.inside ? 'telegram' : 'web',
+    lang: (navigator.language || '').slice(0, 2),
+    screen: innerWidth < 700 ? 'phone' : 'wide',
+    played: journal.tasks,
+  }).track,
 } as unknown as Game;
 createScreen(g);
 createAiming(g);
 g.hud = createHud(root, createControls(g));
 const { hud } = g;
 g.brief = createBrief(root, hud.task);
-g.cards = createCards(root, hud.chest, journal);
+g.cards = createCards(root, hud.chest, journal, host.open);
 g.inspect = createInspect({
   stage,
   show,
@@ -128,6 +135,7 @@ g.boring = createBoring({
   relic: g.cards.relic,
   verdict: g.cards.verdict,
   contract: g.contract,
+  track: (e, data) => g.track(e, { stage: g.task, ...data }),
 });
 const core = createCore(hud.core, rockName),
   plan = createPlan({
@@ -182,6 +190,7 @@ wirePointer(g);
 
 await show.load();
 loadCore();
+g.track('launch');
 g.start();
 document.querySelector('#wait')!.remove();
 /* для снимков и проверок в браузере */

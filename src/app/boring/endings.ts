@@ -1,6 +1,7 @@
 /* ═══ БУРОВАЯ: РАЗВЯЗКИ ═══ находка и пустая скважина: сцена, журнал, смета и карточка итога */
 import type { Session } from '../../core/types';
 import { ORES } from '../../content/ores';
+import { metres } from '../../content/scale';
 import { lesson, praise } from '../../meta/credit';
 import { addTask, seasonDone, writeJournal } from '../../meta/journal';
 import { skin } from '../../skins/skin';
@@ -10,6 +11,29 @@ import { wait, type Ctx } from './run';
 
 export const createEndings = (c: Ctx) => {
   const { d, st, stage, show, S, called, depth } = c;
+  /* в статистику: чем кончилась скважина и, если контракт закрыт, чем кончился он */
+  const count = (s: Session) => {
+    const h = s.holes[s.holes.length - 1];
+    if (!h) return;
+    d.track?.('hole', {
+      ore: s.mineral,
+      n: s.holes.length,
+      result: String(h.end),
+      depth: Math.round(metres(h.s) / 50) * 50,
+      cost: h.cost + h.lost,
+      met: st.met.map((m) => m.k).join('+'),
+    });
+    if (s.state === 'play') return;
+    d.track?.('end', {
+      ore: s.mineral,
+      won: s.state === 'won',
+      holes: s.holes.length,
+      surveys: s.readings.length,
+      spent: Math.max(0, s.cfg.money.budget - s.money),
+      profit: s.profit(),
+      hit: Math.round((h.acc ?? 0) * 100),
+    });
+  };
   const triumph = async () => {
     const b = st.B!,
       s = S();
@@ -30,6 +54,8 @@ export const createEndings = (c: Ctx) => {
       contract = d.contract(),
       xp = addTask(d.journal, true, s.holes, s.profit());
     writeJournal(d.journal);
+    count(s);
+    if (seasonDone(d.journal)) d.track?.('season');
     show.bore.close();
     st.B = null;
     const world = s.reveal()!,
@@ -90,6 +116,7 @@ export const createEndings = (c: Ctx) => {
     stage.rest(at);
     skin().sting.lift();
     if (s.state === 'play') {
+      count(s);
       st.phase = 'off';
       d.message(story);
       return d.draw();
@@ -99,6 +126,7 @@ export const createEndings = (c: Ctx) => {
     d.unveil();
     addTask(d.journal, false, s.holes);
     writeJournal(d.journal);
+    count(s);
     d.draw();
     if (world) {
       stage.rest(at, world.target.y);

@@ -1,5 +1,6 @@
 /* карточки поверх земли: находка, итог задачи и копилка */
 import type { OreId, RelicId } from '../core/types';
+import { AUTHOR } from '../content/author';
 import { ORES } from '../content/ores';
 import { RELICS } from '../content/relics';
 import { SEASON } from '../content/tasks';
@@ -42,7 +43,13 @@ export interface Verdict {
   left: boolean;
   low: boolean;
 }
-export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Journal) => {
+export const createCards = (
+  root: HTMLElement,
+  chest: HTMLElement,
+  journal: Journal,
+  /* открыть ссылку так, как это делает окно, в котором идёт игра */
+  open: (url: string) => void = (url) => void window.open(url, '_blank', 'noopener'),
+) => {
   const relic = el('div', 'card relic'),
     verdict = el('div', 'card verdict'),
     museum = el('div', 'museum'),
@@ -173,7 +180,23 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
         ),
         ores(),
       );
-      museum.replaceChildren(rank(), season, grid);
+      /* подпись автора: нажатие открывает его страницу и не закрывает копилку */
+      const author = el('div', 'author');
+      author.append(el('span', '', `Автор игры © ${AUTHOR.year}`));
+      for (const a of AUTHOR.links) {
+        /* настоящая ссылка: её можно нажать, скопировать и открыть по-своему. Нажатие открывает окно игры */
+        const link = el('a', '', `${a.where} ${a.nick}`) as HTMLAnchorElement;
+        link.href = a.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.onclick = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          open(a.url);
+        };
+        author.append(link);
+      }
+      museum.replaceChildren(rank(), season, grid, author);
       museum.hidden = false;
     },
   };
