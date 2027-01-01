@@ -16,6 +16,7 @@ import { createHud, type Say } from '../ui/hud';
 import { createPanel, depthAt } from '../ui/panel';
 import { IN_SECTION, nearest, SIZES, type Size } from '../ui/panel/layout';
 import { createPlan } from '../ui/plan';
+import { buzz } from '../ui/buzz';
 import { isMute, scan, setMute, tick, wake } from '../ui/sound';
 import { createShow } from '../view/show';
 import { createStage, STILL } from '../view/stage';
@@ -72,7 +73,8 @@ const state = () =>
   });
 const lanes = () => panelOf(session, boring.live, size, buttons).lanes;
 /* развязка: прицел больше не заслоняет находку, пока игрок сам не поведёт курсором */
-let over = false;
+let over = false,
+  told = false; /* про «оставить один прибор» уже сказали */
 const draw = () => {
   if (session.state !== 'play' && !over) {
     over = true;
@@ -128,7 +130,8 @@ const start = () => {
   stage.render();
 };
 
-const KNOWS = 2,
+const SOLO = 'Подержи подпись прибора, и на графиках останется он один',
+  KNOWS = 2,
   LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
   PICK = 'Выбери прибор внизу. Прицел покажет, где он будет мерить';
 const within = (x: number, depth: number | null): Cursor => ({
@@ -158,6 +161,7 @@ const buy = () => {
   if (!r) return;
   hush = performance.now() + 450;
   scan(r.id);
+  buzz(12);
   /* купленный ответ должен быть виден, даже если панель свёрнута */
   const lane = IN_SECTION.includes(r.id) ? 'section' : r.id;
   if (!lanes().some((l) => l.id === lane)) size = 'mid';
@@ -215,6 +219,9 @@ const hud = createHud(root, {
   },
   layer(id) {
     show.toggle(id);
+    /* один раз подсказываем, что прибор можно оставить одного */
+    if (!told && session.state === 'play' && !boring.live) message = SOLO;
+    told = true;
     draw();
   },
   sound() {
@@ -231,10 +238,14 @@ const hud = createHud(root, {
     if (!aimed || boring.live) return;
     const done = session.readings.filter((o) => show.part(o) >= 1);
     message = '';
-    hud.look.show(
-      summaryOf(session, done, aimed.x, inspect.noticed(aimed.x)),
-      stage.toScreen(aimed.x, session.ground(aimed.x) + (aimed.depth ?? 0)),
-    );
+    const section = lanes().find((l) => l.id === 'section'),
+      graph = hud.graph.getBoundingClientRect();
+    hud.look.show(null);
+    hud.digest.show(summaryOf(session, done, aimed.x, inspect.noticed(aimed.x)), {
+      left: stage.toScreen(aimed.x, 0).x >= innerWidth / 2,
+      /* на телефоне лист растёт снизу и не выше нижнего края томограммы */
+      room: innerHeight - graph.top - (section ? section.top + section.height : 0) - 14,
+    });
     draw();
   },
   size: (d) => resize(SIZES[SIZES.indexOf(size) + d] ?? size),

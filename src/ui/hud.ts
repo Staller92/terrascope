@@ -3,6 +3,7 @@ import type { ToolId } from '../core/types';
 import { skin } from '../skins/skin';
 import { cash } from '../content/scale';
 import { createGlints } from './glints';
+import { createDigest } from './digest';
 import { createHandle } from './handle';
 import { createLook } from './look';
 import { IN_SECTION, type Lane, type Size, type Tags } from './panel/layout';
@@ -137,7 +138,19 @@ export const createHud = (
   live.append(deep, rock);
   live.hidden = core.hidden = true;
   root.replaceChildren(space, head, glints.root, ...sight.parts, core, live, shout, say, foot);
-  const look = createLook(root);
+  const card = createLook(root),
+    digest = createDigest(root, { solo: on.solo }),
+    /* карточка осмотра и сводка не живут вместе: открыл одну, другая ушла */
+    look = {
+      glass: card.glass,
+      show(...a: Parameters<typeof card.show>) {
+        digest.show(null);
+        card.show(...a);
+      },
+      get open() {
+        return card.open || digest.open;
+      },
+    };
   let shape = '';
   /* деньги не прыгают, а досчитываются */
   const purse = { now: null as number | null, want: 0, said: '' };
@@ -306,6 +319,7 @@ export const createHud = (
       }
     },
     graph,
+    digest,
     draw(s: HudState) {
       draw(s);
       drawTools(s);

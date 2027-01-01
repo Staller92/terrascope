@@ -1,6 +1,7 @@
 /* основной облик: кино-реализм, выбран автором. Моды накладываются поверх */
 import { DEPTHS, units } from '../content/depths';
 import { ICON } from '../ui/icons';
+import { PULSE, shaken } from '../ui/buzz';
 import { sting } from '../ui/drillsound';
 import { SOUNDS } from '../ui/sound';
 import { TRACES } from '../view/marks';
@@ -12,7 +13,8 @@ import { seismic } from '../view/survey/seismic';
 import { soil } from '../view/survey/soil';
 import type { Skin } from './skin';
 import { ROCK } from './wall';
-import { AWAY, BODY, BRIEF, HOME, LESSON, MARK, PROBE, SCALE, VERSION, WHO } from './words';
+import { BODY, LEVEL, NOT, SHOT, SUM, TRAIT, WHO } from './sum';
+import { AWAY, BRIEF, HOME, LESSON, MARK, PROBE, SCALE, VERSION } from './words';
 
 export const CINE: Skin = {
   art: {},
@@ -121,19 +123,15 @@ export const CINE: Skin = {
   rock: ROCK,
   home: HOME,
   who: WHO,
+  not: NOT,
   body: BODY,
+  shot: SHOT,
+  trait: TRAIT,
+  level: LEVEL,
+  sum: SUM,
   mark: MARK,
   word: {
     away: AWAY,
-    sum: 'Сводка места',
-    sumAt: 'Участок',
-    sumMore: 'сводка',
-    sumNone: 'Здесь ещё ничего не мерили.',
-    sumQuiet: 'Приборы здесь молчат: пусто или слишком глубоко.',
-    sumOne: 'Так отвечают:',
-    sumBoth: 'Так вместе отвечают:',
-    sumLast: 'Ответы сошлись: объяснение осталось одно. Какое, реши сам.',
-    sumClash: 'Ответы не сходятся: под этим местом, похоже, не одно тело.',
     where: 'Где искать',
     what: 'Что искать',
     deep: 'На какой глубине',
@@ -153,5 +151,6 @@ export const CINE: Skin = {
     gold: '#ffd54a',
     uranium: '#c8ff4a',
   },
-  sting,
+  /* звуки буровой, на телефоне ещё и с толчком */
+  sting: shaken(sting, PULSE),
 };

@@ -1,0 +1,275 @@
+/* сводка места: что здесь видел, что сказали приборы и какие гипотезы это оставляет */
+.digest {
+  right: 84px;
+  bottom: calc(var(--foot, 0px) + 40px);
+  z-index: 3;
+  width: 380px;
+  max-height: calc(100% - var(--foot, 0px) - 120px);
+  padding: 12px 16px;
+  overflow: auto;
+  pointer-events: auto;
+  animation: rise 0.25s both;
+}
+.digest.left {
+  right: auto;
+  left: 70px;
+}
+.digest .head {
+  display: grid;
+  grid-template-columns: 1fr 40px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.digest .head small {
+  color: var(--soft);
+  font-size: 12.5px;
+}
+.digest .head b {
+  grid-column: 1;
+  font-size: 20px;
+  line-height: 1.15;
+}
+#hud .digest .x {
+  grid-area: 1 / 2 / span 2;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff12;
+  color: var(--soft);
+  font-size: 22px;
+  line-height: 1;
+}
+/* наблюдение: значок и уровень в цвете прибора. Нажал: на графиках остался он один */
+#hud .digest .row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  border-top: 1px solid #ffffff14;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+}
+#hud .digest .row.solo {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.digest .row i {
+  display: grid;
+  color: var(--tone);
+}
+.digest .row svg {
+  width: 21px;
+  height: 21px;
+}
+.digest .row em {
+  color: var(--tone);
+  font-style: normal;
+  text-align: right;
+}
+.digest .row em small {
+  margin-left: 8px;
+  color: var(--soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.digest .line {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 6px 6px 2px;
+  border-top: 1px solid #ffffff14;
+  color: var(--soft);
+  font-size: 13px;
+}
+.digest .line em {
+  font-style: normal;
+  text-align: right;
+}
+.digest .set {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.digest .set i {
+  display: grid;
+  color: var(--tone);
+}
+.digest .set svg {
+  width: 17px;
+  height: 17px;
+}
+.digest .set.dim i {
+  color: var(--soft);
+  opacity: 0.55;
+}
+.digest h4 {
+  margin: 10px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff26;
+  font-size: 15px;
+}
+.digest .ideas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.digest .idea {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 1px 10px;
+}
+.digest .idea img {
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: #0b0d14;
+  box-shadow: inset 0 0 0 1px #ffffff1c;
+  object-fit: cover;
+}
+.digest .idea b {
+  align-self: end;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.digest .idea small {
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.digest .caution {
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.digest .tip {
+  margin: 6px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+  opacity: 0.75;
+}
+/* кнопка сводки у прицела: появляется, когда место мерили два прибора */
+#hud .sum {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--main);
+  border-radius: 12px;
+  background: #14100de0;
+  color: var(--main);
+  font-size: 14.5px;
+  font-weight: 650;
+  pointer-events: auto;
+}
+#hud .sum::before {
+  content: '≡';
+  margin-right: 7px;
+  font-weight: 400;
+}
+/* телефон прямо: лист снизу, на кнопках приборов. Выше нижнего края томограммы не растёт */
+@media (max-width: 660px) {
+  .digest,
+  .digest.left {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    z-index: 6;
+    width: auto;
+    max-height: var(--room, 60vh);
+    padding: 7px 14px 8px;
+    background: #15100cf7;
+  }
+  .digest .tip {
+    display: none;
+  }
+  .digest .head {
+    margin-bottom: 2px;
+  }
+  .digest .head b {
+    font-size: 18px;
+  }
+  .digest h4 {
+    margin: 6px 0;
+    padding-top: 8px;
+  }
+  .digest .caution {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  #hud .digest .row {
+    min-height: 36px;
+  }
+  .digest .line {
+    padding: 4px 6px 4px 2px;
+  }
+  /* три гипотезы в два ряда не помещаются под томограммой: третья встаёт в тот же ряд, подписи короче */
+  .digest.many .ideas {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px 8px;
+  }
+  .digest.many .idea {
+    grid-template-columns: 34px 1fr;
+    gap: 1px 7px;
+  }
+  .digest.many .idea img {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .digest.many .idea b {
+    font-size: 12.5px;
+  }
+  .digest.many .idea small {
+    grid-column: 1 / -1;
+    font-size: 0;
+  }
+  .digest.many .idea small::after {
+    content: attr(data-short);
+    font-size: 11.5px;
+  }
+  .digest .head small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .digest .head {
+    margin-bottom: 0;
+  }
+  .digest h4 {
+    margin: 4px 0 6px;
+    padding-top: 7px;
+  }
+}
+/* телефон на боку: столбец с той стороны, где нет прицела */
+@media (max-height: 500px) and (min-width: 561px) {
+  .digest,
+  .digest.left {
+    top: 52px;
+    right: 8px;
+    bottom: 8px;
+    left: auto;
+    z-index: 6;
+    width: 320px;
+    max-height: none;
+    padding: 8px 12px;
+    background: #15100cf7;
+  }
+  .digest.left {
+    right: auto;
+    left: 8px;
+  }
+  #hud .digest .row {
+    min-height: 34px;
+    font-size: 14px;
+  }
+}

@@ -99,7 +99,7 @@ export const createOverlay = (d: {
       order: at && d.order(),
       brief:
         at && s.state === 'play' && tool !== 'drill' && measured(done(s), at.x) > 1
-          ? skin().word.sumMore
+          ? skin().sum.open
           : '',
       depthY: (m) => stage.toScreen(0, s.ground(side(innerWidth)) + m).y,
       /* имена слоёв слева: по ним учатся читать разрез */

@@ -44,7 +44,14 @@ export interface Skin {
   home: Record<OreId, Home>;
   /* сводка места: кто умеет отвечать так, как ответил прибор, и как этих кандидатов назвать */
   who: Record<string, string[]>;
+  /* против кого говорит тихий ответ */
+  not: Record<string, string[]>;
   body: Record<string, string>;
+  /* картинка гипотезы, название свойства у прибора, уровень по ключу ответа, остальные слова сводки */
+  shot: Record<string, string>;
+  trait: Record<string, string>;
+  level: Record<string, string>;
+  sum: Record<string, string>;
   /* приметы недр: родник, просадка, валуны. Чем грозят буру и чем проверить */
   mark: Record<string, { risk: string; check: string }>;
   /* остальные слова на экране */

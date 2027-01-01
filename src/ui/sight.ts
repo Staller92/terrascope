@@ -47,16 +47,16 @@ export const createSight = (
     where = el('div', 'where'),
     deep = el('b'),
     place = el('small'),
-    more = el('i'),
+    sum = el('button', 'sum'),
     order = el('button', 'order'),
     what = el('b'),
     price = el('span'),
     scale = el('div', 'scale');
-  where.append(deep, place, more);
-  where.onclick = () => !more.hidden && onBrief();
+  where.append(deep, place);
+  sum.onclick = onBrief;
   order.append(what, price);
   order.onclick = onOrder;
-  note.append(where, order);
+  note.append(where, sum, order);
   const marks = [500, 1000, 1500, 2000].map((v) => {
     const m = el('span', '', `${digits(v)} м`);
     scale.append(m);
@@ -101,9 +101,8 @@ export const createSight = (
         deep.textContent = v.deep;
         deep.hidden = !v.deep;
         place.textContent = v.place;
-        more.textContent = v.brief;
-        more.hidden = !v.brief;
-        where.classList.toggle('more', !!v.brief);
+        sum.textContent = v.brief;
+        sum.hidden = !v.brief || !!v.order;
         order.hidden = !v.order;
         if (v.order) {
           what.textContent = v.order.text;
