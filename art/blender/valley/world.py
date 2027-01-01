@@ -4,6 +4,7 @@ from cine import *
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
+from valley.cache import relief
 from valley.erode import massif
 
 FW, HALF, HORIZON = 40.0, 10.0, 2.1  # ширина карты, половина утверждённого кадра, высота глаз
@@ -33,6 +34,7 @@ def floor(x, y):
 
 # ─── скальный гребень слева: осыпь, стена уступами, водопад в выемке, за гребнем полка с лесом ───
 XW = to_x(-0.98, 15.6)  # где падает вода
+ROCK = 2.6  # сколько единиц сцены занимает плитка скалы: одна и та же в сетке и в материале
 
 
 def ridge(x, y):
@@ -50,6 +52,7 @@ def ridge(x, y):
     c2, e2, _ = chips(x / 0.3, z0 / 0.2, 312)
     q = z0 / 0.45 + 3 * big
     t2 = t + (0.34 * (big - 0.5) + 0.12 * (small - 0.5)) * (1 - fall) + 0.13 * (q - np.floor(q) - 0.5) + 0.1 * c1 + 0.035 * c2
+    t2 = t2 + 0.5 * relief('cliff_side', x / ROCK, (z0 + floor(x, y)) / ROCK)  # крупные формы настоящей скалы со скана
     wall = smooth(-0.6, 0.0, t2) ** 0.9
     scree = foot * smooth(-0.6 - 1.9 * foot, -0.6, t + 0.12 * (fbm(x / 0.7, y / 0.7, 303, 3) - 0.5)) ** 1.7
     back = top - (top - 1.95) * smooth(0, 2.3, t)

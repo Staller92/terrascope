@@ -1,5 +1,6 @@
 """Земля одного слоя: сетка высот, русло и озеро, цвет по склону и высоте, материал с мелкой фактурой."""
 from valley.air import *
+from valley.cache import have
 
 
 class Land:
@@ -72,6 +73,7 @@ class Land:
         C = mix(C, stone, rock)
         scree = np.maximum(smooth(0.42, 0.62, slope + 0.25 * (n2 - 0.5)) * smooth(line, line + 0.8, H), smooth(0.15, 0.5, s.parts['talus'] + 0.5 * (n1 - 0.5))) * (1 - rock)
         C = mix(C, mix(hx('#5f5a53'), hx('#aaa091'), np.clip(1.6 * n2 - 0.3, 0, 1)), 0.9 * scree)
+        s.scree = scree
         s.wood *= 1 - 0.8 * smooth(0.3, 0.7, s.parts['talus'])
         # снег лежит в лощинах и на пологом, рёбра и стены голые. Край снега рваный
         soft = gaussian_filter(H, 2.5)
@@ -87,6 +89,8 @@ class Land:
         # ручьи в горах, галька у воды и мокрый край
         C = mix(C, hx('#9fbcc4'), 0.8 * smooth(0.93, 1.0, s.gully) * (1 - snow) * (1 - s.ice) * (slope < 0.9))
         C = mix(C, hx('#a69c8a') * (0.55 + 0.9 * n2)[..., None], smooth(0.75, 0.25, water) * smooth(40, 26, Y))
+        s.gravel = smooth(0.75, 0.25, water) * smooth(40, 26, Y) * (H > s.level)
+        s.moss = rock * smooth(0.5, 0.15, s.sunny) * (pk < 0.5) * smooth(0.4, 0.6, n1)  # на стене в тени мох
         C = mix(C, hx('#4f4a40'), 0.6 * smooth(0.12, -0.05, H - s.level) * smooth(0.8, 0.3, water))
         s.white = np.maximum(snow, s.ice)
         s.C = C
@@ -95,15 +99,16 @@ class Land:
         return map_coordinates(A, [np.interp(y, s.yy, np.arange(len(s.yy))), np.interp(u, s.uu, np.arange(len(s.uu)))], order=1, mode='nearest')
 
 
-def soil(grain=14.0):
-    """цвет лежит в вершинах, поверх него мелкая фактура и неровность: камень слоится, трава рябит, снег чистый"""
+def soil(grain=14.0, look=None):
+    """цвет лежит в вершинах. Поверх него рисунок и рельеф: со сканов, если они есть (look), иначе шумом.
+    look: что лежит на траве, скале, осыпи, гальке, снегу и во мху: (плитка, её размер в единицах сцены) или ничего"""
     m = paint('земля', 0.93)
     b = m.node_tree.nodes['Principled BSDF']
-    col, mask, pos = b.inputs['Base Color'].links[0].from_socket, node(m, 'Attribute'), node(m, 'NewGeometry')
-    mask.attribute_name = 'Mask'
-    rgb = node(m, 'SeparateColor')
-    wire(m, (mask.outputs['Color'], rgb.inputs[0]))
-    rock, snow, _ = rgb.outputs
+    col, mask, kind, pos = b.inputs['Base Color'].links[0].from_socket, node(m, 'Attribute'), node(m, 'Attribute'), node(m, 'NewGeometry')
+    mask.attribute_name, kind.attribute_name = 'Mask', 'Kind'
+    rgb, rgb2 = node(m, 'SeparateColor'), node(m, 'SeparateColor')
+    wire(m, (mask.outputs['Color'], rgb.inputs[0]), (kind.outputs['Color'], rgb2.inputs[0]))
+    (rock, snow, _), (scree, gravel, moss) = rgb.outputs, rgb2.outputs
     fine, mid, lay = node(m, 'TexNoise', Scale=grain * 4, Detail=3.0), node(m, 'TexNoise', Scale=grain, Detail=4.0), node(m, 'TexNoise', Scale=grain * 0.5, Detail=3.0)
     squash = node(m, 'VectorMath')  # пласты: шум растянут вдоль земли и сжат по высоте
     squash.operation = 'MULTIPLY'
@@ -115,26 +120,50 @@ def soil(grain=14.0):
     stone = calc(m, 'ADD', calc(m, 'MULTIPLY', lay.outputs[0], 0.6), calc(m, 'MULTIPLY', grit, 0.4))
     tex = calc(m, 'ADD', calc(m, 'MULTIPLY', rock, calc(m, 'SUBTRACT', stone, grit)), grit)
     gain = calc(m, 'MULTIPLY', calc(m, 'SUBTRACT', 1, calc(m, 'MULTIPLY', snow, 0.9)), calc(m, 'ADD', 0.5, calc(m, 'MULTIPLY', rock, 0.45)))
+    val = calc(m, 'ADD', 1, calc(m, 'MULTIPLY', calc(m, 'SUBTRACT', tex, 0.5), calc(m, 'MULTIPLY', gain, 2)))
+    high, power = tex, calc(m, 'MULTIPLY', gain, 0.9)
+    if look and have(*[v[0] for v in look.values() if v]):
+        from valley.scans import tile
+        wall = node(m, 'CombineXYZ')  # стена стоит лицом к зрителю: плитку кладём на неё спереди, как в сетке
+        xyz = node(m, 'SeparateXYZ')
+        wire(m, (pos.outputs['Position'], xyz.inputs[0]), (xyz.outputs[0], wall.inputs[0]), (xyz.outputs[2], wall.inputs[1]))
+        val, high = None, None
+        for key, weight, amount in (('grass', None, 0.8), ('scree', scree, 0.9), ('gravel', gravel, 0.9), ('rock', rock, 0.95), ('moss', moss, 0.9), ('snow', snow, 0.45)):
+            if not look.get(key):
+                continue
+            name, size = look[key][:2]
+            front = key == 'rock' and look[key][2:] == ('front',)
+            c, h = tile(m, name, wall.outputs[0] if front else pos.outputs['Position'], 1 / size, 0 if front or key in ('grass', 'gravel', 'snow') else 0.3)
+            if key == 'rock':  # вторая, мелкая и повёрнутая плитка прячет повтор первой
+                c2, h2 = tile(m, name, wall.outputs[0] if front else pos.outputs['Position'], 2.7 / size, 0 if front else 0.3, 0.6)
+                c, h = blend(m, c, c2, 0.4), calc(m, 'ADD', calc(m, 'MULTIPLY', h, 0.65), calc(m, 'MULTIPLY', h2, 0.35))
+            c = blend(m, (1, 1, 1), c, amount)
+            val, high = (c, h) if val is None else (blend(m, val, c, weight), calc(m, 'ADD', high, calc(m, 'MULTIPLY', weight, calc(m, 'SUBTRACT', h, high))))
+        power = calc(m, 'ADD', 0.45, calc(m, 'MULTIPLY', rock, 0.55))
     shade = node(m, 'Mix', _0=1.0)
     shade.data_type, shade.blend_type = 'RGBA', 'MULTIPLY'
-    val = calc(m, 'ADD', 1, calc(m, 'MULTIPLY', calc(m, 'SUBTRACT', tex, 0.5), calc(m, 'MULTIPLY', gain, 2)))
     bump = node(m, 'Bump', Distance=0.25 / grain)
-    wire(m, (col, shade.inputs[6]), (val, shade.inputs[7]), (shade.outputs[2], b.inputs['Base Color']), (tex, bump.inputs['Height']), (calc(m, 'MULTIPLY', gain, 0.9), bump.inputs['Strength']), (bump.outputs[0], b.inputs['Normal']))
+    wire(m, (col, shade.inputs[6]), (val, shade.inputs[7]), (shade.outputs[2], b.inputs['Base Color']), (high, bump.inputs['Height']), (power, bump.inputs['Strength']), (bump.outputs[0], b.inputs['Normal']))
     wire(m, (calc(m, 'SUBTRACT', 0.95, calc(m, 'MULTIPLY', snow, 0.35)), b.inputs['Roughness']))
     return air(m)
 
 
-def terrain(name, uu, yy, grain, hole=None, skirt=0):
+def terrain(name, uu, yy, grain, hole=None, skirt=0, look=None):
     """hole: (u0, u1, y0, y1) место, где поверх ляжет более мелкая сетка: там эта опускается и не мешает.
     skirt: на сколько ближний край слоя уходит отвесно вниз. Когда слои разъезжаются при прокрутке, под дальним не окажется дыры в небо"""
     g = Land(uu, yy)
     H = g.H
     if skirt:
         H, g.C = H.copy(), g.C.copy()
-        H[0], g.C[0] = -skirt, g.C[1] * 0.6
+        H[0] = -skirt
+        if skirt < 0.5:
+            g.C[:2] = hx('#1d1812')  # у среза это тёмная земля
+        else:
+            g.C[0] = g.C[1] * 0.6
     if hole:
         GU = np.broadcast_to(uu[None], g.Y.shape)
         H = H - 0.4 * smooth(hole[0], hole[0] + 0.02, GU) * smooth(hole[1], hole[1] - 0.02, GU) * smooth(hole[2], hole[2] + 0.15, g.Y) * smooth(hole[3], hole[3] - 0.15, g.Y)
-    ob = grid_mesh(name, np.stack([g.X, g.Y, H], -1), g.C, soil(grain))
+    ob = grid_mesh(name, np.stack([g.X, g.Y, H], -1), g.C, soil(grain, look))
     attrs(ob, 'Mask', [g.rock.ravel(), g.white.ravel(), g.wood.ravel()])
+    attrs(ob, 'Kind', [g.scree.ravel(), g.gravel.ravel(), g.moss.ravel()])
     return g
