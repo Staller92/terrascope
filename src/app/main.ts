@@ -9,7 +9,13 @@ import { contractAt, SEASON } from '../content/tasks';
 import { listenTo } from '../signal/signal';
 import { choose } from '../skins';
 import { skin } from '../skins/skin';
-import { readJournal } from '../meta/journal';
+import {
+  mergeJournals,
+  mirrorJournal,
+  parseJournal,
+  readJournal,
+  writeJournal,
+} from '../meta/journal';
 import { createBrief } from '../ui/brief';
 import { createCards } from '../ui/card';
 import { createCore, loadCore } from '../ui/core';
@@ -17,12 +23,13 @@ import { createHud, type Say } from '../ui/hud';
 import { createPanel, depthAt } from '../ui/panel';
 import { IN_SECTION, nearest, SIZES, type Size } from '../ui/panel/layout';
 import { createPlan } from '../ui/plan';
-import { buzz } from '../ui/buzz';
+import { buzz, setBuzzer } from '../ui/buzz';
 import { isMute, scan, setMute, tick, wake } from '../ui/sound';
 import { createShow } from '../view/show';
 import { createStage, STILL } from '../view/stage';
 import { answerOf, lessonOf, seasoned } from './advice';
 import { createBoring, rockName } from './boring';
+import { openHost } from './host';
 import { listen } from './input';
 import { createInspect } from './inspect';
 import { summaryOf } from './summary';
@@ -44,11 +51,19 @@ const query = new URLSearchParams(location.search);
 choose(query.get('skin'));
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
-const stage = await createStage(canvas),
-  show = createShow(stage);
+const [stage, host] = await Promise.all([createStage(canvas), openHost()]),
+  show = createShow(stage),
+  journal = readJournal();
+/* в Telegram журнал лежит ещё и в его облаке: он один на всех устройствах игрока */
+if (host.inside) {
+  const far = parseJournal(await host.load('journal'));
+  if (far) Object.assign(journal, mergeJournals(journal, far));
+  mirrorJournal((text) => host.save('journal', text));
+  if (far) writeJournal(journal);
+  setBuzzer(host.haptic);
+}
 /* какой контракт на очереди, знает журнал. ?task=N ставит нужный: для снимков и проверок */
-const journal = readJournal(),
-  pinned = query.get('task');
+const pinned = query.get('task');
 let task = pinned === null ? journal.stage : +pinned;
 let session: Session;
 let tool: Choice = null;
@@ -93,6 +108,8 @@ const draw = () => {
   }
   hud.draw(state());
   stage.render();
+  /* контракт начат: окно не закроется от случайного жеста без вопроса */
+  host.busy(session.state === 'play' && session.readings.length + session.holes.length > 0);
 };
 /* сколько места внизу заняли сами кнопки: от этого зависит, до какой высоты можно раскрыть графики */
 let buttons: number | undefined;
@@ -183,7 +200,7 @@ const buy = () => {
   if (!r) return;
   hush = performance.now() + 450;
   scan(r.id);
-  buzz(12);
+  buzz(12, 'order');
   /* купленный ответ должен быть виден, даже если панель свёрнута */
   const lane = IN_SECTION.includes(r.id) ? 'section' : r.id;
   if (!lanes().some((l) => l.id === lane)) size = 'mid';
@@ -482,3 +499,4 @@ if (import.meta.env.DEV)
     },
   });
 document.documentElement.dataset.ready = '1';
+host.ready();

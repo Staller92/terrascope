@@ -2,8 +2,13 @@
    Кнопка звука глушит и его: тихий режим значит тихий */
 import { isMute } from './sound';
 
-export const buzz = (pulse: number | number[]) => {
+/* окно, в котором идёт игра, может толкнуть телефон лучше браузера: так делает Telegram, и на iPhone тоже */
+let engine: ((kind: string) => boolean) | null = null;
+export const setBuzzer = (f: (kind: string) => boolean) => (engine = f);
+/* kind: имя события, по нему окно выбирает свой толчок */
+export const buzz = (pulse: number | number[], kind = '') => {
   if (isMute() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (kind && engine?.(kind)) return;
   try {
     navigator.vibrate?.(pulse);
   } catch {
@@ -28,7 +33,7 @@ export const shaken = <T extends object>(sting: T, pulse: Record<string, number 
       typeof f !== 'function'
         ? f
         : (...a: unknown[]) => {
-            if (pulse[k]) buzz(pulse[k]);
+            if (pulse[k]) buzz(pulse[k], k);
             return f(...a);
           },
     ]),

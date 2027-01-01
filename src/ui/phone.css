@@ -63,7 +63,7 @@
   }
   /* прицел стоит низко, карточка ушла наверх: деньги и название руды остаются видны */
   .look.up {
-    top: 62px;
+    top: calc(62px + var(--safe-top));
   }
   #hud:has(.look.up:not([hidden])) .task p {
     display: none;

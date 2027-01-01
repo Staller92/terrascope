@@ -36,23 +36,53 @@ const counts = (q: any) =>
       Number.isFinite(q[k]) && q[k] > 0 ? Math.floor(q[k]) : 0,
     ]),
   );
+/* запись из хранилища или из облака. Чужая или битая: null */
+export const parseJournal = (text: string | null | undefined): Journal | null => {
+  try {
+    const q = JSON.parse(text ?? 'null');
+    return q && Number.isFinite(q.xp)
+      ? { ...EMPTY, ...q, ...counts(q), relics: { ...q.relics } }
+      : null;
+  } catch {
+    return null;
+  }
+};
 /* хранилища может не быть или в нём чужая запись: тогда начинаем с чистого листа */
 export const readJournal = (): Journal => {
   try {
-    const q = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return q && Number.isFinite(q.xp)
-      ? { ...EMPTY, ...q, ...counts(q), relics: { ...q.relics } }
-      : { ...EMPTY, relics: {} };
+    return parseJournal(localStorage.getItem(KEY)) ?? { ...EMPTY, relics: {} };
   } catch {
     return { ...EMPTY, relics: {} };
   }
 };
+/* кто ещё хранит журнал: облако окна, в котором идёт игра */
+let mirror: ((text: string) => void) | null = null;
+export const mirrorJournal = (f: (text: string) => void) => (mirror = f);
 export const writeJournal = (j: Journal) => {
+  const text = JSON.stringify(j);
   try {
-    localStorage.setItem(KEY, JSON.stringify(j));
+    localStorage.setItem(KEY, text);
   } catch {
     /* в этом окне сохранять нельзя: играем без памяти */
   }
+  mirror?.(text);
+};
+/* журналы одного игрока с двух устройств: по каждому счёту берём того, кто ушёл дальше. Ничего не складываем:
+   одна и та же находка записана в обоих */
+export const mergeJournals = (a: Journal, b: Journal): Journal => {
+  const top = (k: 'xp' | 'wins' | 'tasks' | 'stage' | 'cash') => Math.max(a[k], b[k]),
+    relics: Journal['relics'] = { ...a.relics };
+  for (const [id, n] of Object.entries(b.relics) as [RelicId, number][])
+    relics[id] = Math.max(relics[id] ?? 0, n);
+  return {
+    xp: top('xp'),
+    wins: top('wins'),
+    tasks: top('tasks'),
+    stage: top('stage'),
+    cash: top('cash'),
+    streak: (a.tasks >= b.tasks ? a : b).streak,
+    relics,
+  };
 };
 export const rankOf = (xp: number) => {
   let i = RANKS.length - 1;
