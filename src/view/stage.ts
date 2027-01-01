@@ -36,6 +36,8 @@ export interface Stage {
   calm: (v: number) => void;
   /* ехать за долотом: tall метров по высоте над кнопками, at на какой доле высоты держать точку. null отпускает */
   follow: (v: { x: number; y: number; tall: number; at: number } | null) => void;
+  /* прогулка: камера стоит на лугу и ходит только вбок, земля под ногами у нижнего края. null возвращает к работе */
+  stroll: (ground: ((x: number) => number) | null, sill?: number) => void;
   /* отъехать и показать участок целиком */
   rest: (x: number, see?: number | null) => void;
   /* толчок камеры, сила в точках экрана */
@@ -70,6 +72,9 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     last = 0,
     back: Eye | null = null,
     chase: { x: number; y: number; tall: number; at: number } | null = null,
+    walk: ((x: number) => number) | null = null,
+    sill = 0 /* высота нижней строки на прогулке, px */,
+    near = 1 /* во сколько раз приблизились на прогулке */,
     jolt = 0,
     own = false /* игрок сам сдвинул или приблизил карту */,
     pace = 9;
@@ -98,10 +103,29 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       Math.max(SKY - Math.max(0, SKY + map.depth - clear / z), -chase.y + chase.at * chase.tall),
     );
   };
+  /* столько единиц помещается вширь. Меньше нельзя: картинка долины станет мутной */
+  const STROLL = { narrow: 560, wide: 1150, sky: 980 };
+  const strolling = () => {
+    if (!walk) return;
+    /* выше неба камера не смотрит: на узком высоком экране долина просто ближе */
+    const wide = Math.min(
+        (innerWidth < innerHeight ? STROLL.narrow : STROLL.wide) / near,
+        (STROLL.sky * innerWidth) / (innerHeight - sill),
+      ),
+      z = aim.wide / wide;
+    aim.z = z;
+    aim.x = Math.min(map.width - wide * 0.3, Math.max(wide * 0.3, aim.x));
+    /* край луга прячется за нижней строкой целиком, даже на склоне: меряем по самому высокому месту в кадре */
+    let high = Infinity;
+    for (let i = -4; i <= 4; i++)
+      high = Math.min(high, walk(Math.min(map.width, Math.max(0, aim.x + (i / 8) * wide))));
+    aim.top = ((1 - sill / innerHeight) * aim.tall) / z - high;
+  };
   const step = (dt: number) => {
     if (!map.width) return; /* окна ещё нет */
     if (!STILL) time.value += dt;
     chasing();
+    strolling();
     /* за долотом едем мягче, чем за пальцем */
     pace += ((chase ? 3.6 : 9) - pace) * Math.min(1, dt * 1.6);
     const k = STILL ? 1 : 1 - Math.exp(-dt * pace);
@@ -180,7 +204,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       const first = !map.width;
       Object.assign(map, { width, depth, clear: 1 - Math.min(0.6, footer / innerHeight) });
       Object.assign(aim, v);
-      if (first || !chase)
+      if (first || (!chase && !walk))
         point(first || !own ? { x: first ? width / 2 : aim.x, top: calmTop(), z: 1 } : aim);
       if (first) now = { ...aim };
     },
@@ -192,13 +216,22 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       x: ((x - now.x) / (now.wide / now.z) + 0.5) * innerWidth,
       y: ((now.top + y) / (now.tall / now.z)) * innerHeight,
     }),
-    look: (x) => point({ ...aim, x }),
+    look: (x) => (walk ? (aim.x = x) : point({ ...aim, x })),
+    stroll(ground, px = 0) {
+      sill = px;
+      walk = ground;
+      near = 1;
+      if (walk) return void (chase = back = null);
+      own = false;
+      point({ x: aim.x, top: calmTop(), z: 1 });
+    },
     home: () => {
       back = must = null;
       own = false;
       point({ x: map.width / 2, top: calmTop(), z: 1 });
     },
     drag: (px, py) => {
+      if (walk) return void (aim.x -= (px / innerWidth) * (aim.wide / aim.z));
       back = null; /* игрок сам взялся за карту: больше не возвращаем */
       own = true;
       point({
@@ -208,6 +241,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       });
     },
     zoom: (k, px, py) => {
+      if (walk) return void (near = Math.min(1.5, Math.max(0.8, near * k)));
       back = null;
       own = true;
       point(zoomAt(aim, aim, k, px / innerWidth, py / innerHeight));

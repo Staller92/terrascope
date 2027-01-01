@@ -24,7 +24,11 @@ export const createLook = (root: HTMLElement) => {
   card.setAttribute('role', 'status');
   shut.setAttribute('aria-label', 'Закрыть');
   card.append(glass, words, list, shut);
-  card.onclick = () => (card.hidden = true);
+  /* карточка могла выскочить прямо под пальцем: то же касание её не закрывает */
+  let born = 0;
+  card.onclick = () => {
+    if (performance.now() - born > 350) card.hidden = true;
+  };
   root.append(card);
   return {
     /* сюда сцена кладёт увеличенный кусочек стены */
@@ -33,6 +37,7 @@ export const createLook = (root: HTMLElement) => {
     show(v: Seen | null, at: { x: number; y: number } = { x: 0, y: 0 }) {
       card.hidden = !v;
       if (!v) return;
+      born = performance.now();
       words.replaceChildren(el('small', '', v.kind), el('b', '', v.name), el('p', '', v.text));
       list.replaceChildren(
         ...v.rows.map(([a, b, tone]) => {

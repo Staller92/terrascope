@@ -9,6 +9,7 @@ import { createLook } from './look';
 import type { Lane, Size } from './panel/layout';
 import { createReadout } from './readout';
 import { createSight } from './sight';
+import { createWalk } from './walk';
 
 export type Pick = string;
 /* фраза над кнопками: одной строкой или уроком, где главное крупно, а оговорка тише */
@@ -31,6 +32,8 @@ export interface HudState {
   tool: ToolId | null;
   panel: { lanes: Lane[]; height: number };
   size: Size;
+  /* панель едет за пальцем: сама она в это время не догоняет */
+  free: boolean;
   /* кнопка «Что здесь?»: ready, если под прицелом уже мерили, quiet, если ещё нет, null: её нет */
   ask: 'ready' | 'quiet' | null;
   /* none: под курсором этим прибором не мерили */
@@ -87,8 +90,11 @@ export const createHud = (
     /* высота панели: стрелкой на шаг или ручкой, на сколько точек подняли */
     size: (d: 1 | -1) => void;
     pull: (up: number, first: boolean) => void;
+    drop: (flick: number) => void;
     fold: () => void;
     solo: (id: ToolId) => void;
+    /* прогулка: начать или закончить */
+    stroll: (v: boolean) => void;
     /* нажали на фразу: прочитано */
     hush: () => void;
   },
@@ -108,7 +114,7 @@ export const createHud = (
     bar = el('div', 'bar'),
     row = el('div', 'chips'),
     ask = el('button', 'ask'),
-    handle = createHandle({ step: on.size, drag: on.pull, fold: on.fold }),
+    handle = createHandle({ step: on.size, drag: on.pull, drop: on.drop, fold: on.fold }, bar),
     glints = createGlints(),
     graph = el('canvas'),
     tools = el('div'),
@@ -147,6 +153,7 @@ export const createHud = (
   root.replaceChildren(space, head, glints.root, ...sight.parts, core, live, shout, say, foot);
   const card = createLook(root),
     readout = createReadout(root),
+    walk = createWalk(root, () => on.stroll(false)),
     digest = createDigest(root, foot, { solo: on.solo, take: on.pick }),
     /* карточка осмотра и сводка не живут вместе: открыл одну, другая ушла */
     look = {
@@ -198,7 +205,8 @@ export const createHud = (
     wear(s);
     speak(s.message);
     panel.style.height = `${s.panel.height}px`;
-    panel.dataset.size = s.size;
+    panel.classList.toggle('free', s.free);
+    root.dataset.size = s.size;
     foot.classList.toggle('open', !!s.layers.length);
     bar.hidden = !s.layers.length;
     ask.hidden = !s.ask;
@@ -224,7 +232,7 @@ export const createHud = (
     }
     for (const l of s.layers) {
       const c = chips.get(l.id)!;
-      c.value.textContent = l.value;
+      if (c.value.textContent !== l.value) c.value.textContent = l.value;
       c.value.classList.toggle('none', !!l.none);
       c.button.title = `${l.name}: ${l.value}`;
       c.button.setAttribute('aria-label', c.button.title);
@@ -297,6 +305,7 @@ export const createHud = (
     },
     graph,
     readout,
+    walk,
     digest,
     draw(s: HudState) {
       draw(s);

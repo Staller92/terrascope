@@ -33,6 +33,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   e.textContent = text;
   return e;
 };
+/* тот же текст второй раз не пишем: Safari и Telegram на Mac теряют нажатие, если слово под пальцем подменили */
+const write = (e: HTMLElement, t: string) => {
+  if (e.textContent !== t) e.textContent = t;
+};
 export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () => void) => {
   const line = el('div', 'cursor'),
     ghost = el('div', 'ghost'),
@@ -83,13 +87,13 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
       if (by && !v.quiet) {
         /* прицел ушёл за край земли: глубины на экране нет, остаётся только место */
         const under = at ? v.deep : '';
-        deep.textContent = v.name && at ? v.name : under || v.place;
-        place.textContent = !at ? '' : v.name ? `${under} · ${v.place}` : under ? v.place : '';
+        write(deep, v.name && at ? v.name : under || v.place);
+        write(place, !at ? '' : v.name ? `${under} · ${v.place}` : under ? v.place : '');
         place.hidden = !place.textContent;
         order.hidden = !v.order;
         if (v.order) {
-          what.textContent = v.order.text;
-          price.textContent = v.order.price;
+          write(what, v.order.text);
+          write(price, v.order.price);
           price.hidden = !v.order.price;
           order.disabled = v.order.off;
         }

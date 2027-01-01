@@ -18,6 +18,23 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
     g.hud.look.show(null);
     g.draw();
   };
+  /* двойное нажатие на долину: ни кнопок, ни разреза, только природа и то, что лежит на земле */
+  g.stroll = (v) => {
+    if (v === g.hud.walk.on) return;
+    if (v && (g.boring.phase !== 'off' || g.session.state !== 'play' || show.working())) return;
+    g.tool = null;
+    g.message = '';
+    g.hud.look.show(null);
+    g.brief.close();
+    g.hud.walk.show(v);
+    g.strolled = true;
+    show.stroll(v, g.hud.walk.height);
+    g.aim();
+    g.draw();
+    g.fit();
+    /* вернулся: прицел стоит у последней находки, и она на экране */
+    if (!v && g.aimed) stage.look(g.aimed.x);
+  };
   /* на графиках остался один прибор. Ещё раз: вернулись все */
   const solo = (id: ToolId) => {
     const all = KIT.filter((k) => g.session.readings.some((o) => o.id === k)),
@@ -34,6 +51,9 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
         g.task = pinned === null ? journal.stage : g.task + 1;
         return g.start();
       }
+      /* графики были раскрыты, приборы сложены: возвращаем и то и другое. Бурить тоже надо видя землю */
+      if (id === 'up') return g.resize('mid');
+      if (id === 'drill' && g.size === 'tall') g.size = 'mid';
       if (id === 'back') {
         g.boring.plan(false);
         g.tool = null;
@@ -78,6 +98,7 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
             : '';
       g.draw();
     },
+    stroll: g.stroll,
     /* фразу прочитали: нажатие её убирает и отдаёт место земле */
     hush() {
       if (g.tool || g.boring.phase !== 'off') return;
@@ -119,11 +140,22 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       solo(id);
       g.draw();
     },
-    /* панель тянут пальцем: она встаёт на ближайшую из трёх высот */
+    /* панель едет за пальцем, а отпущенная встаёт на ближайшую из трёх высот. Смахнул: на следующую по ходу */
     pull(up, first) {
-      const tall = (q: Size) => panelOf(g.session, g.boring.live, q, g.buttons).height;
-      if (first) g.held = tall(g.size);
-      g.resize(nearest({ low: tall('low'), mid: tall('mid'), tall: tall('tall') }, g.held + up));
+      if (first) {
+        g.held = panelOf(g.session, g.boring.live, g.size, g.buttons).height;
+        g.hud.look.show(null);
+      }
+      g.free = Math.max(0, g.held + up);
+      g.hud.peek(g.state());
+    },
+    drop(flick) {
+      const tall = (q: Size) => panelOf(g.session, g.boring.live, q, g.buttons).height,
+        near = nearest({ low: tall('low'), mid: tall('mid'), tall: tall('tall') }, g.free ?? 0),
+        to = flick ? SIZES[SIZES.indexOf(g.size) + flick] : near;
+      g.free = null;
+      g.size = to ?? near;
+      g.draw();
     },
   };
 };

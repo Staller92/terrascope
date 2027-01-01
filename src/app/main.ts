@@ -88,7 +88,9 @@ const g = {
   told: false,
   buttons: undefined,
   hush: 0,
+  strolled: false,
   held: 0,
+  free: null,
   query,
   pinned,
   canvas,
@@ -169,7 +171,7 @@ stage.onFrame((dt) => {
   const span = stage.span(),
     x = stage.center();
   /* карту увели пальцем: прицел остаётся на экране */
-  if (g.aimed && !g.boring.live && !show.working()) {
+  if (g.aimed && !g.boring.live && !show.working() && !hud.walk.on) {
     const edge = Math.min(span / 2, 36 * (span / innerWidth)),
       to = Math.min(x + span / 2 - edge, Math.max(x - span / 2 + edge, g.aimed.x));
     if (Math.abs(to - g.aimed.x) > 1) {

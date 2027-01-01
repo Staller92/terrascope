@@ -37,10 +37,13 @@ export interface Game {
   told: boolean;
   /* сколько места внизу заняли сами кнопки: от этого зависит, до какой высоты можно раскрыть графики */
   buttons: number | undefined;
+  /* на прогулке уже были */
+  strolled: boolean;
   /* двойное нажатие на кнопку: второе попадает уже на землю, его пропускаем до этого времени */
   hush: number;
-  /* высота панели в начале жеста */
+  /* высота панели в начале жеста и та, что сейчас под пальцем */
   held: number;
+  free: number | null;
 
   /* ── части, собранные при запуске ── */
   query: URLSearchParams;
@@ -72,6 +75,8 @@ export interface Game {
   within: (x: number, depth: number | null) => Cursor;
   point: (x: number, depth?: number | null) => void;
   trail: (at: Cursor | null) => void;
+  /* прогулка по долине */
+  stroll: (v: boolean) => void;
   /* предпросмотр участка под прицелом */
   aim: () => void;
   buy: () => void;

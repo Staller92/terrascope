@@ -19,6 +19,8 @@ export interface Look {
   live?: boolean;
   /* сколько точек внизу заняло всё, кроме пластины: значки и кнопки. Мерит экран */
   buttons?: number;
+  /* панель тянут: она ровно такой высоты, какую показывает палец */
+  free?: number | null;
 }
 export const IN_SECTION: ToolId[] = ['cur', 'ip', 'snd'];
 /* телефон на боку. screen и wide те же, что в блоке низкого окна в hud.css */
@@ -51,7 +53,7 @@ const DESK: Plate = {
   HAND: Plate = {
     sky: 200,
     mid: 0.29,
-    tall: 0.5,
+    tall: 0.62,
     soil: 16,
     rad: 18,
     axis: 16,
@@ -81,14 +83,17 @@ export const layout = (
   has: Set<ToolId>,
   screen: number,
   wide: number = LOW.wide,
-  { size = 'mid', live = false, buttons = BUTTONS }: Look = {},
+  { size = 'mid', live = false, buttons = BUTTONS, free = null }: Look = {},
 ): { lanes: Lane[]; height: number } => {
-  if (!has.size || size === 'low') return { lanes: [], height: 0 };
+  if (!has.size || (size === 'low' && free === null)) return { lanes: [], height: 0 };
   const p = plateOf(screen, wide),
-    big = size === 'tall',
     /* больше этого пластина не растёт никогда: иначе она вытолкнет кнопки за край */
     most = screen - buttons - p.sky,
-    room = Math.min(most, screen * (big ? p.tall : p.mid) * (live ? 0.9 : 1)),
+    usual = Math.min(most, screen * p.mid * (live ? 0.9 : 1)),
+    want = free ?? (size === 'tall' ? screen * p.tall * (live ? 0.9 : 1) : usual),
+    /* ниже обычной высоты полосы не сжимаются: край просто наезжает на них сверху вниз */
+    room = Math.max(usual, Math.min(most, want)),
+    big = room > usual * 1.15,
     curves = (['mag', 'grav'] as const).filter((id) => has.has(id)),
     section = IN_SECTION.some((id) => has.has(id)),
     /* нет ни кривых, ни разреза: почве и радиометрии можно дать больше места */
@@ -113,7 +118,7 @@ export const layout = (
     if (height) lanes.push({ id, top: y, height });
     y += height;
   }
-  return { lanes, height: y };
+  return { lanes, height: free === null ? y : Math.max(0, Math.min(y, Math.round(free))) };
 };
 /* какая высота ближе к той, до которой игрок дотянул панель */
 export const nearest = (heights: Record<Size, number>, want: number): Size =>

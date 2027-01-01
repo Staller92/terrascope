@@ -42,24 +42,39 @@ export const wirePointer = (g: Game) => {
   listen(canvas, stage, {
     hold: (v) => g.boring.boost(v),
     hover(at) {
-      if (!at || g.boring.live) return g.trail(null);
+      if (!at || g.boring.live || g.hud.walk.on) return g.trail(null);
       const p = under(at.x, at.y);
       canvas.style.cursor = g.tool ? 'crosshair' : g.inspect.odd(p.x, p.depth) ? 'help' : '';
       g.trail(g.within(p.x, p.depth));
     },
+    /* дважды по долине: на прогулку. Дважды на прогулке: обратно */
+    twice(px, py) {
+      const on = g.hud.walk.on;
+      if (!on && under(px, py).depth >= 0) return false;
+      g.stroll(!on);
+      return g.hud.walk.on !== on;
+    },
     tap(px, py, touch) {
       const p = under(px, py);
+      if (g.hud.walk.on) {
+        /* на прогулке нажимается только то, что лежит на земле */
+        const seen =
+          p.depth < 25 && p.depth > -70 ? g.inspect.look(p.x, Math.min(p.depth, 20)) : null;
+        g.hud.look.show(seen, { x: px, y: py });
+        if (seen) g.aimed = g.within(p.x, 1);
+        return stage.render();
+      }
       press(p.x, p.depth, true, touch);
     },
     press(px, py) {
-      if (g.tool || g.boring.phase !== 'off') return;
+      if (g.tool || g.boring.phase !== 'off' || g.hud.walk.on) return;
       const p = under(px, py);
       buzz(8, 'ping');
       press(p.x, p.depth, true);
     },
     /* за сам прицел можно взяться и тянуть */
     grab(px, py) {
-      if (!g.aimed || g.boring.phase !== 'off') return false;
+      if (!g.aimed || g.boring.phase !== 'off' || g.hud.walk.on) return false;
       const s = stage.toScreen(g.aimed.x, g.session.ground(g.aimed.x) + (g.aimed.depth ?? 0));
       return Math.hypot(s.x - px, s.y - py) < 34;
     },
@@ -139,6 +154,7 @@ export const wirePointer = (g: Game) => {
   };
   listenKeys({
     back() {
+      if (g.hud.walk.on) return g.stroll(false);
       if (g.brief.open) return g.brief.close();
       if (g.hud.look.open) return g.hud.look.show(null);
       if (g.boring.phase === 'plan') document.querySelector<HTMLElement>('#tools button')?.click();

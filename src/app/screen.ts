@@ -17,6 +17,7 @@ import { measured } from './summary';
 /* под пальцем порода называет себя сама, а карточка открывается, если подержать */
 const touch = () => matchMedia('(pointer: coarse)').matches;
 export const KNOWS = 2,
+  WALK = 'Нажми дважды на долину: всё лишнее исчезнет, и можно просто погулять',
   HOLD = 'Подержи палец на графике: покажу все ответы в этом месте',
   look = () =>
     touch()
@@ -33,6 +34,7 @@ export const createScreen = (g: Game) => {
       message: g.message,
       size: g.size,
       buttons: g.buttons,
+      free: g.free,
       live: g.boring.live,
       /* на спуске цифры у графиков говорят про место под долотом */
       cursor: g.boring.bore ? { x: g.boring.bore.tip.x, depth: null } : (g.hover ?? g.aimed),
@@ -58,8 +60,37 @@ export const createScreen = (g: Game) => {
             ? skin().word.free
             : skin().word.onward,
     });
-  g.lanes = () => panelOf(g.session, g.boring.live, g.size, g.buttons).lanes;
+  g.lanes = () => panelOf(g.session, g.boring.live, g.size, g.buttons, g.free).lanes;
+  /* подсказку прочитали: она сворачивается сама и отдаёт место земле. Время по длине, с запасом на медленное чтение.
+     Не трогаем то, что ждёт действия: урок с кнопкой, бурение и первый шаг самого первого контракта */
+  let told: unknown = '',
+    timer = 0;
+  const fade = () => {
+    if (g.message === told) return;
+    told = g.message;
+    clearTimeout(timer);
+    const m = g.message;
+    if (
+      STILL ||
+      !m ||
+      g.tool ||
+      g.boring.phase !== 'off' ||
+      (g.first() && !g.session.readings.length)
+    )
+      return;
+    const size =
+      typeof m === 'string' ? m.length : `${m.head ?? ''}${m.text}${m.tail ?? ''}`.length;
+    timer = window.setTimeout(
+      () => {
+        if (g.message !== m || g.tool || g.boring.phase !== 'off') return;
+        g.message = '';
+        g.draw();
+      },
+      3500 + size * 65,
+    );
+  };
   g.draw = () => {
+    fade();
     if (g.session.state !== 'play' && !g.over) {
       g.over = true;
       g.aimed = g.hover = null;
@@ -112,9 +143,11 @@ export const createScreen = (g: Game) => {
     const first = g.first();
     g.message = first
       ? `Начни с прибора «${skin().name[first] ?? TOOLS[first].n}»`
-      : g.inspect.count() >= KNOWS
-        ? ''
-        : look();
+      : g.task === 1 && !g.session.readings.length && !g.strolled
+        ? WALK
+        : g.inspect.count() >= KNOWS
+          ? ''
+          : look();
     g.brief.task(
       g.session.mineral,
       !STILL || query.has('brief'),

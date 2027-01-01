@@ -78,7 +78,10 @@ export const createOverlay = (d: {
         plan: boring.path(),
         ground: s.ground,
       });
-    hud.glints.draw(!tool && !live && s.state === 'play' && !STILL ? d.spots() : []);
+    /* на прогулке искры только у того, что лежит на земле */
+    const calm = !tool && !live && s.state === 'play' && !STILL;
+    hud.glints.draw(calm ? d.spots().filter((q) => !hud.walk.on || q.key.startsWith('sign')) : []);
+    if (hud.walk.on) return;
     const at = live ? null : aim,
       words = hud.message.getBoundingClientRect(),
       goal = boring.goal && stage.toScreen(boring.goal.x, boring.goal.y),
