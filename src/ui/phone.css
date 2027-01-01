@@ -250,3 +250,11 @@
     font-size: 13px;
   }
 }
+
+@media (max-width: 374px) {
+  #hud .tags .chip {
+    gap: 4px;
+    padding-inline: 6px 0;
+    font-size: 12.5px;
+  }
+}

@@ -113,7 +113,12 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
           move(note, {
             x: fit(right ? by.x + 30 : by.x - 30 - w),
             /* посередине шапка пуста: там подпись может подняться до самого верха */
-            y: Math.max(by.x > 420 && by.x < innerWidth - 420 ? 10 : 64, Math.min(low, by.y - 18)),
+            y: Math.max(
+              by.x > (root.classList.contains('tight') ? 300 : 420) && by.x < innerWidth - 420
+                ? 10
+                : 64,
+              Math.min(low, by.y - 18),
+            ),
           });
         }
       }
