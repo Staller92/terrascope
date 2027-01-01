@@ -1,12 +1,14 @@
 /* ═══ ОСМОТР ═══ что игрок видит в том месте, куда нажал: след, находка, камни на земле или сама порода.
    Смотреть можно сколько угодно, денег это не стоит. Берёт только то, что и так нарисовано на экране */
+import { ORES } from '../content/ores';
 import { RELICS } from '../content/relics';
 import { ROCKS } from '../content/rocks';
 import { cash } from '../content/scale';
-import type { Session } from '../core/types';
+import { TOOLS } from '../content/tools';
+import type { OreId, Session } from '../core/types';
 import { EFFORT } from '../skins/wall';
 import { skin } from '../skins/skin';
-import type { Seen } from '../ui/look';
+import type { Row, Seen } from '../ui/look';
 import type { Spot } from '../ui/glints';
 import { seat } from '../view/inrock';
 import type { Show } from '../view/show';
@@ -21,6 +23,24 @@ const halves = (t: string) => {
   return i < 0 ? ['', t] : [t.slice(0, i), `${rest[0].toUpperCase()}${rest.slice(1)}.`];
 };
 type Find = { key: string; card: Seen; x: number; y: number; wide: number };
+const low = (t: string) => `${t[0].toLowerCase()}${t.slice(1)}`;
+/* чей это след, своей руды или чужой, и каким прибором его проверить. Всё это есть в задании: недра тут ни при чём */
+const whose = (k: string, mine: OreId): Row[] => {
+  const o = (Object.keys(ORES) as OreId[]).find((id) => ORES[id].sign === k);
+  if (!o) return [];
+  if (o !== mine) return [['Руда', `${ORES[o].what}, ты ищешь другое`, 'off']];
+  const [tell, by] = skin().brief[o].tells[0];
+  return [
+    ['Руда', `${ORES[o].what}, её ты и ищешь`, 'own'],
+    ['Чем проверить', `${skin().name[by] ?? TOOLS[by].n}: ${low(tell)}`],
+  ];
+};
+/* бывает ли руда из задания в таком слое: это знает учебник, а не участок */
+const homeIn = (layer: number, mine: OreId): Row => {
+  const h = skin().home[mine],
+    here = h.any ?? h.in?.[layer];
+  return [ORES[mine].n, here ?? skin().word.away, here ? 'own' : 'off'];
+};
 
 export const createInspect = (d: {
   stage: Stage;
@@ -50,7 +70,7 @@ export const createInspect = (d: {
         );
       return {
         key: `sign${q.x}`,
-        card: { kind: FREE, name, text, rows: [] },
+        card: { kind: FREE, name, text, rows: whose(sign, s.mineral) },
         x: q.x,
         y: s.ground(q.x) - 14,
         wide: 190,
@@ -70,7 +90,7 @@ export const createInspect = (d: {
         );
       return {
         key: `trace${q.x}`,
-        card: { kind: FREE, name, text, rows: [inside] },
+        card: { kind: FREE, name, text, rows: [inside, ...whose(c.trace, s.mineral)] },
         x: q.x,
         y: seat((v) => column(v)!, q).y,
         wide: q.r * 2.7,
@@ -104,6 +124,7 @@ export const createInspect = (d: {
         name: rock.n,
         text: `${w.is} ${w.look}`,
         rows: [
+          homeIn(layer, s.mineral),
           ['Бурить', EFFORT.find(([h]) => rock.h <= h)![1]],
           ['Магнитка', w.magnet],
           ['Бывает внутри', w.holds],

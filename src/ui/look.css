@@ -269,6 +269,13 @@
   margin: 0;
   text-align: right;
 }
+/* строка про руду из задания: своя светится, чужая гаснет */
+.look dl > .own dd {
+  color: var(--main);
+}
+.look dl > .off dd {
+  color: var(--soft);
+}
 
 /* земли мало, экран широкий: карточка ложится вдоль */
 @media (min-width: 900px) {

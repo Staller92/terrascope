@@ -3,8 +3,10 @@ export interface Seen {
   kind: string;
   name: string;
   text: string;
-  rows: [string, string][];
+  /* третьим словом тон строки: own это про твою руду, off не про неё */
+  rows: Row[];
 }
+export type Row = [string, string] | [string, string, 'own' | 'off'];
 const el = (tag: string, cls = '', text = '') => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -31,8 +33,8 @@ export const createLook = (root: HTMLElement) => {
       if (!v) return;
       words.replaceChildren(el('small', '', v.kind), el('b', '', v.name), el('p', '', v.text));
       list.replaceChildren(
-        ...v.rows.map(([a, b]) => {
-          const r = el('div');
+        ...v.rows.map(([a, b, tone]) => {
+          const r = el('div', tone ?? '');
           r.append(el('dt', '', a), el('dd', '', b));
           return r;
         }),

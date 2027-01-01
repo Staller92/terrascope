@@ -12,7 +12,7 @@ import { seismic } from '../view/survey/seismic';
 import { soil } from '../view/survey/soil';
 import type { Skin } from './skin';
 import { ROCK } from './wall';
-import { BRIEF, LESSON, PROBE, SCALE, VERSION } from './words';
+import { AWAY, BRIEF, HOME, LESSON, MARK, PROBE, SCALE, VERSION } from './words';
 
 export const CINE: Skin = {
   art: {},
@@ -101,6 +101,9 @@ export const CINE: Skin = {
     pond: 'Круглое озерцо: такие бывают над алмазной трубкой, а бывают просто так',
     quartz: 'Белый кварц: в нём бывает золото, но чаще нет',
     yellow: 'Жёлтая охра: такой налёт даёт уран, но не только он',
+    spring: 'Родник: где-то под землёй вода. Близко она или глубоко, не видно',
+    sink: 'Воронка: под ней вода могла вымыть пустоту. А могла просто осесть земля',
+    boulder: 'Чёрные валуны: это базальт. Лежит ли он и под землёй, не видно',
   },
   stain: {
     rust: 'Ржавые потёки: их оставляет железо. Рядом ли оно, скажет магнитка',
@@ -116,7 +119,10 @@ export const CINE: Skin = {
   probe: PROBE,
   scale: SCALE,
   rock: ROCK,
+  home: HOME,
+  mark: MARK,
   word: {
+    away: AWAY,
     where: 'Где искать',
     what: 'Что искать',
     deep: 'На какой глубине',

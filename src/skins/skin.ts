@@ -7,7 +7,7 @@ import type { Sting } from '../ui/drillsound';
 import type { AimLook } from '../view/aim';
 import type { Layer } from '../view/marks';
 import type { RockCard } from './wall';
-import type { Brief, Lesson, Version } from './words';
+import type { Brief, Home, Lesson, Version } from './words';
 
 type PerTool<T> = Partial<Record<ToolId, T>>;
 export interface Skin {
@@ -40,6 +40,10 @@ export interface Skin {
   stain: Record<string, string>;
   /* карточки пород, которые открывает осмотр. Ключ тот же, что у породы в content/rocks.ts */
   rock: Record<string, RockCard>;
+  /* в каком слое бывает руда и что сказать про остальные слои */
+  home: Record<OreId, Home>;
+  /* приметы недр: родник, воронка, валуны. Чем грозят буру и чем проверить */
+  mark: Record<string, { risk: string; check: string }>;
   /* остальные слова на экране */
   word: Record<string, string>;
   icon: Record<string, string>;
