@@ -33,7 +33,7 @@ for (const [k, v] of changes) {
 const run = (cfg: Config) => {
   const results: Record<string, Record<string, any[]>> = {};
   for (const j of labJobs(cfg, n))
-    ((results[j.k] ??= {})[j.m] ??= []).push(playOne(j.w, j.m, j.s + 5000, cfg, j.o));
+    ((results[j.k] ??= {})[j.m] ??= []).push(playOne(j.w, j.m, j.s + 5000, cfg, j.o, true));
   return labReport(results);
 };
 const pc = (v: number) => `${Math.round(v * 100)}%`.padStart(5);

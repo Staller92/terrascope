@@ -1,17 +1,36 @@
 {
   "locks": [
     {
-      "id": "core",
-      "words": "Модель нравится: недра, приборы, числа баланса и роботы",
+      "id": "style",
+      "words": "Кино-реализм",
       "since": "2026-12-30",
       "files": [
-        "src/core/**",
-        "src/agents/**",
-        "src/lab/**",
-        "src/content/*.ts",
-        "tests/golden-core.json"
+        "art/refs/approved.jpg",
+        "art/blender/look_cine.py"
       ],
-      "print": "1dbff4deefa06110"
+      "print": "2c2dae328bb5d879"
+    },
+    {
+      "id": "base",
+      "words": "этот дизайн мне в целом нравится, давай его за основу возьмём",
+      "since": "2026-12-31",
+      "files": [
+        "art/blender/rocks.py",
+        "art/blender/land.py",
+        "art/blender/sky.py",
+        "art/blender/plants.py",
+        "art/blender/fleet/fossils.py",
+        "public/rock/**",
+        "public/land/**",
+        "public/fossil/**",
+        "public/gear/**",
+        "public/rig/**",
+        "src/view/strata.ts",
+        "src/view/land.ts",
+        "src/view/traces.ts",
+        "src/view/inrock.ts"
+      ],
+      "print": "ac4111fe94ca2d5a"
     }
   ]
 }

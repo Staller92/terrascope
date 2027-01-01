@@ -1,110 +1,397 @@
-/* ═══ СЕРАЯ КОРОБКА ═══ новая картинка на новом ядре. Играть можно, красоты ещё нет.
-   Полная прежняя версия лежит в prototype/terrascope-2.html */
+/* ═══ ИГРА ═══ склеивает правила, картинку и кнопки.
+   Три занятия: осмотр (так всегда, пока ничего не выбрано), разведка прибором и бурение. Земля и графики отвечают на нажатие
+   бесплатно, деньги тратят только кнопки. Полная прежняя версия лежит в prototype/terrascope-2.html */
 import { cloneConfig } from '../core/config';
 import { createSession } from '../core/session';
 import type { OreId, Session, ToolId } from '../core/types';
-import { ORES } from '../content/ores';
 import { FIRST_TASKS } from '../content/tasks';
-import { TOOLS } from '../content/tools';
-import { createHud } from '../ui/hud';
-import { buildHole, buildReading } from '../view/marks';
-import { createStage } from '../view/stage';
-import { buildBodies, buildStrata } from '../view/strata';
+import { listenTo } from '../signal/signal';
+import { choose } from '../skins';
+import { skin } from '../skins/skin';
+import { readJournal } from '../meta/journal';
+import { createBrief } from '../ui/brief';
+import { createCards } from '../ui/card';
+import { createCore, loadCore } from '../ui/core';
+import { createHud, type Say } from '../ui/hud';
+import { createPanel, depthAt } from '../ui/panel';
+import { IN_SECTION, nearest, SIZES, type Size } from '../ui/panel/layout';
+import { createPlan } from '../ui/plan';
+import { isMute, scan, setMute, tick, wake } from '../ui/sound';
+import { createShow } from '../view/show';
+import { createStage, STILL } from '../view/stage';
+import { answerOf, lessonOf, seasoned } from './advice';
+import { createBoring, rockName } from './boring';
+import { listen } from './input';
+import { createInspect } from './inspect';
+import { listenKeys } from './keys';
+import { createOverlay } from './overlay';
+import { hudState, KIT, panelOf, type Choice, type Cursor } from './state';
+import { createSurvey } from './survey';
+
+/* игра не запустилась: игрок видит причину, а не пустой экран */
+const trouble = (e: unknown) => {
+  const p = document.querySelector('#wait');
+  if (p && e) p.textContent = `Игра не запустилась: ${e instanceof Error ? e.message : String(e)}`;
+};
+addEventListener('error', (e) => trouble(e.error));
+addEventListener('unhandledrejection', (e) => trouble(e.reason));
 
 const query = new URLSearchParams(location.search);
-const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
-const stage = await createStage(canvas);
-let task = 0;
+/* облик выбирается один раз при запуске: ?skin=имя */
+choose(query.get('skin'));
+const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
+  root = document.querySelector<HTMLElement>('#hud')!;
+const stage = await createStage(canvas),
+  show = createShow(stage);
+let task = +(query.get('task') ?? 0);
 let session: Session;
-let tool: ToolId | 'drill' | null = null;
-let message = '';
+let tool: Choice = null;
+let message: Say = '';
+/* высоту панели выбирает игрок, она живёт до конца игры */
+let size: Size = 'mid',
+  was: Size | null = null; /* какой она была до развязки */
+/* прицел стоит там, куда нажали. Мышь оставляет только след: по нему сравнивают места */
+let aimed: Cursor | null = null,
+  hover: Cursor | null = null;
 
-const draw = () => {
-  const { mineral, state, money } = session,
-    ore = ORES[mineral],
-    play = state === 'play';
-  hud({
-    title: `Найди ${ore.what}`,
-    hint: `${ore.look}, ${ore.habit}.`,
-    money: `$${money}`,
+const state = () =>
+  hudState({
+    session,
+    tool,
     message,
-    tools: play
-      ? [
-          ...session.tools.map((id) => ({
-            id,
-            label: `${TOOLS[id].n} $${session.price(id)}`,
-            pressed: tool === id,
-            disabled: money < session.price(id) || (id === 'log' && !session.holes.length),
-          })),
-          { id: 'drill' as const, label: 'Бурить', pressed: tool === 'drill', disabled: false },
-        ]
-      : [{ id: 'next', label: 'Дальше', pressed: true, disabled: false }],
+    size,
+    buttons,
+    live: boring.live,
+    /* на спуске цифры у графиков говорят про место под долотом */
+    cursor: boring.bore ? { x: boring.bore.tip.x, depth: null } : (hover ?? aimed),
+    hidden: show.hidden,
+    part: show.part,
+    rig: boring.phase === 'off' ? null : boring.groups(),
   });
+const lanes = () => panelOf(session, boring.live, size, buttons).lanes;
+/* развязка: прицел больше не заслоняет находку, пока игрок сам не поведёт курсором */
+let over = false;
+const draw = () => {
+  if (session.state !== 'play' && !over) {
+    over = true;
+    aimed = hover = null;
+  }
+  hud.draw(state());
   stage.render();
+};
+/* сколько места внизу заняли сами кнопки: от этого зависит, до какой высоты можно раскрыть графики */
+let buttons: number | undefined;
+const fit = () => {
+  const foot = hud.footer.getBoundingClientRect().height,
+    tools = foot - hud.graph.parentElement!.getBoundingClientRect().height;
+  if (tools > 20 && Math.abs(tools - (buttons ?? 0)) > 1) {
+    buttons = tools;
+    if (session?.readings.length) draw();
+  }
+  root.style.setProperty('--foot', `${foot}px`);
+  root.classList.toggle('tight', innerHeight - foot < 300);
+  stage.resize(session.W, session.D, foot);
 };
 const start = () => {
   const t = FIRST_TASKS[task % FIRST_TASKS.length],
     cfg = cloneConfig();
   Object.assign(cfg.map, t.c);
-  session = createSession({
-    seed: +(query.get('seed') ?? Date.now() % 1e6),
-    mineral: (query.get('ore') as OreId) ?? t.m,
-    cfg,
-  });
-  tool = null;
-  message = 'Выбери прибор и нажми на карту';
-  stage.scene.clear();
-  stage.scene.add(buildStrata(session.regional, session.W, session.D));
-  stage.resize(session.W, session.D);
-  draw();
-};
-const finish = () => {
-  const world = session.reveal();
-  if (!world) return;
-  stage.scene.clear();
-  stage.scene.add(
-    buildStrata(world.layer, session.W, session.D),
-    buildBodies(world.bodies),
-    ...session.holes.map(buildHole),
+  /* участок каждый раз новый: его зерно случайное, а недра знает только сессия.
+     Экран получает не место руды, а измеренный сигнал */
+  session = listenTo(
+    createSession({
+      seed: +(query.get('seed') ?? Math.floor(Math.random() * 1e6)),
+      mineral: (query.get('ore') as OreId) ?? t.m,
+      cfg,
+      tools: KIT,
+    }),
   );
-};
-const hud = createHud(document.querySelector('#hud')!, (id) => {
-  if (id === 'next') {
-    task++;
-    return start();
-  }
-  tool = tool === id ? null : id;
-  message = id === 'drill' ? 'Нажми под землёй, куда должен прийти бур' : TOOLS[id].hint;
+  tool = null;
+  over = false;
+  size = was ?? size;
+  was = null;
+  /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
+  aimed = { x: session.W / 2, depth: 260 };
+  hover = null;
+  message = LOOK;
+  brief.task(session.mineral, !STILL || query.has('brief'), !seasoned(journal));
+  hud.look.show(null);
+  inspect.forget();
+  boring.begin();
+  cards.verdict(null);
+  show.begin(session);
   draw();
+  fit();
+  stage.home();
+  stage.render();
+};
+
+const LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
+  PICK = 'Выбери прибор внизу. Прицел покажет, где он будет мерить';
+const within = (x: number, depth: number | null): Cursor => ({
+  x: Math.min(session.W, Math.max(0, x)),
+  depth: depth !== null && depth > 0 && depth < session.D ? depth : null,
 });
-canvas.onpointerup = (e) => {
-  const p = stage.toWorld(e.clientX, e.clientY);
-  if (session.state !== 'play' || !tool || p.x < 0 || p.x > session.W) return;
-  if (tool === 'drill') {
-    if (p.y < session.ground(p.x) + 60) return;
-    const h = session.drill({ x0: p.x, end: { x: p.x, y: Math.min(p.y, session.D - 8) } });
-    if (!h) message = 'Не хватает денег на эту скважину';
-    else {
-      stage.scene.add(buildHole(h));
-      message =
-        h.end === 'hit'
-          ? `Нашли! Точность ${Math.round(h.acc * 100)} %`
-          : h.near
-            ? 'Пусто, но руда рядом'
-            : 'Пусто';
+/* прицел стоит там, где его оставили: увёл мышь или поднял палец, он не пропадает */
+const point = (x: number, depth: number | null = null) => {
+  aimed = within(x, depth);
+  hud.peek(state());
+  aim();
+  stage.render();
+};
+const trail = (at: Cursor | null) => {
+  hover = at && (!aimed || Math.abs(at.x - aimed.x) > 6) ? at : null;
+  hud.peek(state());
+  stage.render();
+};
+const survey = createSurvey({ show, session: () => session, tool: () => tool, at: () => aimed }),
+  aim = survey.preview;
+/* двойное нажатие на кнопку: второе попадает уже на землю, его пропускаем */
+let hush = 0;
+const buy = () => {
+  const o = survey.order();
+  if (!o || o.off || !aimed) return;
+  const r = session.measure(tool as ToolId, aimed.x);
+  if (!r) return;
+  hush = performance.now() + 450;
+  scan(r.id);
+  /* купленный ответ должен быть виден, даже если панель свёрнута */
+  const lane = IN_SECTION.includes(r.id) ? 'section' : r.id;
+  if (!lanes().some((l) => l.id === lane)) size = 'mid';
+  const done = show.read(r);
+  aim();
+  draw();
+  void done.then(() => {
+    /* прибор отработал и отложен: дальше снова осмотр, ответ остаётся на графике.
+       Пока шла съёмка, игрок мог взять другой прибор: тогда его урок важнее */
+    if (tool === r.id || (!tool && !hud.look.open)) {
+      message = answerOf(r, seasoned(journal), session) ?? message;
+      tool = null;
     }
-  } else {
-    const o = session.measure(tool, p.x, p.y);
-    if (o) stage.scene.add(buildReading(session, o));
-  }
-  finish();
+    aim();
+    draw();
+  });
+};
+const hud = createHud(root, {
+  pick(id) {
+    wake();
+    tick();
+    if (id === 'next') {
+      task++;
+      return start();
+    }
+    if (id === 'back') {
+      boring.plan(false);
+      tool = null;
+      message = PICK;
+      return draw();
+    }
+    if (boring.phase !== 'off') return boring.press(id);
+    brief.close();
+    hud.look.show(null);
+    tool = tool === id ? null : (id as Choice);
+    message =
+      tool === 'drill'
+        ? 'Нажми, куда должна прийти труба, и потяни линию, если надо обойти помеху'
+        : tool
+          ? lessonOf(tool, seasoned(journal))
+          : PICK;
+    if (tool === 'drill') {
+      show.hurry();
+      boring.plan(true);
+      /* прицел уже в глубине: сразу показываем путь туда */
+      if (aimed?.depth) boring.point(aimed.x, session.ground(aimed.x) + aimed.depth);
+    }
+    aim();
+    draw();
+  },
+  layer(id) {
+    show.toggle(id);
+    draw();
+  },
+  sound() {
+    wake();
+    setMute(!isMute());
+    return isMute();
+  },
+  chest() {
+    cards.museum();
+  },
+  order: buy,
+  size: (d) => resize(SIZES[SIZES.indexOf(size) + d] ?? size),
+  /* панель тянут пальцем: она встаёт на ближайшую из трёх высот */
+  pull(up, first) {
+    const tall = (q: Size) => panelOf(session, boring.live, q, buttons).height;
+    if (first) held = tall(size);
+    resize(nearest({ low: tall('low'), mid: tall('mid'), tall: tall('tall') }, held + up));
+  },
+});
+let held = 0;
+const resize = (to: Size) => {
+  if (to === size) return;
+  size = to;
+  hud.look.show(null);
   draw();
 };
-addEventListener('resize', () => {
-  stage.resize(session.W, session.D);
-  draw();
+const journal = readJournal(),
+  brief = createBrief(root, hud.task),
+  cards = createCards(root, hud.chest, journal),
+  core = createCore(hud.core, rockName),
+  inspect = createInspect({ stage, show, session: () => session, glass: hud.look.glass });
+const boring = createBoring({
+  stage,
+  show,
+  journal,
+  session: () => session,
+  message: (t) => (message = t),
+  shout: (t) => hud.shout(t, skin().spark[session.mineral]),
+  draw() {
+    if (boring.phase === 'off' && tool === 'drill') tool = null;
+    draw();
+  },
+  unveil() {
+    was ??= size;
+    size = 'low';
+  },
+  relic: cards.relic,
+  verdict: cards.verdict,
 });
+/* цель скважины и прицел одно и то же место: потянул цель, и вертикаль на графиках поехала с ней */
+const follow = () => {
+  const t = boring.goal;
+  if (!t) return;
+  hover = null;
+  point(t.x, t.y - session.ground(t.x));
+};
+const plan = createPlan({
+  drag(g, px, py) {
+    const p = stage.toWorld(px, py);
+    boring.drag(g.kind, g.i, p.x, p.y);
+    follow();
+  },
+  tap(g) {
+    boring.drop(g.kind, g.i);
+    follow();
+  },
+});
+root.prepend(plan.root);
+const panel = createPanel(hud.graph);
+const overlay = createOverlay({
+  stage,
+  show,
+  hud,
+  panel,
+  boring,
+  lanes,
+  tool: () => tool,
+  order: survey.order,
+  spots: inspect.spots,
+});
+let since = 0;
+stage.onFrame((dt) => {
+  if (!session) return;
+  const span = stage.span(),
+    x = stage.center();
+  /* карту увели пальцем: прицел остаётся на экране */
+  if (aimed && !boring.live && !show.working()) {
+    const edge = Math.min(span / 2, 36 * (span / innerWidth)),
+      to = Math.min(x + span / 2 - edge, Math.max(x - span / 2 + edge, aimed.x));
+    if (Math.abs(to - aimed.x) > 1) point(to, aimed.depth);
+  }
+  plan.draw(boring.view());
+  hud.tick(dt, boring.live ? boring.status() : null);
+  if (boring.bore) core(boring.bore, skin().spark[session.mineral]);
+  if (boring.bore && (since += dt) > 0.25) {
+    since = 0;
+    hud.peek(state());
+  }
+  overlay(session, aimed, hover);
+});
+
+/* нажатие с земли и с графика ставит прицел. Денег оно не тратит никогда */
+const press = (x: number, depth: number | null, wall: boolean) => {
+  if (boring.live || performance.now() < hush) return;
+  point(x, depth);
+  if (session.state !== 'play') return;
+  if (tool === 'drill') {
+    if (depth !== null) boring.point(x, session.ground(x) + depth);
+    return;
+  }
+  if (!tool) {
+    /* осмотр: земля показывает карточку, график просто читают */
+    const seen = wall && depth !== null ? inspect.look(x, depth) : null;
+    if (seen) message = '';
+    else if (wall) message = LOOK;
+    hud.look.show(seen, stage.toScreen(x, session.ground(within(x, 0).x) + (depth ?? 0)));
+  }
+  draw();
+};
+const under = (px: number, py: number) => {
+  const p = stage.toWorld(px, py);
+  return { x: p.x, depth: p.y - session.ground(Math.min(session.W, Math.max(0, p.x))) };
+};
+listen(canvas, stage, {
+  hold: (v) => boring.boost(v),
+  hover(at) {
+    if (!at || boring.live) return trail(null);
+    const p = under(at.x, at.y);
+    canvas.style.cursor = tool ? 'crosshair' : inspect.odd(p.x, p.depth) ? 'help' : '';
+    trail(within(p.x, p.depth));
+  },
+  tap(px, py) {
+    const p = under(px, py);
+    press(p.x, p.depth, true);
+  },
+  /* за сам прицел можно взяться и тянуть */
+  grab(px, py) {
+    if (!aimed || boring.phase !== 'off') return false;
+    const s = stage.toScreen(aimed.x, session.ground(aimed.x) + (aimed.depth ?? 0));
+    return Math.hypot(s.x - px, s.y - py) < 34;
+  },
+  carry(px, py) {
+    const p = under(px, py);
+    point(p.x, Math.max(1, p.depth));
+  },
+});
+/* по панели тоже ведут курсор, а в разрезе ещё и целятся */
+const read = (e: PointerEvent) =>
+  within(stage.toWorld(e.clientX, 0).x, depthAt(lanes(), e.offsetY) ?? aimed?.depth ?? null);
+hud.graph.onpointermove = (e) => e.pointerType !== 'touch' && trail(read(e));
+hud.graph.onpointerleave = () => trail(null);
+hud.graph.onpointerup = (e) => {
+  const p = read(e);
+  press(p.x, p.depth, false);
+};
+listenKeys({
+  back() {
+    if (brief.open) return brief.close();
+    if (hud.look.open) return hud.look.show(null);
+    if (boring.phase === 'plan') document.querySelector<HTMLElement>('#tools button')?.click();
+    else if (boring.phase === 'off' && tool) {
+      tool = null;
+      message = PICK;
+      aim();
+      draw();
+    }
+  },
+  main() {
+    if (boring.phase === 'off') buy();
+    return boring.phase === 'off';
+  },
+});
+/* следим за холстом и за панелью: они меняют размер и без события resize */
+const watch = new ResizeObserver(() => {
+  if (!session) return;
+  fit();
+  stage.render();
+});
+watch.observe(canvas);
+watch.observe(hud.footer);
+
+await show.load();
+loadCore();
 start();
+document.querySelector('#wait')!.remove();
 /* для снимков и проверок в браузере */
 if (import.meta.env.DEV)
   Object.assign(window, {
@@ -113,6 +400,8 @@ if (import.meta.env.DEV)
         return session;
       },
       stage,
+      show,
+      boring,
     },
   });
 document.documentElement.dataset.ready = '1';

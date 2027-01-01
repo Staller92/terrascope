@@ -1,19 +1,30 @@
 :root {
   color-scheme: dark;
+  --ink: #fff6e8;
+  --soft: #d9cbb8;
+  --ground: #14100d;
+  --panel: #201913;
+  --edge: #ffdca32b;
+  --main: #ffc04a;
 }
 * {
   box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
 }
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #10151b;
-  color: #f2efe8;
+  background: #17110d;
+  color: var(--ink);
   font:
     16px/1.35 system-ui,
     sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
 }
 #stage {
   position: fixed;
@@ -28,51 +39,1247 @@ body {
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+}
+#hud button {
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#hud button:focus-visible {
+  outline: 2px solid var(--main);
+  outline-offset: 2px;
+}
+#hud svg {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 #hud header {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 14px 18px 40px;
+  text-shadow: 0 1px 10px #1a2430cc;
+  isolation: isolate;
+}
+/* тень под словами шапки. Своя высота, чтобы растаять до нуля: по краю шапки она обрывалась чертой на небе */
+#hud header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 170px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 560px 150px at 0 0, #1b2836b8, transparent),
+    radial-gradient(ellipse 260px 90px at 100% 0, #1b283680, transparent);
+}
+/* задание в шапке: образец руды, что ищем, где бывает и что лежит рядом */
+#hud .task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px 0 0 -8px;
+  padding: 4px 14px 4px 4px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  text-align: left;
+  text-shadow: inherit;
+}
+#hud .task:hover {
+  background: #14100d66;
+}
+.task img {
+  width: 84px;
+  height: 84px;
+  margin: -4px 0;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tone) 55%, transparent))
+    drop-shadow(0 6px 10px #0009);
+}
+#hud .task b {
+  display: block;
+  font-size: 28px;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--tone) 45%, #fff);
+}
+#hud .task p {
+  margin: 1px 0 0;
+  max-width: 44ch;
+  font-size: 15px;
+  line-height: 1.3;
+}
+#hud .task .near {
+  color: #f0e4d2;
 }
 #hud header b {
   font-size: 22px;
 }
-#hud header p {
-  margin: 2px 0 0;
-  max-width: 46ch;
+.purse {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
-#hud footer {
-  padding: 10px 12px 14px;
+.round {
+  width: 40px;
+  height: 40px;
   display: grid;
-  gap: 8px;
+  place-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: #14100d99;
 }
-#hud footer p {
+
+/* поверх земли: прицел, метки глубины, подсказка. Прицел на экране всегда, цвет у него от выбранного прибора */
+.cursor {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 2px;
+  opacity: 0.8;
+  background: repeating-linear-gradient(var(--aim, #fff) 0 9px, transparent 9px 16px);
+  -webkit-mask: linear-gradient(#000 40%, #0006);
+  mask: linear-gradient(#000 40%, #0006);
+  filter: drop-shadow(0 0 2px #000a);
+}
+.spot {
+  position: absolute;
+  left: -21px;
+  top: -21px;
+  width: 42px;
+  height: 42px;
+  background:
+    linear-gradient(var(--aim), var(--aim)) 50% 0 / 2px 9px,
+    linear-gradient(var(--aim), var(--aim)) 50% 100% / 2px 9px,
+    linear-gradient(var(--aim), var(--aim)) 0 50% / 9px 2px,
+    linear-gradient(var(--aim), var(--aim)) 100% 50% / 9px 2px,
+    radial-gradient(#fff 0 2px, transparent 2.6px);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 2px #000);
+}
+.spot::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 2px solid var(--aim);
+  border-radius: 50%;
+}
+.note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.where {
+  padding: 2px 9px 3px;
+  border-radius: 8px;
+  background: #14100dc4;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.where b {
+  display: block;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.where small {
+  color: var(--soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* заказ съёмки: единственное, что тратит деньги на приборы */
+#hud .order {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  align-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--aim);
+  color: #15110d;
+  font-size: 16px;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 3px #0009,
+    0 6px 22px #000a;
+  animation: offer 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+/* уже измерено или не хватает денег: просто слова, не кнопка */
+#hud .order:disabled {
+  min-height: 0;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #14100dc4;
+  color: var(--soft);
+  font-size: 13.5px;
+  box-shadow: none;
+  cursor: default;
+}
+#hud .order:disabled b {
+  font-weight: 400;
+}
+@keyframes offer {
+  from {
+    scale: 0.8;
+  }
+}
+/* след курсора: сравнивать места можно, не сдвигая прицел */
+.ghost {
+  position: absolute;
+  left: -0.5px;
+  top: 0;
+  width: 1px;
+  background: linear-gradient(#ffffff90, #ffffff40);
+}
+.quiet {
+  opacity: 0.4;
+}
+.scale span {
+  position: absolute;
+  right: 0;
+  top: -9px;
+  padding: 0 20px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: #fff6e8cc;
+  text-shadow:
+    0 0 4px #000,
+    0 0 4px #000;
+}
+.scale em {
+  position: absolute;
+  left: 14px;
+  top: -10px;
+  font-size: 13.5px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 20px;
+  color: #fff6e8;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000,
+    0 0 10px #000a;
+}
+.scale span::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 9px;
+  width: 14px;
+  height: 1px;
+  background: #fff6e8cc;
+}
+.say {
+  margin: auto auto 10px;
+  max-width: min(94%, 620px);
+  padding: 7px 16px 8px;
+  border-radius: 12px;
+  background: #14100ddb;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+.say:empty {
+  visibility: hidden;
+}
+/* урок прибора и версии ответа: главное крупно, оговорка тише */
+.say b {
+  display: block;
+  font-size: 17px;
+}
+.say span {
+  display: block;
+}
+.say small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+/* карточка задания */
+.brief {
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  gap: 4px 26px;
+  align-items: center;
+  width: min(720px, calc(100vw - 24px));
+  padding: 20px 26px 22px 20px;
+  pointer-events: auto;
+  border-color: color-mix(in srgb, var(--tone) 40%, transparent);
+  background:
+    radial-gradient(
+      circle at 136px 40%,
+      color-mix(in srgb, var(--tone) 24%, transparent),
+      transparent 250px
+    ),
+    #15100cf2;
+  animation: rise 0.45s both;
+}
+.brief figure {
   margin: 0;
   text-align: center;
 }
-#tools {
+.brief figure img {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 16px 18px #000b);
+}
+.brief figcaption {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--soft);
+  text-wrap: balance;
+}
+.brief small {
+  color: var(--soft);
+  font-size: 14px;
+}
+.brief h1 {
+  margin: -2px 0 10px;
+  font-size: 40px;
+  line-height: 1.1;
+  color: color-mix(in srgb, var(--tone) 45%, #fff);
+}
+.brief dl {
+  margin: 0;
+}
+.fact {
+  position: relative;
+  padding: 7px 0 8px;
+  border-top: 1px solid #ffffff14;
+}
+.fact dt {
+  font-size: 13px;
+  color: var(--soft);
+}
+.fact dd {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.3;
+}
+.fact img {
+  position: absolute;
+  right: -6px;
+  bottom: 6px;
+  width: 128px;
+}
+.fact:has(img) dd {
+  padding-right: 126px;
+}
+#hud .go {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--main);
+  color: #241700;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* план скважины: линия и ручки поверх земли */
+.plan {
+  position: absolute;
+  inset: 0 0 var(--foot, 0);
+  overflow: hidden;
+}
+#hud .plan svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plan path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.plan .glow {
+  stroke: #ffb93c40;
+  stroke-width: 11;
+}
+.plan .line {
+  stroke: #ffd183;
+  stroke-width: 2.6;
+  stroke-dasharray: 9 7;
+  animation: run 0.9s linear infinite;
+}
+@keyframes run {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+.plan.bad .line {
+  stroke: #ff6a4d;
+}
+.plan.bad .glow {
+  stroke: #ff4a2a45;
+}
+#hud .grip {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: grab;
+}
+#hud .grip:active {
+  cursor: grabbing;
+}
+.grip::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2.5px solid #fff3da;
+  background: #a86a10;
+  box-shadow: 0 0 0 1.5px #120b04c0;
+}
+.grip.mid::after {
+  inset: 17px;
+  border-width: 1.5px;
+  background: #1a120ac0;
+  border-color: #ffd183;
+}
+.grip.goal::after {
+  inset: 9px;
+  background: radial-gradient(#ffc04a 0 3px, transparent 4px);
+}
+.grip.goal::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background:
+    linear-gradient(#ffe2ac, #ffe2ac) 50% 0 / 2px 9px,
+    linear-gradient(#ffe2ac, #ffe2ac) 50% 100% / 2px 9px,
+    linear-gradient(#ffe2ac, #ffe2ac) 0 50% / 9px 2px,
+    linear-gradient(#ffe2ac, #ffe2ac) 100% 50% / 9px 2px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 1.5px #000);
+}
+.grip.rig::after {
+  inset: 12px 12px 14px;
+  border-radius: 4px 4px 50% 50%;
+}
+.plan .tag {
+  position: absolute;
+  left: 26px;
+  top: -12px;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: #14100dd0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* спуск: керн слева, глубина сверху */
+.core {
+  position: absolute;
+  left: 16px;
+  top: 148px;
+  width: 170px;
+  height: calc(100% - 148px - var(--foot, 260px) - 14px);
+}
+.live {
+  position: absolute;
+  left: 16px;
+  top: 52px;
+  text-shadow:
+    0 0 6px #000,
+    0 1px 14px #000;
+}
+.live b {
+  display: block;
+  font-size: 42px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.live span {
+  font-size: 17px;
+}
+#hud header {
+  transition: opacity 0.4s;
+}
+#hud header.dim .task :is(p, img) {
+  display: none;
+}
+#hud header.dim .task b {
+  font-size: 16px;
+  padding-left: 8px;
+  color: var(--soft);
+}
+#hud .chest {
+  position: relative;
+}
+.chest small {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--main);
+  color: #241700;
+  font-size: 12px;
+  font-weight: 700;
+}
+.chest small:empty {
+  display: none;
+}
+.chest.got {
+  animation: got 0.6s;
+}
+@keyframes got {
+  40% {
+    transform: scale(1.35);
+    border-color: var(--main);
+  }
+}
+
+.shout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16%;
+  text-align: center;
+  font-size: clamp(64px, 13vw, 168px);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff8ea;
+  text-shadow:
+    0 0 28px var(--tone),
+    0 0 80px var(--tone),
+    0 6px 26px #000a;
+}
+.shout.go {
+  animation: shout 2.6s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes shout {
+  0% {
+    opacity: 0;
+    transform: scale(1.9);
+    letter-spacing: 0.1em;
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+/* карточки: находка, итог, копилка */
+#hud:has(.verdict:not([hidden])) header p {
+  visibility: hidden;
+}
+/* пока открыто задание, прицел и шапка его не перебивают */
+#hud:has(.brief:not([hidden])) :is(.note, .spot, .cursor, .ghost, .task, .say, .scale) {
+  visibility: hidden;
+}
+.card {
+  position: absolute;
+  padding: 14px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: #15100cea;
+  box-shadow: 0 14px 50px #000a;
+}
+.relic {
+  left: 50%;
+  top: 40%;
+  width: min(320px, 86vw);
+  translate: -50% -50%;
+  text-align: center;
+}
+.relic img {
+  display: block;
+  width: 190px;
+  height: 190px;
+  object-fit: contain;
+  margin: -64px auto 0;
+  filter: drop-shadow(0 14px 18px #000c);
+}
+.relic b {
+  font-size: 21px;
+}
+.relic p {
+  margin: 2px 0 6px;
+}
+.relic small,
+.verdict small {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.relic.fly {
+  animation: fly 2.5s cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+@keyframes fly {
+  0% {
+    opacity: 0;
+    transform: translateY(60px) scale(0.5);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  20%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(38vw, -34vh) scale(0.12);
+  }
+}
+.verdict {
+  right: 18px;
+  top: 76px;
+  width: min(300px, calc(100vw - 36px));
+  animation: rise 0.5s both;
+}
+.verdict.left {
+  right: auto;
+  left: 18px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+.verdict .gain {
+  display: block;
+  font-size: 38px;
+  line-height: 1.1;
+  color: var(--main);
+  font-variant-numeric: tabular-nums;
+}
+.verdict ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.finds {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.finds img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+.rank {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+.rank i {
+  display: block;
+  height: 5px;
+  margin: 6px 0 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--main), var(--main)) 0 / calc(var(--part) * 100%) 100% no-repeat
+    #ffffff1c;
+}
+.rank small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.museum {
+  position: absolute;
+  inset: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
-  gap: 6px;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px;
+  background: #0d0a08e8;
   pointer-events: auto;
 }
+.museum .rank {
+  width: min(420px, 100%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: center;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 170px));
+  gap: 10px 18px;
+}
+.grid figcaption {
+  font-size: 14px;
+  line-height: 1.25;
+}
+@media (max-width: 660px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 110px));
+    gap: 8px 10px;
+  }
+  .grid figcaption {
+    font-size: 12.5px;
+  }
+}
+@media (max-height: 500px) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 96px));
+    gap: 4px 10px;
+  }
+}
+.grid figure {
+  margin: 0;
+  text-align: center;
+  position: relative;
+}
+.grid img {
+  width: 100%;
+  max-width: 130px;
+  aspect-ratio: 1.25;
+  object-fit: contain;
+}
+/* уголь папоротника на тёмном фоне не видно */
+.card img[src*='fern'],
+.grid img[src*='fern'] {
+  filter: brightness(2.6);
+}
+.grid .none img {
+  filter: brightness(0) invert(0.24);
+}
+.grid .none figcaption {
+  color: #ffffff70;
+}
+.grid small {
+  position: absolute;
+  right: 8px;
+  top: 4px;
+  color: var(--main);
+}
+
+/* низ: панель показаний и приборы */
+#hud footer {
+  padding: 0 12px 12px;
+  /* чуть прозрачный нарочно: под сплошным Chrome иногда срезает верх холста */
+  background: #14100dfd;
+  border-top: 1px solid var(--edge);
+}
+.panel {
+  position: relative;
+  margin: 0 -12px 8px;
+  transition: height 0.35s ease;
+}
+#graph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#hud .chip {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  max-width: 100%;
+  padding: 1px 10px 1px 8px;
+  border: 0;
+  border-radius: 0 7px 7px 0;
+  background: #0d0c10cc;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+#hud .chip svg {
+  width: 15px;
+  height: 15px;
+}
+.chip > i {
+  color: var(--tone);
+}
+.chip em {
+  font-style: normal;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+.chip em:empty {
+  display: none;
+}
+.chip.active span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chip[aria-pressed='false'] {
+  opacity: 0.5;
+}
+.chip[aria-pressed='false'] span {
+  text-decoration: line-through;
+}
+/* условные обозначения разреза лежат на верхних метрах: глубинные приборы там ничего не слышат */
+.legend {
+  position: absolute;
+  left: 0;
+  right: 62px;
+  display: flex;
+  gap: 1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+#hud .legend .chip {
+  position: static;
+  flex: none;
+  border-radius: 0;
+}
+.legend .chip:last-child {
+  border-radius: 0 0 7px 0 !important;
+}
+.swatch {
+  width: 26px;
+  height: 9px;
+  border-radius: 5px;
+}
+.swatch.cur {
+  background: linear-gradient(90deg, #b03df0, #2a35c4, #13809a, #3fbf6a, #ffe54a);
+}
+.swatch.ip {
+  background: linear-gradient(90deg, #ff9a2e, #ff2f1a);
+}
+.swatch.snd {
+  height: 7px;
+  border-radius: 0;
+  border-block: 2px solid #fff;
+}
+#tools {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
 #tools button {
-  min-height: 48px;
-  border-radius: 10px;
-  border: 1px solid #ffffff3a;
-  background: #1b232c;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+  line-height: 1.15;
+}
+#tools i {
+  color: var(--tone, currentColor);
+}
+#tools b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+#tools small {
+  font-size: 13px;
+  color: var(--soft);
 }
 #tools button[aria-pressed='true'] {
-  background: #ffc04a;
+  border-color: var(--tone, var(--main));
+  background: color-mix(in srgb, var(--tone, var(--main)) 17%, var(--panel));
+  box-shadow: 0 0 0 1px var(--tone, var(--main));
+}
+#tools .main {
+  background: var(--main);
+  border-color: var(--main);
   color: #241700;
-  border-color: #ffc04a;
+}
+#tools .main small {
+  color: #5a3d08;
+}
+#tools .main[aria-pressed='true'] {
+  background: #ffd98a;
 }
 #tools button:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
+}
+/* одна кнопка не растягивается на весь экран */
+#tools:has(> :only-child) {
+  grid-template-columns: minmax(200px, 320px);
+  justify-content: center;
+}
+/* буровая: две, три или четыре крупные кнопки */
+#tools:has(> :only-child > :nth-child(2)) {
+  grid-template-columns: minmax(200px, 760px);
+}
+#hud #tools:has(> :only-child > :nth-child(2)) button {
+  flex-direction: column;
+  gap: 0;
+  min-height: 54px;
+  text-align: center;
+}
+.group {
+  grid-column: span var(--n);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: inherit;
+  row-gap: 3px;
+}
+.group p {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 2px;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+#tools:has(> :only-child) .group {
+  grid-column: auto;
+}
+@media (max-width: 1200px) {
+  #tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px 6px;
+  }
+  #tools button {
+    min-height: 46px;
+    padding: 3px 6px;
+  }
+  #tools b {
+    font-size: 13.5px;
+  }
+  #hud header {
+    padding: 10px 12px 30px;
+  }
+  #hud header p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 660px) {
+  #hud .task {
+    gap: 6px;
+    padding-right: 4px;
+  }
+  .task img {
+    width: 54px;
+    height: 54px;
+  }
+  #hud .task b {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  #hud .task p {
+    font-size: 13.5px;
+  }
+  #hud .task .near {
+    display: none;
+  }
+  .say {
+    font-size: 14px;
+  }
+  .say b {
+    font-size: 15.5px;
+  }
+  .say small {
+    font-size: 13px;
+  }
+  .brief {
+    grid-template-columns: 112px 1fr;
+    gap: 4px 12px;
+    padding: 12px 16px 16px;
+    top: 44%;
+  }
+  .brief figure {
+    display: contents;
+  }
+  .brief figure img {
+    grid-area: 1 / 1;
+  }
+  .brief figcaption {
+    grid-area: 3 / 1 / 4 / 3;
+    margin-top: 4px;
+  }
+  .brief .words {
+    display: contents;
+  }
+  .brief .words small {
+    display: none;
+  }
+  .brief h1 {
+    grid-area: 1 / 2;
+    margin: 0;
+    font-size: 32px;
+  }
+  .brief dl {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .fact dd {
+    font-size: 15px;
+  }
+  .fact img {
+    width: 100px;
+  }
+  .fact:has(img) dd {
+    padding-right: 96px;
+  }
+  #hud .go {
+    grid-area: 4 / 1 / 5 / 3;
+    justify-self: stretch;
+  }
+}
+@media (max-width: 660px) {
+  /* в узком окне все три ответа не помещаются: слова только у выбранного прибора */
+  .legend .chip:not(.active) em {
+    display: none;
+  }
+}
+/* телефон прямо: у каждого прибора своя строка над разрезом, ответы видны у всех.
+   Класс stack, высоту строки --row и подъём --up ставит panel/index.ts, считает их legend() в panel/layout.ts */
+.stack .legend {
+  right: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  margin-top: calc(-1 * var(--up));
+  overflow: visible;
+  /* мимо надписей палец попадает в разрез, сами надписи нажимаются */
+  pointer-events: none;
+}
+#hud .stack .legend .chip {
+  pointer-events: auto;
+  min-height: var(--row);
+  line-height: calc(var(--row) - 2px);
+}
+.stack .legend .chip em:not(:empty) {
+  display: block;
+}
+@media (max-width: 480px) {
+  .note {
+    justify-items: center;
+  }
+  /* короткий телефон: выросшая панель забирает пустой низ задания, а не выталкивает кнопки за край */
+  #hud header {
+    min-height: 0;
+  }
+}
+@media (max-width: 560px) {
+  .live {
+    left: 12px;
+    top: 44px;
+  }
+  .live b {
+    font-size: 32px;
+  }
+  .core {
+    left: 12px;
+    top: 122px;
+    height: calc(100% - 122px - var(--foot, 260px) - 72px);
+  }
+  .verdict {
+    top: 62px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    padding: 10px 14px;
+  }
+  .verdict.left {
+    left: 12px;
+  }
+  /* руда в верхней половине земли: карточка внизу, и наоборот */
+  .verdict.low {
+    top: auto;
+    bottom: calc(var(--foot, 80px) + 12px);
+  }
+  .verdict {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 16px;
+  }
+  .verdict > small,
+  .verdict .finds,
+  .verdict .rank {
+    grid-column: 1 / -1;
+  }
+  .verdict .gain {
+    font-size: 32px;
+  }
+  .verdict.lost ul {
+    grid-column: 1 / -1;
+  }
+  .verdict ul {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .rank {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .verdict .rank {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+  }
+  .verdict .rank i {
+    flex: 1;
+    margin: 0;
+  }
+  .verdict .rank small {
+    width: 100%;
+  }
+  #tools button {
+    flex-direction: column;
+    gap: 1px;
+    min-height: 56px;
+    padding: 4px 1px;
+    text-align: center;
+  }
+  #tools i svg {
+    width: 18px;
+    height: 18px;
+  }
+  #tools b {
+    font-size: 12px;
+  }
+  #tools small {
+    font-size: 12px;
+  }
+}
+/* низкое окно, телефон на боку: все кнопки в один ряд и всегда на экране.
+   Порог 500 и высота ряда 61 = 1 + 4 + 50 + 6 записаны ещё в panel/layout.ts */
+@media (max-height: 500px) and (min-width: 561px) {
+  /* текст задания лежит поверх земли и не выталкивает кнопки вниз */
+  #hud header {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  #hud footer {
+    padding-bottom: 6px;
+  }
+  .panel {
+    margin-bottom: 4px;
+  }
+  #hud .chip {
+    min-height: 20px;
+    line-height: 18px;
+  }
+  .group p {
+    display: none;
+  }
+  #tools {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 5px;
+  }
+  #tools button,
+  #hud #tools:has(> :only-child > :nth-child(2)) button {
+    flex-direction: column;
+    gap: 1px;
+    height: 50px;
+    min-height: 0;
+    padding: 0 1px;
+    text-align: center;
+    line-height: 1.1;
+  }
+  #tools i svg {
+    width: 16px;
+    height: 16px;
+  }
+  /* на узком телефоне «Радиометрия» тоже влезает целиком */
+  #tools b {
+    font-size: clamp(11.5px, 1.6vw, 13px);
+    letter-spacing: -0.01em;
+  }
+  #tools small {
+    display: block;
+    font-size: 12px;
+  }
+  /* телефон на боку: земли мало, поэтому задание и урок короче */
+  .task img {
+    width: 46px;
+    height: 46px;
+  }
+  #hud .task b {
+    font-size: 20px;
+  }
+  #hud .task .near,
+  .say small {
+    display: none;
+  }
+  .say {
+    padding: 3px 12px 4px;
+    font-size: 13px;
+  }
+  .say b {
+    display: inline;
+    margin-right: 6px;
+    font-size: 13px;
+  }
+  .say span {
+    display: inline;
+  }
+  .brief {
+    grid-template-columns: 150px 1fr;
+    gap: 0 18px;
+    padding: 10px 18px;
+    top: 50%;
+  }
+  .brief small,
+  .brief figcaption {
+    display: none;
+  }
+  .brief h1 {
+    margin-bottom: 2px;
+    font-size: 24px;
+  }
+  .fact {
+    padding: 3px 0;
+  }
+  .fact dd {
+    font-size: 14px;
+  }
+  .fact img {
+    display: none;
+  }
+  #hud .go {
+    min-height: 40px;
+    margin-top: 4px;
+  }
+}
+#wait {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: #17110d;
 }

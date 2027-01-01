@@ -1,0 +1,140 @@
+/* основной облик: кино-реализм, выбран автором. Моды накладываются поверх */
+import { DEPTHS, units } from '../content/depths';
+import { ICON } from '../ui/icons';
+import { sting } from '../ui/drillsound';
+import { SOUNDS } from '../ui/sound';
+import { TRACES } from '../view/marks';
+import { chargeability, resistivity } from '../view/survey/electric';
+import { gamma } from '../view/survey/gamma';
+import { gravity } from '../view/survey/gravity';
+import { magnet } from '../view/survey/magnet';
+import { seismic } from '../view/survey/seismic';
+import { soil } from '../view/survey/soil';
+import type { Skin } from './skin';
+import { ROCK } from './wall';
+import { BRIEF, LESSON, PROBE, SCALE, VERSION } from './words';
+
+export const CINE: Skin = {
+  art: {},
+  /* кадр техники, как снято в art/blender/fleet: ширина, выше и ниже земли, сдвиг, сколько снимков винта */
+  frame: {
+    drone: [140, 98, 4, 0, 3],
+    heli: [190, 58, 5, -13, 3],
+    truck: [196, 104, 8, 0],
+    gravimeter: [92, 92, 7, 15],
+    auger: [146, 126, 8, -34],
+    station: [158, 74, 8, 2],
+    pole: [64, 102, 8, 14],
+    peg: [20, 26, 14, 0],
+    geophone: [24, 20, 12, 0],
+  },
+  rig: { pic: 'rig/crawler', wide: 320, tall: 282, left: 202, low: 14 },
+  scene: {
+    mag: magnet,
+    grav: gravity,
+    cur: resistivity,
+    ip: chargeability,
+    snd: seismic,
+    soil,
+    rad: gamma,
+  },
+  trace: TRACES,
+  /* четыре типа наведения с картинки автора. Техника ждёт там, откуда начнёт работу */
+  aim: {
+    mag: { kind: 'corridor', gear: 'drone', size: 1.45, from: 0, lift: 96, count: 11, reach: 220 },
+    rad: { kind: 'corridor', gear: 'heli', size: 1.8, from: 0, lift: 62, count: 11, reach: 120 },
+    grav: { kind: 'points', gear: 'gravimeter', size: 1.6, from: 0, lift: 0, count: 9, reach: 260 },
+    soil: {
+      kind: 'points',
+      gear: 'auger',
+      size: 1.35,
+      from: 0,
+      lift: 0,
+      count: 0,
+      step: 36,
+      reach: 90,
+    },
+    cur: {
+      kind: 'field',
+      gear: 'station',
+      size: 1.35,
+      from: 0.5,
+      lift: 0,
+      count: 17,
+      reach: units(DEPTHS.cur[1]),
+    },
+    ip: {
+      kind: 'field',
+      gear: 'station',
+      size: 1.35,
+      from: 0.5,
+      lift: 0,
+      count: 17,
+      reach: units(DEPTHS.ip[1]),
+    },
+    snd: {
+      kind: 'wave',
+      gear: 'truck',
+      size: 1.6,
+      from: 0.5,
+      lift: 0,
+      count: 13,
+      reach: units(DEPTHS.snd[1]),
+    },
+  },
+  /* один цвет на прибор: он же у кнопки, у дорожки и у сцены. Взяты с картинки автора */
+  tone: {
+    mag: '#c45bff',
+    grav: '#4fb2ff',
+    cur: '#3fe0c0',
+    ip: '#ff7a3a',
+    snd: '#f1f6fb',
+    soil: '#6cf052',
+    rad: '#ffd23a',
+    log: '#a9c7ff',
+  },
+  name: {},
+  sign: {
+    rust: 'Рыжие камни: так ржавеет железо. Бывают и пустыми',
+    green: 'Зелёная корка: так окисляется медь. Бывает и принесённой',
+    seep: 'Чёрная лужа: сюда могла просочиться нефть',
+    pond: 'Круглое озерцо: такие бывают над алмазной трубкой, а бывают просто так',
+    quartz: 'Белый кварц: в нём бывает золото, но чаще нет',
+    yellow: 'Жёлтая охра: такой налёт даёт уран, но не только он',
+  },
+  stain: {
+    rust: 'Ржавые потёки: их оставляет железо. Рядом ли оно, скажет магнитка',
+    green: 'Малахит, зелёные прожилки: он растёт возле меди. Бывает и принесённым водой',
+    seep: 'Чёрные поры: здесь прошла нефть. Осталась ли она рядом, ещё вопрос',
+    pond: 'Красный гранат: спутник алмаза. Трубка может быть рядом, а может и нет',
+    quartz: 'Белый кварц с блёстками: в таких жилах бывает золото, но чаще пусто',
+    yellow: 'Жёлтая корка: такой налёт оставляет уран, но не только он',
+  },
+  lesson: LESSON,
+  version: VERSION,
+  brief: BRIEF,
+  probe: PROBE,
+  scale: SCALE,
+  rock: ROCK,
+  word: {
+    where: 'Где искать',
+    what: 'Что искать',
+    deep: 'На какой глубине',
+    check: 'Проверить',
+    drill: 'Бурить',
+    next: 'Новый участок',
+    rift: 'Пунктир это разлом',
+    rifts: 'Пунктиры это разломы',
+  },
+  icon: ICON,
+  sound: SOUNDS,
+  spark: {
+    iron: '#ff8a5c',
+    copper: '#5cf0b4',
+    oil: '#ffb64a',
+    diamond: '#bfe8ff',
+    gold: '#ffd54a',
+    uranium: '#c8ff4a',
+  },
+  sting,
+};

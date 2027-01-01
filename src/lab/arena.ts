@@ -1,14 +1,24 @@
 /* ═══ ПОЛИГОН ═══ одни и те же карты для всех роботов, итог по каждому правилу */
 import { AGENTS } from '../agents/agents';
+import { driller } from '../agents/driller';
 import { HAZARDS } from '../content/hazards';
 import { ORES } from '../content/ores';
 import { TOOLS } from '../content/tools';
 import { createRng } from '../core/math';
 import { createSession } from '../core/session';
+import { listenTo } from '../signal/signal';
 
-export const playOne = (who, mineral, seed, cfg, opt) => {
-  const G = createSession({ seed, mineral, cfg });
-  AGENTS[who].play(G, createRng(seed * 7 + 3), opt);
+const KIT = Object.keys(TOOLS).filter((id) => id !== 'log') as any;
+
+/* live: как в настоящей игре: размытый сигнал, без каротажа, скважину ведут по шагам.
+   Без live считается старая точная модель, её держит эталон tests/golden-core.json */
+export const playOne = (who, mineral, seed, cfg, opt, live = false) => {
+  const G = live
+      ? listenTo(createSession({ seed, mineral, cfg, tools: KIT }))
+      : createSession({ seed, mineral, cfg }),
+    r = createRng(seed * 7 + 3);
+  if (live && who !== 'oracle') driller.play(G, r, { ...opt, brain: who });
+  else AGENTS[who].play(G, r, opt);
   const n = {};
   for (const o of G.readings) n[o.id] = (n[o.id] || 0) + 1;
   const h = G.holes;
@@ -48,8 +58,7 @@ export const labJobs = (cfg, n) => {
   for (let s = 1; s <= Math.ceil(n * 0.6); s++)
     for (const m of M) {
       J.push({ k: 'straight', w: 'geo', m, s, o: { straight: true } });
-      for (const id of Object.keys(TOOLS))
-        J.push({ k: 'no_' + id, w: 'geo', m, s, o: { ban: [id] } });
+      for (const id of KIT) J.push({ k: 'no_' + id, w: 'geo', m, s, o: { ban: [id] } });
     }
   return J;
 };

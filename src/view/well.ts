@@ -1,0 +1,64 @@
+/* скважина: борозда, стальная труба, долото и вышка наверху */
+import * as THREE from 'three/webgpu';
+import { attribute, float, mix, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import type { Hole } from '../core/types';
+import { edge, material, noise, ORDER, picture, time, type Node, ramp } from './art';
+import { skin } from '../skins/skin';
+import { ribbon } from './ribbon';
+
+let rigArt: THREE.Texture;
+export const loadRig = async () => {
+  rigArt = await picture(skin().rig.pic);
+};
+export const buildRig = (x: number, ground: number) => {
+  const RIG = skin().rig,
+    t: Node = texture(rigArt, vec2(uv().x, uv().y.oneMinus()));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(RIG.wide, RIG.tall), material(t.rgb, t.a));
+  m.position.set(x + RIG.wide / 2 - RIG.left, -ground + RIG.tall / 2 - RIG.low, 0);
+  m.renderOrder = ORDER.rig;
+  return m;
+};
+
+/* труба растёт до отметки grown. Старые скважины тусклые. Долото рисует src/view/bore/bit.ts */
+export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
+  const { geometry } = ribbon(h.pts, 24);
+  const grown: Node = uniform(h.s),
+    fresh: Node = uniform(1),
+    flood: Node = uniform(0);
+  const s: Node = attribute('along', 'float'),
+    off: Node = attribute('off', 'float'),
+    side: Node = attribute('side', 'vec2');
+  const left = grown.sub(s),
+    joint = step(0.9, s.div(46).fract()),
+    collar = step(s, 330).mul(1.6).add(step(s, 110).mul(1.8));
+  const radius = collar.add(6.2).add(joint.mul(1.7)),
+    q = off.div(radius).clamp(-1, 1);
+  /* круглая сталь: свет слева сверху, блик и отражённый низ */
+  const n = vec3(side.mul(q), q.mul(q).oneMinus().max(0).sqrt()),
+    sun = n.dot(vec3(-0.62, 0.5, 0.6)).max(0),
+    glint = n
+      .dot(vec3(-0.36, 0.3, 0.88))
+      .max(0)
+      .pow(28);
+  const steel = mix(vec3(0.34, 0.32, 0.29), vec3(0.11, 0.075, 0.055), joint);
+  const metal = steel
+    .mul(sun.mul(1.5).add(0.16))
+    .mul(noise(60).g.mul(0.5).add(0.75))
+    .add(vec3(1, 0.86, 0.68).mul(glint).mul(joint.mul(0.6).oneMinus()).mul(0.75))
+    .mul(mix(float(0.55), float(1), fresh));
+  const body = edge(radius.sub(off.abs())),
+    groove = ramp(23, 8, off.abs().add(noise(40).r.sub(0.5).mul(7))).mul(0.78);
+  const there = step(0, left),
+    wet = ramp(0, 26, flood.sub(left)).mul(step(0.5, flood)),
+    wave = noise(60, vec2(off.mul(3), s.add(time.mul(26)))).r,
+    water = vec3(0.03, 0.2, 0.3).add(vec3(0.12, 0.42, 0.52).mul(ramp(0.48, 0.8, wave)));
+  const mesh = new THREE.Mesh(
+    geometry,
+    material(
+      mix(mix(vec3(0.012, 0.008, 0.006), water, wet), metal, body),
+      mix(groove, float(1), body).mul(there),
+    ),
+  );
+  mesh.renderOrder = ORDER.well;
+  return { mesh, grown, fresh, flood };
+};

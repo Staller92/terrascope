@@ -2,6 +2,8 @@
 import type { Config, Hole, OreId, Session, ToolId } from './types';
 import { HAZARDS } from '../content/hazards';
 import { TOOLS } from '../content/tools';
+import { createBoring } from './bore';
+import { fossilsOf, tracesOf } from './clues';
 import { cloneConfig } from './config';
 import { clamp } from './math';
 import { MEASURE } from './tools';
@@ -39,6 +41,8 @@ export const createSession = ({
   G.flip = w.flip;
   G.place = w.P;
   G.signs = w.signs.map((s) => ({ ...s }));
+  G.traces = tracesOf(w);
+  G.fossils = fossilsOf(w, seed, G.traces);
   G.regional = (k, x) => w.flat(k, x); /* карта района: без куполов и сдвигов */
   G.cracks = w.faults.map((f) => ({ x: f.x, k: f.k })); /* разломы видны на поверхности */
   G.price = (id) => Math.round((TOOLS[id].price * cfg.tool.price) / 10) * 10;
@@ -131,6 +135,9 @@ export const createSession = ({
   const check = () => {
     if (G.state === 'play' && G.money < G.minCost) G.state = 'lost';
   };
+  G.check = check;
+  G.bore = null;
+  Object.assign(G, createBoring(G, w));
   G.giveUp = () => {
     if (G.state === 'play') G.state = 'lost';
   };

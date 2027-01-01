@@ -1,5 +1,5 @@
 /* эталон ядра: 72 карты, показания приборов и партии робота совпадают с прототипом до четвёртого знака.
-   Если правила меняются намеренно: npm run golden, и в docs/decisions.md строка, что и зачем поменялось */
+   Если правила меняются намеренно: npm run golden, и в memory/DECISIONS.md строка, что и зачем поменялось */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { goldenCase, goldenKeys } from '../tools/golden';

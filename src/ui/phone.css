@@ -1,0 +1,260 @@
+/* ═══ ТЕЛЕФОН ═══ прямо и на боку. Кнопка заказа живёт в плашке урока, под большим пальцем: на земле она мешала
+   выбирать место и ловила случайные нажатия. Всё остальное не вылезает за экран и не ложится друг на друга.
+   Проверка: npm run fit */
+@media (max-width: 660px), (max-height: 500px) {
+  .say {
+    flex-wrap: wrap;
+    row-gap: 7px;
+  }
+  .say > div {
+    flex: 1;
+    min-width: 0;
+  }
+  #hud .say .order {
+    flex: 1 0 100%;
+    justify-content: center;
+    min-height: 46px;
+    box-shadow: none;
+    animation: none;
+    pointer-events: auto;
+  }
+  #hud .say .order:disabled {
+    min-height: 0;
+    padding: 5px 9px 6px;
+    background: #ffffff12;
+  }
+  .say .order :is(b, span) {
+    display: inline;
+    margin: 0;
+    font-size: inherit;
+  }
+  /* земли мало: вопрос прибора и кнопка, остальное игрок уже читал */
+  .tight .say:has(.order:not([hidden])) > div > span {
+    display: none;
+  }
+  .note.squeezed,
+  #hud.tight:has(.say .order:not([hidden])) .note {
+    visibility: hidden;
+  }
+  /* палец: круглые кнопки не меньше 40 точек */
+  #hud .purse .round {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 660px) {
+  #hud .tags {
+    gap: 2px;
+  }
+  #hud .tags .chip {
+    padding-right: 4px;
+  }
+  .say {
+    width: calc(100% - 20px);
+    max-width: none;
+  }
+  /* смету и короткий ответ на всю ширину не растягиваем */
+  .say:not(:has(.order:not([hidden]))) {
+    width: auto;
+    max-width: calc(100% - 20px);
+  }
+  .purse b {
+    line-height: 40px;
+  }
+  /* прицел стоит низко, карточка ушла наверх: деньги и название руды остаются видны */
+  .look.up {
+    top: 62px;
+  }
+  #hud:has(.look.up:not([hidden])) .task p {
+    display: none;
+  }
+  .purse {
+    gap: 6px;
+  }
+}
+@media (max-height: 500px) and (min-width: 561px) {
+  #hud .chip .end {
+    display: none;
+  }
+  #hud .purse b {
+    line-height: 38px;
+  }
+  .say {
+    flex-wrap: nowrap;
+  }
+  /* урок лёг на название руды: на это время оно уступает */
+  #hud.tight:has(.say .order:not([hidden])) .task {
+    visibility: hidden;
+  }
+  #hud .say .order {
+    flex: none;
+  }
+  /* во время бурения слева стоит глубина: фраза уходит вправо от неё */
+  #hud[data-mode='drill'] .say {
+    max-width: 84%;
+  }
+  /* при бурении кнопок мало, слова на них крупнее */
+  #tools .group:only-child b {
+    font-size: 14px;
+  }
+  #hud:has(.live:not([hidden])) .say {
+    margin-inline: 190px auto;
+    max-width: calc(100% - 210px);
+  }
+  .tight .facts small {
+    display: inline !important;
+  }
+  .tight .facts {
+    gap: 16px;
+  }
+  /* прицел слева: слова встают правее, но не под деньги */
+  #hud.tight[data-aim='left'] .say {
+    margin-inline: auto 192px;
+  }
+  .brief {
+    top: 48%;
+    padding-block: 8px;
+  }
+  /* при графиках земли мало: карточка породы ложится вдоль и на графики, а не на землю */
+  .look.over,
+  .look.over.left {
+    inset: calc(100% - var(--foot, 0px) + 6px) auto auto 50%;
+    translate: -50% 0;
+    width: min(700px, calc(100% - 24px));
+    grid-template-columns: 78px 1fr 1.2fr;
+    padding: 8px 14px 8px 8px;
+    background: #15100c;
+    pointer-events: auto;
+    animation: none;
+  }
+  .look.over canvas {
+    width: 78px;
+    height: 78px;
+  }
+  .look.over dl {
+    grid-column: 3;
+    margin: 0;
+  }
+  .look.over dl > div:first-child {
+    border-top: 0;
+  }
+  /* подписи стоят в своих строках: подложка им больше не нужна */
+  #hud .tags .chip {
+    min-height: 16px;
+    padding-inline: 7px 5px;
+    background: none;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  #hud .tags .chip svg {
+    width: 12px;
+    height: 12px;
+  }
+  /* карточка итога: деньги слева, слова справа, вся целиком на экране */
+  .verdict,
+  .verdict.left {
+    top: auto;
+    bottom: calc(var(--foot, 80px) + 10px);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 16px;
+    width: min(390px, 47vw);
+    padding: 8px 14px;
+  }
+  .verdict > small,
+  .verdict .rank {
+    grid-column: 1 / -1;
+  }
+  .verdict .gain {
+    font-size: 28px;
+  }
+  .verdict ul {
+    font-size: 13px;
+    line-height: 1.28;
+  }
+  .verdict.lost ul {
+    grid-column: 1 / -1;
+  }
+  .verdict .finds {
+    display: none;
+  }
+  .rank {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+  .rank i {
+    margin: 3px 0 2px;
+  }
+}
+/* маленький телефон на боку: кнопка заказа под вопросом, а не рядом */
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 760px) {
+  .say:has(.order:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  #hud .say .order {
+    flex: 1 0 100%;
+    min-height: 40px;
+  }
+  .say:has(.order:not([hidden])) > div > span {
+    display: none;
+  }
+}
+/* короткий телефон прямо: кнопки чуть ниже, всё остальное на месте */
+@media (max-width: 480px) and (max-height: 700px) {
+  /* вопрос и кнопка в один ряд */
+  .tight .say:has(.order:not([hidden])) {
+    flex-wrap: nowrap;
+    padding-block: 5px;
+  }
+  #hud.tight .say .order {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .tight .say:has(.order:not([hidden])) b {
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+  #tools button {
+    min-height: 48px;
+    padding: 3px 1px;
+    line-height: 1.14;
+  }
+  #tools i svg {
+    width: 16px;
+    height: 16px;
+  }
+  .group p {
+    margin-bottom: 2px;
+    line-height: 1.2;
+  }
+  #tools {
+    gap: 6px;
+  }
+  #hud footer {
+    padding-bottom: 8px;
+  }
+}
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 760px) {
+  .brief {
+    padding-block: 5px;
+  }
+  .brief h1 {
+    font-size: 20px;
+  }
+  .fact {
+    padding: 1px 0;
+  }
+  .fact dd {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 374px) {
+  #hud .tags .chip {
+    gap: 4px;
+    padding-inline: 6px 0;
+    font-size: 12.5px;
+  }
+}

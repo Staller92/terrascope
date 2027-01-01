@@ -13,9 +13,11 @@
     "play": "vite-node tools/play.ts --",
     "world": "vite-node tools/export-world.ts --",
     "shots": "node tools/shots.mjs",
+    "fit": "node tools/fit.mjs",
     "lock": "node tools/locks.mjs lock",
     "unlock": "node tools/locks.mjs unlock",
     "locks": "node tools/locks.mjs check",
+    "studio": "node --no-warnings studio/cli.ts",
     "check": "npm run types && npm test && npm run locks"
   },
   "dependencies": {
@@ -34,6 +36,6 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22.17"
+    "node": ">=22.18"
   }
 }

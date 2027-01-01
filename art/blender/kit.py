@@ -1,6 +1,24 @@
 """Общие инструменты для сцен Blender. Всё считается из зерна, поэтому картинка повторяется один в один."""
+import fcntl, os, tempfile, time
+
 import bpy, numpy as np
 from mathutils import Vector
+
+
+def take_slot(count=2):
+    """очередь: сколько бы художников ни работало, сцены собирают не больше двух сразу, иначе кончится память"""
+    files = [open(os.path.join(tempfile.gettempdir(), f'terrascope-render-{i}'), 'w') for i in range(count)]
+    while True:
+        for f in files:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return f
+            except OSError:
+                pass
+        time.sleep(1)
+
+
+SLOT = take_slot(int(os.environ.get('RENDER_SLOTS', 2)))
 
 
 def hash2(ix, iy, seed):

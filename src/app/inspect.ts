@@ -1,0 +1,142 @@
+/* ═══ ОСМОТР ═══ что игрок видит в том месте, куда нажал: след, находка, камни на земле или сама порода.
+   Смотреть можно сколько угодно, денег это не стоит. Берёт только то, что и так нарисовано на экране */
+import { RELICS } from '../content/relics';
+import { ROCKS } from '../content/rocks';
+import { cash } from '../content/scale';
+import type { Session } from '../core/types';
+import { EFFORT } from '../skins/wall';
+import { skin } from '../skins/skin';
+import type { Seen } from '../ui/look';
+import type { Spot } from '../ui/glints';
+import { seat } from '../view/inrock';
+import type { Show } from '../view/show';
+import { signAt } from '../view/signs';
+import type { Stage } from '../view/stage';
+
+const FREE = 'Осмотр, бесплатно';
+/* «Рыжие камни: так ржавеет железо» → имя и рассказ */
+const halves = (t: string) => {
+  const i = t.indexOf(':'),
+    rest = t.slice(i + 1).trim();
+  return i < 0 ? ['', t] : [t.slice(0, i), `${rest[0].toUpperCase()}${rest.slice(1)}.`];
+};
+type Find = { key: string; card: Seen; x: number; y: number; wide: number };
+
+export const createInspect = (d: {
+  stage: Stage;
+  show: Show;
+  session: () => Session;
+  /* куда положить увеличенный кусочек стены */
+  glass: HTMLCanvasElement;
+}) => {
+  const seen = new Set<string>(),
+    close = <T extends { x: number }>(all: T[], x: number) =>
+      all.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+  const rockAt = (x: number, y: number) => {
+    const tops = d.show.column(x);
+    if (!tops || y < tops[0]) return -1;
+    return tops.findLastIndex((t) => t <= y);
+  };
+  const find = (x: number, depth: number): Find | null => {
+    const s = d.session();
+    if (x < 0 || x > s.W) return null;
+    const y = s.ground(x) + depth,
+      sign = depth < 25 ? signAt(s, x, depth) : null;
+    if (sign) {
+      const [name, text] = halves(skin().sign[sign]),
+        q = close(
+          s.signs.filter((g) => g.k === sign),
+          x,
+        );
+      return {
+        key: `sign${q.x}`,
+        card: { kind: FREE, name, text, rows: [] },
+        x: q.x,
+        y: s.ground(q.x) - 14,
+        wide: 190,
+      };
+    }
+    if (depth <= 0) return null;
+    const c = d.show.clue(x, y),
+      column = d.show.column,
+      layer = rockAt(x, y);
+    if (layer < 0) return null;
+    const inside: [string, string] = ['Лежит в породе', ROCKS[layer].n.toLowerCase()];
+    if (c?.trace) {
+      const [name, text] = halves(skin().stain[c.trace]),
+        q = close(
+          s.traces.filter((t) => t.sign === c.trace),
+          x,
+        );
+      return {
+        key: `trace${q.x}`,
+        card: { kind: FREE, name, text, rows: [inside] },
+        x: q.x,
+        y: seat((v) => column(v)!, q).y,
+        wide: q.r * 2.7,
+      };
+    }
+    if (c?.fossil) {
+      const r = RELICS[c.fossil],
+        q = close(
+          s.fossils.filter((f) => f.id === c.fossil && !f.gone),
+          x,
+        );
+      return {
+        key: `fossil${q.x}`,
+        card: {
+          kind: FREE,
+          name: r.n,
+          text: `${r.story}.`,
+          rows: [inside, ['Музей заплатит', cash(r.v)]],
+        },
+        x: q.x,
+        y: seat((v) => column(v)!, q).y,
+        wide: q.w * 1.25,
+      };
+    }
+    const rock = ROCKS[layer],
+      w = skin().rock[rock.t];
+    return {
+      key: '',
+      card: {
+        kind: FREE,
+        name: rock.n,
+        text: `${w.is} ${w.look}`,
+        rows: [
+          ['Бурить', EFFORT.find(([h]) => rock.h <= h)![1]],
+          ['Магнитка', w.magnet],
+          ['Бывает внутри', w.holds],
+        ],
+      },
+      x,
+      y,
+      wide: 150,
+    };
+  };
+  return {
+    /* есть ли под курсором что-то особенное, а не просто порода */
+    odd(x: number, depth: number) {
+      return !!find(x, depth)?.key;
+    },
+    look(x: number, depth: number): Seen | null {
+      const f = find(x, depth);
+      if (!f) return null;
+      if (f.key) seen.add(f.key);
+      d.stage.loupe(f.x, f.y, f.wide, d.glass);
+      return f.card;
+    },
+    forget: () => seen.clear(),
+    /* что ещё не рассматривали: там иногда вспыхивает искра */
+    spots(): Spot[] {
+      const s = d.session(),
+        column = (x: number) => d.show.column(x)!,
+        put = (key: string, x: number, y: number) => ({ key, ...d.stage.toScreen(x, y) });
+      return [
+        ...s.traces.map((q) => put(`trace${q.x}`, q.x, seat(column, q).y)),
+        ...s.fossils.filter((q) => !q.gone).map((q) => put(`fossil${q.x}`, q.x, seat(column, q).y)),
+        ...s.signs.map((q) => put(`sign${q.x}`, q.x, s.ground(q.x) - 12)),
+      ].filter((q) => !seen.has(q.key));
+    },
+  };
+};
