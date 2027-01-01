@@ -145,7 +145,6 @@ export const createInspect = (d: {
         rows: [
           homeIn(layer, s.mineral),
           ['Бурить', EFFORT.find(([h]) => rock.h <= h)![1]],
-          ['Магнитка', w.magnet],
           ['Бывает внутри', w.holds],
         ],
       },
