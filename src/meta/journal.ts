@@ -1,5 +1,9 @@
-/* ═══ ЖУРНАЛ ГЕОЛОГА ═══ звание, опыт и копилка находок. Живёт в браузере игрока, на правила задачи не влияет */
+/* ═══ ЖУРНАЛ ГЕОЛОГА ═══ звание, опыт, копилка находок, счёт экспедиции и место в сезоне.
+   Живёт в браузере игрока, на правила задачи не влияет */
+import { SEASON } from '../content/tasks';
 import type { Hole, RelicId } from '../core/types';
+
+const SEASON_LENGTH = SEASON.length;
 
 export const RANKS: [number, string][] = [
   [0, 'Практикант'],
@@ -15,15 +19,29 @@ export interface Journal {
   wins: number;
   tasks: number;
   relics: Partial<Record<RelicId, number>>;
+  /* сколько контрактов выполнено подряд по списку: по нему выдаётся следующий */
+  stage: number;
+  /* находок подряд после сезона: от серии растёт сложность участков */
+  streak: number;
+  /* счёт экспедиции: прибыль выполненных контрактов */
+  cash: number;
 }
 const KEY = 'terrascope.journal',
-  EMPTY: Journal = { xp: 0, wins: 0, tasks: 0, relics: {} };
+  EMPTY: Journal = { xp: 0, wins: 0, tasks: 0, relics: {}, stage: 0, streak: 0, cash: 0 };
+/* запись старой версии или испорченная: чего нет, то ноль */
+const counts = (q: any) =>
+  Object.fromEntries(
+    (['stage', 'streak', 'cash'] as const).map((k) => [
+      k,
+      Number.isFinite(q[k]) && q[k] > 0 ? Math.floor(q[k]) : 0,
+    ]),
+  );
 /* хранилища может не быть или в нём чужая запись: тогда начинаем с чистого листа */
 export const readJournal = (): Journal => {
   try {
     const q = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     return q && Number.isFinite(q.xp)
-      ? { ...EMPTY, ...q, relics: { ...q.relics } }
+      ? { ...EMPTY, ...q, ...counts(q), relics: { ...q.relics } }
       : { ...EMPTY, relics: {} };
   } catch {
     return { ...EMPTY, relics: {} };
@@ -55,12 +73,21 @@ export const addRelic = (j: Journal, id: RelicId) => {
   j.xp += fresh ? 2 : 1;
   return fresh;
 };
-/* опыт за задачу: нашёл, нашёл с первой скважины, прошёл через середину */
-export const addTask = (j: Journal, won: boolean, holes: Hole[]) => {
+/* опыт за задачу: нашёл, нашёл с первой скважины, прошёл через середину.
+   Контракт выполнен: прибыль идёт на счёт, выдаётся следующий. Сорван: убыток покрывает заказчик, контракт остаётся */
+export const addTask = (j: Journal, won: boolean, holes: Hole[], profit = 0) => {
   const last = holes[holes.length - 1],
     gain = won ? 3 + +(holes.length === 1) + +(last.acc > 0.75) : 0;
   j.tasks++;
   j.wins += +won;
   j.xp += gain;
+  if (won) {
+    /* серия считается только в свободной разведке: в сезоне участки заданы списком */
+    j.streak = j.stage >= SEASON_LENGTH ? j.streak + 1 : 0;
+    j.stage++;
+    j.cash += Math.max(0, Math.round(profit));
+  } else j.streak = 0;
   return gain;
 };
+/* сезон только что закрыт этим контрактом */
+export const seasonDone = (j: Journal) => j.stage === SEASON_LENGTH;

@@ -1,6 +1,8 @@
 /* карточки поверх земли: находка, итог задачи и копилка */
-import type { RelicId } from '../core/types';
+import type { OreId, RelicId } from '../core/types';
+import { ORES } from '../content/ores';
 import { RELICS } from '../content/relics';
+import { SEASON } from '../content/tasks';
 import { cash } from '../content/scale';
 import { rankOf, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
@@ -18,9 +20,20 @@ const shot = (id: RelicId) => {
   i.alt = RELICS[id].n;
   return i;
 };
+/* смета контракта: сколько дали, сколько ушло, что вышло */
+export interface Bill {
+  budget: number;
+  spent: number;
+  profit: number;
+}
 export interface Verdict {
   won: boolean;
   title: string;
+  /* «Контракт 2 из 6» или «Свободная разведка» */
+  contract: string;
+  bill: Bill;
+  /* этим контрактом закрыт сезон */
+  season: boolean;
   gain: number;
   facts: string[];
   relics: RelicId[];
@@ -42,6 +55,36 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
     count.textContent = n ? `${n}/${Object.keys(RELICS).length}` : '';
   };
   total();
+  /* образцы шести ископаемых: найденные по контрактам сезона яркие */
+  const ores = () => {
+    const row = el('div', 'ores');
+    SEASON.forEach((c, i) => {
+      const pic = new Image(),
+        file = `sample/${c.m}`;
+      pic.src = `${import.meta.env.BASE_URL}${skin().art[file] ?? file}.webp`;
+      pic.alt = ORES[c.m as OreId].n;
+      pic.title = ORES[c.m as OreId].n;
+      if (i >= journal.stage) pic.className = 'none';
+      row.append(pic);
+    });
+    return row;
+  };
+  const word = () => skin().word;
+  const bill = (v: Verdict) => {
+    const box = el('div', 'bill'),
+      b = v.bill;
+    box.append(
+      el('span', '', `${word().spent} ${cash(b.spent)} из ${cash(b.budget)}`),
+      v.won
+        ? el(
+            'span',
+            b.profit < 0 ? 'minus' : 'plus',
+            `${b.profit < 0 ? word().loss : word().profit} ${b.profit < 0 ? '−' : '+'}${cash(Math.abs(b.profit))}`,
+          )
+        : el('span', '', word().kept),
+    );
+    return box;
+  };
   const rank = (xp = 0) => {
     const r = rankOf(journal.xp),
       box = el('div', 'rank'),
@@ -49,6 +92,7 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
     bar.style.setProperty('--part', String(r.part));
     box.append(
       el('b', '', `Ты ${r.name.toLowerCase()}`),
+      ...(journal.cash ? [el('em', '', `${word().account} ${cash(journal.cash)}`)] : []),
       bar,
       el(
         'small',
@@ -92,11 +136,16 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
       for (const f of v.facts) facts.append(el('li', '', f));
       const finds = el('div', 'finds');
       finds.append(...v.relics.map(shot));
+      const season = el('div', 'season');
+      season.append(el('b', '', word().season), ores(), el('p', '', word().seasonText));
+      verdict.classList.toggle('closed', v.season);
       verdict.replaceChildren(
-        el('small', '', v.title),
+        ...(v.season ? [season] : []),
+        el('small', '', `${v.contract} · ${v.title}`),
         ...(v.gain ? [el('b', 'gain', `+${cash(v.gain)}`)] : []),
         facts,
         ...(v.relics.length ? [finds] : []),
+        bill(v),
         rank(v.xp),
       );
     },
@@ -113,7 +162,18 @@ export const createCards = (root: HTMLElement, chest: HTMLElement, journal: Jour
         if (n > 1) cell.append(el('small', '', `×${n}`));
         grid.append(cell);
       }
-      museum.replaceChildren(rank(), grid);
+      const season = el('div', 'season');
+      season.append(
+        el(
+          'b',
+          '',
+          journal.stage >= SEASON.length
+            ? word().free
+            : `${word().contract} ${journal.stage + 1} из ${SEASON.length}`,
+        ),
+        ores(),
+      );
+      museum.replaceChildren(rank(), season, grid);
       museum.hidden = false;
     },
   };

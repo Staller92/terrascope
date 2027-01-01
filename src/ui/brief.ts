@@ -24,7 +24,8 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Задание');
   root.append(card);
-  let ore: OreId = 'iron';
+  let ore: OreId = 'iron',
+    terms = 'Задание';
   const close = () => (card.hidden = true);
   go.onclick = close;
   /* признак и чем его проверить. Опытному геологу приборы больше не подсказываем */
@@ -62,7 +63,7 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
       row('Увидишь глазами', b.near, shot(`sign/${o.sign}`, '')),
       row('С чем путают', b.fools),
     );
-    words.append(el('small', '', 'Задание'), el('h1', '', `Найди ${o.what}`), list);
+    words.append(el('small', '', terms), el('h1', '', `Найди ${o.what}`), list);
     const left = el('figure');
     left.append(shot(`sample/${ore}`, o.n), el('figcaption', '', b.fact));
     card.style.setProperty('--tone', skin().spark[ore]);
@@ -73,8 +74,9 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
   head.onclick = () => (card.hidden ? open() : close());
   return {
     /* новый участок: шапка меняется сразу, карточка открывается, если просили */
-    task(id: OreId, show: boolean, full: boolean) {
+    task(id: OreId, show: boolean, full: boolean, contract = 'Задание') {
       ore = id;
+      terms = contract;
       const o = ORES[id],
         b = skin().brief[id],
         words = el('div');

@@ -308,7 +308,7 @@ export const SCENARIOS: Test[] = [
         () => JSON.parse(localStorage.getItem('terrascope.journal') ?? '{}').xp,
       );
       must(xp > 0, 'опыт не записан');
-      await press(p, 'Новый участок');
+      await press(p, '(Новый участок|Следующий контракт|Свободная разведка)');
       await run(p, 0.5);
       must((await facts(p)).state === 'play', 'новый участок не начался');
       await p.context().close();

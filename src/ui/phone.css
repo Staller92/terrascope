@@ -163,8 +163,32 @@
     padding: 8px 14px;
   }
   .verdict > small,
+  .verdict .bill,
+  .verdict .season,
   .verdict .rank {
     grid-column: 1 / -1;
+  }
+  .verdict .bill {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  /* на боку места мало: сезон одной строкой, без пояснения */
+  .verdict .season {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+  .verdict .season p {
+    display: none;
+  }
+  .verdict .season .ores {
+    margin: 0;
+  }
+  .ores img {
+    width: 26px;
+    height: 26px;
   }
   .verdict .gain {
     font-size: 28px;

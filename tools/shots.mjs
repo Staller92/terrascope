@@ -78,7 +78,7 @@ for (const [size, [width, height]] of Object.entries(SIZES))
             document.querySelector('#tools button.main:not(:disabled)')?.click();
         }
       });
-      await page.getByRole('button', { name: 'Новый участок' }).waitFor({ timeout: 60000 });
+      await page.getByRole('button', { name: /Новый участок|Следующий контракт|Свободная разведка/ }).waitFor({ timeout: 60000 });
     }
     await page.waitForTimeout(300);
     const name = `${scene.id}-${size}.png`,

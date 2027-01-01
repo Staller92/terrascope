@@ -4,7 +4,8 @@
 import { cloneConfig } from '../core/config';
 import { createSession } from '../core/session';
 import type { OreId, Session, ToolId } from '../core/types';
-import { FIRST_TASKS } from '../content/tasks';
+import { cash } from '../content/scale';
+import { contractAt, SEASON } from '../content/tasks';
 import { listenTo } from '../signal/signal';
 import { choose } from '../skins';
 import { skin } from '../skins/skin';
@@ -45,7 +46,10 @@ const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
 const stage = await createStage(canvas),
   show = createShow(stage);
-let task = +(query.get('task') ?? 0);
+/* какой контракт на очереди, знает журнал. ?task=N ставит нужный: для снимков и проверок */
+const journal = readJournal(),
+  pinned = query.get('task');
+let task = pinned === null ? journal.stage : +pinned;
 let session: Session;
 let tool: Choice = null;
 let message: Say = '';
@@ -70,6 +74,13 @@ const state = () =>
     hidden: show.hidden,
     part: show.part,
     rig: boring.phase === 'off' ? null : boring.groups(),
+    /* выполнен: следующий контракт, после сезона свободная разведка. Сорван: тот же контракт на новом участке */
+    next:
+      session.state !== 'won'
+        ? skin().word.next
+        : journal.stage >= SEASON.length
+          ? skin().word.free
+          : skin().word.onward,
   });
 const lanes = () => panelOf(session, boring.live, size, buttons).lanes;
 /* развязка: прицел больше не заслоняет находку, пока игрок сам не поведёт курсором */
@@ -97,9 +108,10 @@ const fit = () => {
   stage.resize(session.W, session.D, foot);
 };
 const start = () => {
-  const t = FIRST_TASKS[task % FIRST_TASKS.length],
+  const t = contractAt(task, journal.streak),
     cfg = cloneConfig();
   Object.assign(cfg.map, t.c);
+  cfg.money.budget = t.budget;
   /* участок каждый раз новый: его зерно случайное, а недра знает только сессия.
      Экран получает не место руды, а измеренный сигнал */
   session = listenTo(
@@ -118,7 +130,12 @@ const start = () => {
   aimed = { x: session.W / 2, depth: 260 };
   hover = null;
   message = inspect.count() >= KNOWS ? '' : LOOK;
-  brief.task(session.mineral, !STILL || query.has('brief'), !seasoned(journal));
+  brief.task(
+    session.mineral,
+    !STILL || query.has('brief'),
+    !seasoned(journal),
+    `${contract()} · бюджет ${cash(t.budget)}`,
+  );
   hud.look.show(null);
   inspect.forget();
   boring.begin();
@@ -130,6 +147,11 @@ const start = () => {
   stage.render();
 };
 
+/* «Контракт 2 из 6», после сезона «Свободная разведка» */
+function contract() {
+  const w = skin().word;
+  return task < SEASON.length ? `${w.contract} ${task + 1} из ${SEASON.length}` : w.free;
+}
 const SOLO = 'Подержи подпись прибора, и на графиках останется он один',
   KNOWS = 2,
   LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
@@ -184,7 +206,8 @@ const hud = createHud(root, {
     wake();
     tick();
     if (id === 'next') {
-      task++;
+      /* выполнен: журнал выдаёт следующий. Сорван: тот же контракт на новом участке */
+      task = pinned === null ? journal.stage : task + 1;
       return start();
     }
     if (id === 'back') {
@@ -276,8 +299,7 @@ const resize = (to: Size) => {
   hud.look.show(null);
   draw();
 };
-const journal = readJournal(),
-  brief = createBrief(root, hud.task),
+const brief = createBrief(root, hud.task),
   cards = createCards(root, hud.chest, journal),
   core = createCore(hud.core, rockName),
   inspect = createInspect({
@@ -304,6 +326,7 @@ const boring = createBoring({
   },
   relic: cards.relic,
   verdict: cards.verdict,
+  contract,
 });
 /* цель скважины и прицел одно и то же место: потянул цель, и вертикаль на графиках поехала с ней */
 const follow = () => {

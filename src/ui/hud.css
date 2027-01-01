@@ -693,10 +693,79 @@ body {
   height: 46px;
   object-fit: contain;
 }
+/* смета контракта: слева расход, справа итог */
+.bill {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.bill .plus {
+  color: var(--main);
+}
+.bill .minus {
+  color: #ff9d8c;
+}
+/* сезон: шесть ископаемых, найденные яркие */
+.season b {
+  display: block;
+}
+.season p {
+  margin: 4px 0 0;
+  color: var(--soft);
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.ores {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ores img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.ores img.none {
+  opacity: 0.45;
+  filter: grayscale(1) brightness(0.55);
+}
+.verdict .season {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.verdict .season b {
+  color: var(--main);
+  font-size: 19px;
+}
+.museum .season {
+  display: grid;
+  justify-items: center;
+}
 .rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--edge);
+}
+.rank i,
+.rank small {
+  width: 100%;
+}
+.rank em {
+  color: var(--soft);
+  font-size: 13.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
 }
 .rank i {
   display: block;
@@ -720,12 +789,16 @@ body {
   padding: 20px;
   background: #0d0a08e8;
   pointer-events: auto;
+  /* на низком экране копилка длиннее окна: её листают */
+  overflow-y: auto;
+  align-content: safe center;
 }
 .museum .rank {
   width: min(420px, 100%);
   margin: 0;
   padding: 0;
   border: 0;
+  justify-content: center;
   text-align: center;
 }
 .grid {
@@ -1031,11 +1104,15 @@ body {
   .brief .words {
     display: contents;
   }
+  /* контракт и бюджет стоят над названием, в той же клетке */
   .brief .words small {
-    display: none;
+    grid-area: 1 / 2;
+    align-self: start;
+    font-size: 13px;
   }
   .brief h1 {
     grid-area: 1 / 2;
+    align-self: end;
     margin: 0;
     font-size: 32px;
   }
@@ -1126,8 +1203,25 @@ body {
   }
   .verdict > small,
   .verdict .finds,
+  .verdict .bill,
+  .verdict .season,
   .verdict .rank {
     grid-column: 1 / -1;
+  }
+  .verdict .bill {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .verdict .season {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+  }
+  .verdict .season p {
+    font-size: 13px;
+  }
+  .ores img {
+    width: 34px;
+    height: 34px;
   }
   .verdict .gain {
     font-size: 32px;
@@ -1152,7 +1246,15 @@ body {
   }
   .verdict .rank i {
     flex: 1;
+    min-width: 40px;
     margin: 0;
+  }
+  .verdict .rank em {
+    order: 1;
+    font-size: 13px;
+  }
+  .verdict .rank small {
+    order: 2;
   }
   .verdict .rank small {
     width: 100%;
@@ -1253,12 +1355,14 @@ body {
     padding: 10px 18px;
     top: 50%;
   }
-  .brief small,
   .brief figcaption {
     display: none;
   }
+  .brief small {
+    font-size: 12.5px;
+  }
   .brief h1 {
-    margin-bottom: 2px;
+    margin: 0 0 2px;
     font-size: 24px;
   }
   .fact {

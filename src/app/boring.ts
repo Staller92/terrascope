@@ -9,7 +9,8 @@ import { TOOLS } from '../content/tools';
 import { lesson, praise } from '../meta/credit';
 import { about, estimate } from './estimate';
 import { heardAt, learned, richer, TRACE, type Met, type Sign } from './story';
-import { addRelic, addTask, writeJournal, type Journal } from '../meta/journal';
+import type { Verdict } from '../ui/card';
+import { addRelic, addTask, seasonDone, writeJournal, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
 import { drillNoise } from '../ui/drillsound';
 import type { HudState, Say } from '../ui/hud';
@@ -39,16 +40,9 @@ export const createBoring = (d: {
   /* развязка: графики сворачиваются, чтобы руду было видно */
   unveil: () => void;
   relic: (id: RelicId, fresh: boolean, paid: number) => void;
-  verdict: (v: {
-    won: boolean;
-    title: string;
-    gain: number;
-    facts: string[];
-    relics: RelicId[];
-    xp: number;
-    left: boolean;
-    low: boolean;
-  }) => void;
+  verdict: (v: Verdict) => void;
+  /* как называется контракт, который сейчас идёт */
+  contract: () => string;
 }) => {
   const { stage, show } = d;
   let phase: Phase = 'off',
@@ -352,7 +346,8 @@ export const createBoring = (d: {
     d.draw();
     await wait(stage, 1.25);
     const h = b.lift(),
-      xp = addTask(d.journal, true, s.holes);
+      contract = d.contract(),
+      xp = addTask(d.journal, true, s.holes, s.profit());
     writeJournal(d.journal);
     show.bore.close();
     B = null;
@@ -369,6 +364,9 @@ export const createBoring = (d: {
     d.verdict({
       won: true,
       title: `${ORES[s.mineral].n}, ${['небольшое', 'среднее', 'крупное', 'огромное'][(h as any).cls ?? 1]} месторождение`,
+      contract,
+      bill: billOf(s),
+      season: seasonDone(d.journal),
       gain: h.gain,
       facts: praise(s, world, h, called, heardAt),
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
@@ -385,6 +383,12 @@ export const createBoring = (d: {
     await wait(stage, 0.6);
     return S() === s;
   };
+  /* смета: находки из земли уже лежат в деньгах, поэтому потрачено не бывает меньше нуля */
+  const billOf = (s: Session) => ({
+    budget: s.cfg.money.budget,
+    spent: Math.max(0, s.cfg.money.budget - s.money),
+    profit: s.profit(),
+  });
   /* карточка итога встаёт туда, где не закроет ни буровую, ни руду */
   const place = (x: number, y: number) => ({
     left: stage.toScreen(x, 0).x > innerWidth / 2,
@@ -409,7 +413,8 @@ export const createBoring = (d: {
       d.message(story);
       return d.draw();
     }
-    const world = s.reveal();
+    const world = s.reveal(),
+      contract = d.contract();
     d.unveil();
     addTask(d.journal, false, s.holes);
     writeJournal(d.journal);
@@ -423,6 +428,9 @@ export const createBoring = (d: {
     d.verdict({
       won: false,
       title: `${ORES[s.mineral].n} ${s.mineral === 'diamond' ? 'остались' : /[ьа]$/.test(ORES[s.mineral].n) ? 'осталась' : s.mineral === 'uranium' ? 'остался' : 'осталось'} в земле`,
+      contract,
+      bill: billOf(s),
+      season: false,
       gain: 0,
       facts: world ? lesson(s, world, called, heardAt) : ['Деньги кончились'],
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),

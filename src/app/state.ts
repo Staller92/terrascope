@@ -48,6 +48,8 @@ export const hudState = (g: {
   part: (o: Session['readings'][number]) => number;
   /* кнопки буровой, пока игрок бурит */
   rig: HudState['groups'] | null;
+  /* что написано на кнопке после развязки */
+  next?: string;
 }): HudState => {
   const { session: s, tool } = g,
     /* пока прибор не закончил, подпись молчит */
@@ -116,7 +118,15 @@ export const hudState = (g: {
         : [
             {
               title: '',
-              tools: [{ id: 'next', name: word.next, price: '', pressed: false, disabled: false }],
+              tools: [
+                {
+                  id: 'next',
+                  name: g.next ?? word.next,
+                  price: '',
+                  pressed: false,
+                  disabled: false,
+                },
+              ],
             },
           ]),
   };
