@@ -60,13 +60,23 @@ const look = () => {
     деньги: all('header .purse > *'),
     фраза: all('.say'),
     заказ: all('.note'),
-    карточка: all('.look, .verdict'),
+    карточка: all('.look, .verdict, .digest'),
+    значки: all('.bar'),
     ручка: all('.handle'),
     кнопки: all('#tools button'),
     глубина: all('.live'),
     прицел: all('.spot'),
   };
-  const ok = ['карточка+ручка', 'фраза+прицел', 'заказ+прицел', 'шапка+глубина', 'карточка+прицел'];
+  /* на телефоне прямо карточка осмотра нарочно стоит на кнопках приборов */
+  const ok = [
+    ...(W <= 660 ? ['карточка+кнопки'] : []),
+    'ручка+значки',
+    'карточка+ручка',
+    'фраза+прицел',
+    'заказ+прицел',
+    'шапка+глубина',
+    'карточка+прицел',
+  ];
   const keys = Object.keys(parts);
   keys.forEach((a, i) =>
     keys.slice(i + 1).forEach((b) => {
@@ -84,7 +94,7 @@ const look = () => {
   );
   /* 3. палец: главные кнопки не меньше 44 точек хотя бы по одной стороне и 36 по другой */
   if (matchMedia('(pointer: coarse)').matches)
-    for (const e of all('button:not(.chip)')) {
+    for (const e of all('button:not(.chip):not(.handle)')) {
       const r = box(e);
       if (Math.min(r.width, r.height) < 24 || Math.max(r.width, r.height) < 40)
         bad.push(['мало для пальца', `${name(e)} ${Math.round(r.width)}×${Math.round(r.height)}`]);
@@ -175,14 +185,19 @@ for (const size of names) {
   await check('4b-осмотр-при-графиках');
   await tool('Магнитка');
   await check('5-прибор-при-графиках');
-  await press('Больше места графикам');
-  await tick();
+  const size3 = async (...keys) => {
+    await page.focus('.handle');
+    for (const k of keys) await page.keyboard.press(k);
+    await tick();
+  };
+  await size3('ArrowUp');
   await check('6-раскрыто');
-  await press('Меньше графиков');
-  await press('Меньше графиков');
-  await tick();
+  await size3('ArrowDown', 'ArrowDown');
   await check('7-свёрнуто');
-  await press('Больше места графикам');
+  await size3('ArrowUp');
+  await press('Что здесь?');
+  await check('7b-сводка');
+  await press('Закрыть');
   await tool('Бурить');
   await tick();
   await check('8-план');

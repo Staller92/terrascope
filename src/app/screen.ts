@@ -4,6 +4,7 @@ import { createSession } from '../core/session';
 import type { OreId } from '../core/types';
 import { cash } from '../content/scale';
 import { contractAt, SEASON } from '../content/tasks';
+import { TOOLS } from '../content/tools';
 import { seasonDone } from '../meta/journal';
 import { listenTo } from '../signal/signal';
 import { skin } from '../skins/skin';
@@ -11,10 +12,16 @@ import { STILL } from '../view/stage';
 import { seasoned } from './advice';
 import type { Game } from './game';
 import { hudState, KIT, panelOf } from './state';
+import { measured } from './summary';
 
-export const SOLO = 'Подержи подпись прибора, и на графиках останется он один',
-  KNOWS = 2,
-  LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
+/* под пальцем порода называет себя сама, а карточка открывается, если подержать */
+const touch = () => matchMedia('(pointer: coarse)').matches;
+export const KNOWS = 2,
+  HOLD = 'Подержи палец на графике: покажу все ответы в этом месте',
+  look = () =>
+    touch()
+      ? 'Нажми на след или кость и рассмотри их. Породу подержи. Это бесплатно'
+      : 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
   PICK = 'Выбери прибор внизу. Прицел покажет, где он будет мерить';
 
 export const createScreen = (g: Game) => {
@@ -32,6 +39,17 @@ export const createScreen = (g: Game) => {
       hidden: show.hidden,
       part: show.part,
       rig: g.boring.phase === 'off' ? null : g.boring.groups(),
+      ask:
+        g.boring.phase !== 'off' || g.session.state !== 'play' || !g.session.readings.length
+          ? null
+          : g.aimed &&
+              measured(
+                g.session.readings.filter((o) => show.part(o) >= 1),
+                g.aimed.x,
+              )
+            ? 'ready'
+            : 'quiet',
+      first: !g.tool && !g.session.readings.length ? g.first() : null,
       /* выполнен: следующий контракт, после сезона свободная разведка. Сорван: тот же контракт на новом участке */
       next:
         g.session.state !== 'won'
@@ -90,7 +108,13 @@ export const createScreen = (g: Game) => {
     /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
     g.aimed = { x: g.session.W / 2, depth: 260 };
     g.hover = null;
-    g.message = g.inspect.count() >= KNOWS ? '' : LOOK;
+    /* самый первый контракт начинается с дела, а не с чтения: какой прибор взять, сказано и в задании */
+    const first = g.first();
+    g.message = first
+      ? `Начни с прибора «${skin().name[first] ?? TOOLS[first].n}»`
+      : g.inspect.count() >= KNOWS
+        ? ''
+        : look();
     g.brief.task(
       g.session.mineral,
       !STILL || query.has('brief'),
@@ -107,6 +131,8 @@ export const createScreen = (g: Game) => {
     stage.home();
     stage.render();
   };
+  g.first = () =>
+    g.task === 0 && !journal.wins ? skin().brief[g.session.mineral].tells[0][1] : null;
   g.contract = () => {
     const w = skin().word;
     return g.task < SEASON.length ? `${w.contract} ${g.task + 1} из ${SEASON.length}` : w.free;

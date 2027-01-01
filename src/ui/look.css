@@ -46,7 +46,7 @@
   text-align: left;
 }
 .say:has(+ footer.open) {
-  margin-bottom: 31px;
+  margin-bottom: 12px;
 }
 
 /* кнопка заказа всегда поверх слов */
@@ -99,23 +99,6 @@
   color: #ff8d70;
 }
 
-/* заряд IP на разрезе нарисован кольцами: такой же значок у подписи */
-#hud .swatch.ip {
-  height: 13px;
-  border: 1.5px solid #ffa94d;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, #ff4a26 0 32%, transparent 36%);
-}
-
-/* концы цветной шкалы ERT */
-#hud .chip .end {
-  font-size: 12px;
-  color: #fff6e8b0;
-}
-#hud .chip .end + .swatch + .end {
-  margin-right: 5px;
-}
-
 /* ручка над графиками */
 #hud footer {
   position: relative;
@@ -127,86 +110,6 @@
 }
 #hud header {
   flex: none;
-}
-.handle {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: -25px;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  height: 25px;
-  border: 1px solid var(--edge);
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  background: #14100d;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: ns-resize;
-}
-/* палец попадает и чуть мимо */
-.handle::before {
-  content: '';
-  position: absolute;
-  inset: -12px -8px -4px;
-}
-.handle i {
-  width: 34px;
-  height: 4px;
-  /* между стрелками место под палец: касание здесь убирает графики */
-  margin: 0 6px;
-  border-radius: 2px;
-  background: #fff6e866;
-}
-#hud .handle button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 25px;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-#hud .handle button::before {
-  content: '';
-  position: absolute;
-  inset: -12px 0 -4px;
-}
-#hud .handle svg {
-  width: 19px;
-  height: 19px;
-}
-#hud .handle button:disabled {
-  opacity: 0.25;
-  cursor: ns-resize;
-}
-
-/* подписи графиков стоят своей строкой: на данные не ложатся */
-.tags {
-  position: absolute;
-  left: 0;
-  right: 0;
-  display: flex;
-  gap: 6px;
-  overflow: hidden;
-}
-#hud .tags .chip {
-  position: relative;
-  flex: none;
-  min-height: 19px;
-  line-height: 19px;
-  padding-block: 0;
-  background: none;
-}
-.panel[data-size='low'] .tags {
-  gap: 0;
-}
-
-/* здесь прибор ещё не стоял: это не то же самое, что «всё обычно» */
-#hud .chip em.none {
-  color: #fff6e880;
 }
 
 /* карточка осмотра */
@@ -250,6 +153,9 @@
 .look dl {
   grid-column: 1 / -1;
   margin: 10px 0 0;
+}
+#hud .look .x {
+  display: none;
 }
 .look dl:empty {
   display: none;
@@ -410,29 +316,22 @@
   .facts strong {
     font-size: 18px;
   }
-  /* телефон прямо: лупа меньше, свойства в две строки, прицел остаётся виден */
+  /* телефон прямо: карточка встаёт туда же, куда и сводка: на кнопки приборов. Земля и графики видны */
   .look,
   .look.left {
     left: 8px;
     right: 8px;
-    bottom: calc(var(--foot, 0px) + 32px);
+    bottom: calc(8px + var(--safe-bottom));
+    z-index: 6;
     width: auto;
     grid-template-columns: 76px 1fr;
     gap: 0 11px;
     padding: 8px 12px 8px 8px;
-  }
-  .look.up {
-    top: calc(8px + var(--safe-top));
-    bottom: auto;
-  }
-  /* графики на экране: карточка ложится на них, а не на землю, которую рассматривают. Нажал на неё, закрылась */
-  .look {
+    background: #15100c;
     pointer-events: auto;
   }
-  .look.over {
-    top: calc(100% - var(--foot, 0px) + 8px);
-    bottom: auto;
-    background: #15100c;
+  .look .words {
+    padding-right: 36px;
   }
   .look canvas {
     width: 76px;
@@ -456,9 +355,6 @@
     padding: 3px 0;
     font-size: 13px;
   }
-  .panel[data-size='low'] .chip em {
-    display: none;
-  }
   .tight .task img {
     width: 34px;
     height: 34px;
@@ -470,11 +366,8 @@
 }
 /* телефон на боку: подписи остаются поверх тонких дорожек, места под строку нет */
 @media (max-height: 500px) and (min-width: 561px) {
-  #hud .tags .chip {
-    background: #0d0c10cc;
-  }
   .say:has(+ footer.open) {
-    margin-bottom: 25px;
+    margin-bottom: 10px;
   }
   #hud .say > i svg {
     width: 18px;
@@ -491,7 +384,7 @@
   #hud[data-aim='left'] .say {
     margin-inline: auto 10px;
   }
-  .where {
+  .where small {
     display: none;
   }
   .tells {

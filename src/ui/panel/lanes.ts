@@ -1,5 +1,5 @@
 /* узкие дорожки: пробы почвы кружками, радиометрия полосой жара, магнитка и гравика кривыми */
-import type { Reading, ToolId } from '../../core/types';
+import type { Reading } from '../../core/types';
 import { ORDINARY } from '../profile';
 
 export interface Strip {
@@ -44,7 +44,7 @@ export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip, fi
     pts.forEach((p, i) => g.addColorStop(i / (pts.length - 1), heat(p[e + 1])));
     cx.fillStyle = g;
     cx.fillRect(from, f.top + e * row, to - from, row - 1);
-    if (!first || to < 24 || row < 6) continue;
+    if (!first || to < 24 || row < 9) continue;
     cx.textAlign = 'right';
     const size = Math.min(11, row + 1);
     cx.font = `600 ${size}px system-ui, sans-serif`;
@@ -58,75 +58,87 @@ export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip, fi
   }
 };
 
-/* меньше этого размаха кривая не растягивается: шум не должен выглядеть находкой */
-const LEAST: Partial<Record<ToolId, number>> = { mag: 90, grav: 0.16 };
-export const scaleOf = (all: Reading[]) =>
-  all.reduce(
-    (m, o) => Math.max(m, ...o.pts.map((p: number[]) => Math.abs(p[1]))),
-    LEAST[all[0].id] ?? 1,
-  );
-/* ноль стоит так, чтобы кривой хватало места и вверх, и вниз */
-export const zeroOf = (all: Reading[], scale: number, f: Strip) => {
-  const low = Math.min(0, ...all.flatMap((o) => o.pts.map((p: number[]) => p[1]))) / scale,
-    share = 1 / (1 + Math.max(0.16, -low));
-  return { y: f.top + 3 + (f.height - 6) * share, unit: (f.height - 6) * share };
+/* ── кривые: магнитка и гравика лежат в одной полосе ──
+   Единицы у них разные, поэтому общая мера другая: «как гуляет пустая порода». Серая полоса у обеих одна и та же,
+   всё, что вышло за неё, уже необычно. Дальше каждая растягивается до своего самого сильного места */
+const BAND = 0.24,
+  /* размах меньше этого не растягиваем: шум не должен выглядеть находкой */
+  LEAST = 3;
+type CurveId = 'mag' | 'grav';
+export interface Curves {
+  Y: (id: CurveId, v: number) => number;
+  zero: number;
+  /* верх и низ серой полосы */
+  band: [number, number];
+}
+export const curvesOf = (all: Reading[], f: { top: number; height: number }): Curves => {
+  const most = (id: CurveId) =>
+      all.reduce(
+        (m, o) => (o.id === id ? Math.max(m, ...o.pts.map((p: number[]) => Math.abs(p[1]))) : m),
+        ORDINARY[id] * LEAST,
+      ),
+    top = { mag: most('mag'), grav: most('grav') },
+    part = (id: CurveId, v: number) => {
+      const a = Math.abs(v),
+        u = ORDINARY[id];
+      return (
+        Math.sign(v) * (a <= u ? (a / u) * BAND : BAND + ((1 - BAND) * (a - u)) / (top[id] - u))
+      );
+    },
+    /* ноль стоит так, чтобы кривым хватало места и вверх, и вниз */
+    low = Math.max(
+      BAND + 0.06,
+      ...all.flatMap((o) => o.pts.map((p: number[]) => -part(o.id as CurveId, p[1]))),
+    ),
+    unit = (f.height - 8) / (1 + low),
+    zero = f.top + 4 + unit;
+  return {
+    Y: (id, v) => zero - part(id, v) * unit,
+    zero,
+    band: [zero - BAND * unit, zero + BAND * unit],
+  };
 };
-/* сколько это в самом большом кружке: без числа кружки разных съёмок не сравнить */
-export const topOf = (all: Reading[]) =>
-  Math.max(...all.flatMap((o) => o.pts.map((p: number[]) => p[1])));
 export const drawCurve = (
   cx: CanvasRenderingContext2D,
   o: Reading,
   f: Strip,
-  scale: number,
-  zero: { y: number; unit: number },
+  c: Curves,
   /* где уже закрашено соседней съёмкой: второй раз не красим, иначе видно шов */
   full: [number, number][] = [],
 ) => {
-  const part = f.part(o),
+  const id = o.id as CurveId,
+    part = f.part(o),
     p = (o.pts as number[][]).slice(0, Math.max(2, Math.ceil(o.pts.length * part))),
-    Y = (v: number) => zero.y - (v / scale) * zero.unit;
-  const run = () => {
-    cx.beginPath();
-    p.forEach((q, i) => (i ? cx.lineTo(f.X(q[0]), Y(q[1])) : cx.moveTo(f.X(q[0]), Y(q[1]))));
-  };
-  const left = f.X(p[0][0]),
+    left = f.X(p[0][0]),
     right = f.X(p[p.length - 1][0]),
-    usual = ORDINARY[o.id as 'mag' | 'grav'],
-    high = Math.max(f.top, Y(usual)),
-    low = Math.min(f.top + f.height, Y(-usual));
+    run = () => {
+      cx.beginPath();
+      p.forEach((q, i) =>
+        i ? cx.lineTo(f.X(q[0]), c.Y(id, q[1])) : cx.moveTo(f.X(q[0]), c.Y(id, q[1])),
+      );
+    };
   cx.save();
   cx.beginPath();
+  /* цветом горит только то, что вышло из серой полосы, и только там, где ещё не закрашено */
+  const [high, low] = c.band,
+    hot = (from: number, to: number) => {
+      cx.rect(from, f.top, to - from, high - f.top);
+      cx.rect(from, low, to - from, f.top + f.height - low);
+    };
   let at = left;
   for (const [a, b] of [...full].sort((q, w) => q[0] - w[0])) {
-    if (a > at) cx.rect(at, f.top, Math.min(a, right) - at, f.height);
+    if (a > at) hot(at, Math.min(a, right));
     at = Math.max(at, b);
   }
-  if (at < right) cx.rect(at, f.top, right - at, f.height);
+  if (at < right) hot(at, right);
   cx.clip();
   full.push([left, right]);
-  /* серая полоса: так гуляет пустая порода */
-  cx.fillStyle = 'rgba(255,244,228,.1)';
-  cx.fillRect(left, high, right - left, low - high);
-  const area = () => {
-    run();
-    cx.lineTo(right, zero.y);
-    cx.lineTo(left, zero.y);
-    cx.closePath();
-  };
-  cx.fillStyle = f.tone + '22';
-  area();
+  run();
+  cx.lineTo(right, c.zero);
+  cx.lineTo(left, c.zero);
+  cx.closePath();
+  cx.fillStyle = f.tone + '66';
   cx.fill();
-  /* цветом горит только то, что из полосы вышло */
-  cx.save();
-  cx.beginPath();
-  cx.rect(left, f.top, right - left, high - f.top);
-  cx.rect(left, low, right - left, f.top + f.height - low);
-  cx.clip();
-  cx.fillStyle = f.tone + '92';
-  area();
-  cx.fill();
-  cx.restore();
   cx.restore();
   run();
   cx.lineJoin = 'round';
@@ -137,7 +149,28 @@ export const drawCurve = (
     const [x, v] = p[p.length - 1];
     cx.fillStyle = f.tone;
     cx.beginPath();
-    cx.arc(f.X(x), Y(v), 4, 0, 7);
+    cx.arc(f.X(x), c.Y(id, v), 4, 0, 7);
     cx.fill();
+  }
+};
+/* серая полоса под кривыми: так гуляет пустая порода. Только там, где мерили, и одна на обе кривые */
+export const drawUsual = (
+  cx: CanvasRenderingContext2D,
+  all: Reading[],
+  f: Pick<Strip, 'X' | 'part'>,
+  c: Curves,
+) => {
+  const known = all
+    .map((o) => {
+      const n = Math.max(1, Math.ceil(o.pts.length * f.part(o)));
+      return [f.X(o.pts[0][0]), f.X(o.pts[n - 1][0])];
+    })
+    .sort((a, b) => a[0] - b[0]);
+  cx.fillStyle = 'rgba(255,244,228,.1)';
+  let at = -Infinity;
+  for (const [a, b] of known) {
+    const from = Math.max(a, at);
+    if (b > from) cx.fillRect(from, c.band[0], b - from, c.band[1] - c.band[0]);
+    at = Math.max(at, b);
   }
 };

@@ -161,6 +161,7 @@ const panel = createPanel(hud.graph),
     tool: () => g.tool,
     order: g.survey.order,
     spots: g.inspect.spots,
+    name: g.inspect.name,
   });
 let since = 0;
 stage.onFrame((dt) => {

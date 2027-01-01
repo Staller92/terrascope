@@ -1,5 +1,4 @@
-/* каждый кадр: панель, прицел, подписи слоёв и глубины едут вместе с камерой. Решений не принимает */
-import { BASE, ROCKS } from '../content/rocks';
+/* каждый кадр: панель, прицел и метки глубины едут вместе с камерой. Решений не принимает */
 import { place, say } from '../content/scale';
 import type { Session } from '../core/types';
 import { skin } from '../skins/skin';
@@ -12,7 +11,6 @@ import type { Show } from '../view/show';
 import { STILL, type Stage } from '../view/stage';
 import type { createBoring } from './boring';
 import type { Choice, Cursor } from './state';
-import { measured } from './summary';
 
 export const createOverlay = (d: {
   stage: Stage;
@@ -26,6 +24,8 @@ export const createOverlay = (d: {
   order: () => SightView['order'];
   /* что ещё не рассматривали */
   spots: () => Spot[];
+  /* как зовут то, что под прицелом */
+  name: (x: number, depth: number) => string;
 }) => {
   const { stage, show, hud, boring } = d;
   /* всё, что пробурено: и закрытые стволы, и тот, что идёт сейчас */
@@ -33,14 +33,18 @@ export const createOverlay = (d: {
     ...s.holes.flatMap((h) => [...(h.branches ?? []), h]),
     ...(boring.bore ? [...boring.bore.branches, boring.bore] : []),
   ];
-  const named = (c: number[] | null) =>
-    (c ?? []).slice(1).map((top, i) => {
-      const low = c![i + 2] ?? top + BASE;
-      return { name: ROCKS[i + 1].n, y: stage.toScreen(0, (top + low) / 2).y };
-    });
-  const on = (s: Session, c: Cursor | null) => c && stage.toScreen(c.x, s.ground(c.x)),
-    /* съёмки, которые уже закончили работу */
-    done = (s: Session) => s.readings.filter((o) => show.part(o) >= 1);
+  const on = (s: Session, c: Cursor | null) => c && stage.toScreen(c.x, s.ground(c.x));
+  /* имя под прицелом ищем, только когда он сдвинулся */
+  let asked = '',
+    called = '';
+  const nameAt = (s: Session, c: Cursor) => {
+    const key = `${s.seed} ${c.x} ${c.depth} ${s.readings.length}`;
+    if (key !== asked) {
+      asked = key;
+      called = c.depth === null ? '' : d.name(c.x, c.depth);
+    }
+    return called;
+  };
 
   /* aim: где стоит прицел, hover: куда показывает мышь */
   return (s: Session, aim: Cursor | null, hover: Cursor | null) => {
@@ -92,18 +96,13 @@ export const createOverlay = (d: {
       floor: footer,
       /* подпись с кнопкой не ложится на фразу внизу */
       limit: words.height > 4 && innerHeight > 500 ? words.top : footer - 28,
+      name: at && !tool && s.state === 'play' ? nameAt(s, at) : '',
       deep: at && at.depth !== null ? say(at.depth) : '',
       place: at ? place(at.x) : '',
       tone: tool === 'drill' ? 'var(--main)' : tool ? skin().tone[tool] : '#fff',
       quiet: boring.phase === 'plan' && !!boring.path(),
       order: at && d.order(),
-      brief:
-        at && s.state === 'play' && tool !== 'drill' && measured(done(s), at.x) > 1
-          ? skin().sum.open
-          : '',
       depthY: (m) => stage.toScreen(0, s.ground(side(innerWidth)) + m).y,
-      /* имена слоёв слева: по ним учатся читать разрез */
-      layers: live || s.state !== 'play' ? [] : named(show.column(side(70))),
     });
   };
 };

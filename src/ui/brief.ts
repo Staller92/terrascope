@@ -19,7 +19,8 @@ const shot = (path: string, alt: string) => {
 };
 export const createBrief = (root: HTMLElement, head: HTMLElement) => {
   const card = el('div', 'card brief'),
-    go = el('button', 'go', 'За работу');
+    go = el('button', 'go', 'За работу'),
+    more = el('button', 'more', 'Ещё приметы');
   card.hidden = true;
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Задание');
@@ -28,6 +29,7 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
     terms = 'Задание';
   const close = () => (card.hidden = true);
   go.onclick = close;
+  more.onclick = () => card.classList.remove('short');
   /* признак и чем его проверить. Опытному геологу приборы больше не подсказываем */
   const signs = (full: boolean) => {
     const b = skin().brief[ore],
@@ -44,7 +46,7 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
     }
     return box;
   };
-  const open = (full = true) => {
+  const open = (full = true, whole = true) => {
     const o = ORES[ore],
       b = skin().brief[ore],
       row = (name: string, what: string | HTMLElement, pic?: HTMLElement) => {
@@ -57,17 +59,23 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
       },
       words = el('div', 'words'),
       list = el('dl');
+    const near = row('Увидишь глазами', b.near, shot(`sign/${o.sign}`, '')),
+      fools = row('С чем путают', b.fools);
+    near.classList.add('extra');
+    fools.classList.add('extra');
     list.append(
       row('Где лежит', b.where),
       row(full ? 'Признаки и чем их проверить' : 'Признаки', signs(full)),
-      row('Увидишь глазами', b.near, shot(`sign/${o.sign}`, '')),
-      row('С чем путают', b.fools),
+      near,
+      fools,
     );
     words.append(el('small', '', terms), el('h1', '', `Найди ${o.what}`), list);
     const left = el('figure');
-    left.append(shot(`sample/${ore}`, o.n), el('figcaption', '', b.fact));
+    left.append(shot(`sample/${ore}`, o.n), el('figcaption', 'extra', b.fact));
     card.style.setProperty('--tone', skin().spark[ore]);
-    card.replaceChildren(left, words, go);
+    /* на телефоне задание помещается в один взгляд, остальное открывается по желанию */
+    card.classList.toggle('short', !whole);
+    card.replaceChildren(left, words, more, go);
     card.hidden = false;
     go.focus({ preventScroll: true });
   };
@@ -84,7 +92,7 @@ export const createBrief = (root: HTMLElement, head: HTMLElement) => {
       head.style.setProperty('--tone', skin().spark[id]);
       head.replaceChildren(shot(`sample/${id}`, ''), words);
       head.title = 'Открыть задание';
-      if (show) open(full);
+      if (show) open(full, false);
       else close();
     },
     close,

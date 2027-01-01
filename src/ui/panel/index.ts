@@ -1,9 +1,9 @@
-/* панель показаний: дорожки одна под другой, у всех одна ось с землёй и одна вертикаль */
+/* пластина графиков: все приборы на одном рисунке, у всех одна ось с землёй и одна вертикаль */
 import type { Reading, ToolId } from '../../core/types';
 import { METRE } from '../../content/scale';
 import { skin } from '../../skins/skin';
 import { pick } from '../profile';
-import { drawCurve, drawGamma, drawSamples, scaleOf, topOf, zeroOf, type Strip } from './lanes';
+import { curvesOf, drawCurve, drawGamma, drawSamples, drawUsual, type Strip } from './lanes';
 import { drawContours } from './contour';
 import type { Lane } from './layout';
 import { DEPTH, drawDepths, drawEchoes, drawHeat } from './section';
@@ -34,8 +34,7 @@ export interface PanelState {
 }
 
 export const createPanel = (canvas: HTMLCanvasElement) => {
-  const cx = canvas.getContext('2d')!,
-    frame = canvas.parentElement!;
+  const cx = canvas.getContext('2d')!;
   let last = '';
   /* число у края: с тёмной обводкой, чтобы читалось и поверх кривой */
   const mark = (t: string, x: number, y: number) => {
@@ -75,13 +74,6 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
     ].join();
     if (key === last) return;
     last = key;
-    /* легенда строками или в ряд: числа из layout, вид в hud.css */
-    const rows = g.lanes.find((l) => l.id === 'section')?.legend;
-    frame.classList.toggle('stack', !!rows?.stack);
-    if (rows) {
-      frame.style.setProperty('--row', `${rows.row}px`);
-      frame.style.setProperty('--up', `${rows.up}px`);
-    }
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
@@ -112,54 +104,41 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
             cx.fillText(`${String((x * METRE) / 1000).replace('.', ',')} км`, X(x), l.top + 13);
         continue;
       }
-      /* в свёрнутой панели кривые лежат в одной полосе: фон у неё один */
-      const under = g.lanes.some(
-          (q) => q !== l && q.top === l.top && g.lanes.indexOf(q) < g.lanes.indexOf(l),
-        ),
-        mates = g.lanes.filter((q) => q.top === l.top).map((q) => q.id as string);
-      if (!under) {
-        cx.fillStyle = l.id === 'section' ? DARK : '#ffffff08';
-        cx.fillRect(0, l.top, W, l.height);
-        const here = g.readings.filter((o) => mates.includes(o.id));
-        if (l.id !== 'section') hatchLane(cx, dpr, here, { X, part: g.part, W, ...l });
-      }
+      /* кривые делят одну полосу: фон, штриховку и обе линии рисует первая из них */
+      const curve = l.id === 'mag' || l.id === 'grav';
+      if (curve && g.lanes.some((q) => q.top === l.top && g.lanes.indexOf(q) < g.lanes.indexOf(l)))
+        continue;
+      const mates = (curve ? ['mag', 'grav'] : [l.id]) as ToolId[];
+      cx.fillStyle = l.id === 'section' ? DARK : '#16131a';
+      cx.fillRect(0, l.top, W, l.height);
+      if (l.id !== 'section')
+        hatchLane(
+          cx,
+          dpr,
+          g.readings.filter((o) => mates.includes(o.id)),
+          { X, part: g.part, W, ...l },
+        );
       cx.fillStyle = 'rgba(255,236,210,.07)';
       for (const x of marks) cx.fillRect(X(x), l.top, 1, l.height);
-      if (l.id === 'soil') {
-        const all = of('soil'),
-          done = all.filter((o) => g.part(o) >= 1);
-        for (const o of all) drawSamples(cx, o, strip('soil'));
-        /* число не ложится на пробы: там, где они подходят к краю, его нет */
-        const busy = done.some((o) => o.pts.some((p: number[]) => X(p[0]) > W - 70 && X(p[0]) < W));
-        if (done.length && l.height >= 14 && !busy)
-          mark(`до ×${topOf(done).toFixed(1).replace('.', ',')}`, W - 8, l.top + l.height / 2 + 4);
-      }
+      if (l.id === 'soil') for (const o of of('soil')) drawSamples(cx, o, strip('soil'));
       if (l.id === 'rad') {
         const all = of('rad'),
           from = Math.min(...all.map((o) => o.pts[0][0]));
         for (const o of all) drawGamma(cx, o, strip('rad'), o.pts[0][0] === from);
       }
-      if (l.id === 'mag' || l.id === 'grav') {
-        const all = g.readings.filter((o) => o.id === l.id),
-          f = strip(l.id),
-          scale = scaleOf(all),
-          zero = zeroOf(all, scale, f);
-        cx.fillStyle = 'rgba(255,240,220,.35)';
-        cx.fillRect(0, zero.y, W, 1);
-        const full: [number, number][] = [];
-        for (const o of of(l.id)) drawCurve(cx, o, f, scale, zero, full);
-        cx.font = FONT;
-        if (mates.length > 1) continue;
-        /* единицы у шкалы. На узком экране они и так стоят в подписи */
-        const unit = W < 700 ? '' : l.id === 'mag' ? ' нТл' : ' мГал';
-        mark(
-          (l.id === 'mag' ? `+${Math.round(scale)}` : `+${scale.toFixed(2).replace('.', ',')}`) +
-            unit,
-          W - 8,
-          l.top + 12,
+      if (curve) {
+        const c = curvesOf(
+          g.readings.filter((o) => mates.includes(o.id)),
+          l,
         );
-        if (zero.y - l.top > 27)
-          mark(l.height > 54 ? '0, фон' : '0', W - 8, Math.min(zero.y - 3, l.top + l.height - 3));
+        drawUsual(cx, [...of('mag'), ...of('grav')], { X, part: g.part }, c);
+        cx.fillStyle = 'rgba(255,240,220,.35)';
+        cx.fillRect(0, c.zero, W, 1);
+        for (const id of ['grav', 'mag'] as const) {
+          const full: [number, number][] = [];
+          for (const o of of(id)) drawCurve(cx, o, strip(id), c, full);
+        }
+        cx.font = FONT;
       }
       if (l.id === 'section') {
         const f = (id: ToolId) => ({
@@ -235,12 +214,17 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
       if ((l.id !== 'mag' && l.id !== 'grav') || g.hidden.has(l.id)) continue;
       const q = pick(done, l.id, c.x);
       if (!q) continue;
-      const all = g.readings.filter((o) => o.id === l.id),
-        scale = scaleOf(all),
-        z = zeroOf(all, scale, { top: l.top, height: l.height } as Strip);
+      const y = curvesOf(
+        g.readings.filter((o) => o.id === 'mag' || o.id === 'grav'),
+        l,
+      ).Y(l.id, q[1]);
       cx.fillStyle = '#fff';
       cx.beginPath();
-      cx.arc(x, z.y - (q[1] / scale) * z.unit, 3.5, 0, 7);
+      cx.arc(x, y, 4.5, 0, 7);
+      cx.fill();
+      cx.fillStyle = skin().tone[l.id];
+      cx.beginPath();
+      cx.arc(x, y, 2.8, 0, 7);
       cx.fill();
     }
     /* прицел: та же точка, что под курсором в земле */

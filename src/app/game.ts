@@ -1,6 +1,6 @@
 /* ═══ ИГРА: ОБЩЕЕ ═══ что сейчас на экране, части, из которых игра собрана, и то, что они делают друг для друга.
    Один такой предмет на всю игру: его создаёт main.ts, остальные файлы src/app читают и меняют */
-import type { Session } from '../core/types';
+import type { Session, ToolId } from '../core/types';
 import type { Journal } from '../meta/journal';
 import type { createBrief } from '../ui/brief';
 import type { createCards } from '../ui/card';
@@ -33,7 +33,7 @@ export interface Game {
   hover: Cursor | null;
   /* развязка: прицел больше не заслоняет находку, пока игрок сам не поведёт курсором */
   over: boolean;
-  /* про «оставить один прибор» уже сказали */
+  /* про «подержи палец на графике» уже сказали */
   told: boolean;
   /* сколько места внизу заняли сами кнопки: от этого зависит, до какой высоты можно раскрыть графики */
   buttons: number | undefined;
@@ -65,6 +65,8 @@ export interface Game {
   draw: () => void;
   fit: () => void;
   start: () => void;
+  /* с какого прибора начать в самом первом контракте */
+  first: () => ToolId | null;
   /* «Контракт 2 из 6», после сезона «Свободная разведка» */
   contract: () => string;
   within: (x: number, depth: number | null) => Cursor;

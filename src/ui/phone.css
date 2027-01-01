@@ -43,12 +43,6 @@
   }
 }
 @media (max-width: 660px) {
-  #hud .tags {
-    gap: 2px;
-  }
-  #hud .tags .chip {
-    padding-right: 4px;
-  }
   .say {
     width: calc(100% - 20px);
     max-width: none;
@@ -61,21 +55,11 @@
   .purse b {
     line-height: 40px;
   }
-  /* прицел стоит низко, карточка ушла наверх: деньги и название руды остаются видны */
-  .look.up {
-    top: calc(62px + var(--safe-top));
-  }
-  #hud:has(.look.up:not([hidden])) .task p {
-    display: none;
-  }
   .purse {
     gap: 6px;
   }
 }
 @media (max-height: 500px) and (min-width: 561px) {
-  #hud .chip .end {
-    display: none;
-  }
   #hud .purse b {
     line-height: 38px;
   }
@@ -137,18 +121,6 @@
   }
   .look.over dl > div:first-child {
     border-top: 0;
-  }
-  /* подписи стоят в своих строках: подложка им больше не нужна */
-  #hud .tags .chip {
-    min-height: 16px;
-    padding-inline: 7px 5px;
-    background: none;
-    font-size: 12px;
-    line-height: 16px;
-  }
-  #hud .tags .chip svg {
-    width: 12px;
-    height: 12px;
   }
   /* карточка итога: деньги слева, слова справа, вся целиком на экране */
   .verdict,
@@ -272,13 +244,5 @@
   }
   .fact dd {
     font-size: 13px;
-  }
-}
-
-@media (max-width: 374px) {
-  #hud .tags .chip {
-    gap: 4px;
-    padding-inline: 6px 0;
-    font-size: 12.5px;
   }
 }

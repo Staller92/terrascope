@@ -75,8 +75,7 @@ export const summaryOf = (s: Session, done: Reading[], x: number, seen: string[]
     ),
     trait = (id: ToolId) => skin().trait[id];
   return {
-    kind: w.kind,
-    title: `${w.at} ${place(x)}`,
+    title: `${w.kind} ${place(x)}`,
     eyes: seen.join(', '),
     loud: loud.map((h) => {
       const v = say(done, h.id, x);

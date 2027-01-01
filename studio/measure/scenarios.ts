@@ -202,18 +202,19 @@ export const SCENARIOS: Test[] = [
       const tall = () =>
           p.evaluate(() => parseInt(document.querySelector<HTMLElement>('.panel')!.style.height)),
         /* панель едет плавно: спрашиваем, куда она едет */
-        press3 = async (name: string) => {
-          await p.getByRole('button', { name }).click();
+        press3 = async (key: string) => {
+          await p.focus('.handle');
+          await p.keyboard.press(key);
           return tall();
         };
       const mid = await tall(),
-        most = await press3('Больше места графикам'),
-        back = await press3('Меньше графиков, больше земли'),
-        least = await press3('Меньше графиков, больше земли');
+        most = await press3('ArrowUp'),
+        back = await press3('ArrowDown'),
+        least = await press3('ArrowDown');
       must(most > mid + 40 && back === mid && least < mid - 40, `высоты ${least}, ${mid}, ${most}`);
-      await press3('Больше места графикам');
+      await press3('ArrowUp');
       await plan(p, t.x, t.y);
-      const names = await p.locator('.panel .chip').allInnerTexts();
+      const names = await p.locator('.bar .chip').allInnerTexts();
       for (const m of ['Магнитка', 'Геохимия', 'IP'])
         must(
           names.some((n) => n.startsWith(m)),
@@ -232,7 +233,7 @@ export const SCENARIOS: Test[] = [
       await press(p, 'Бурить');
       await p.mouse.click(440, 250);
       await run(p, 0.5, true);
-      const value = () => p.locator('.panel .chip em').first().innerText(),
+      const value = () => p.locator('.bar .chip em').first().innerText(),
         before = await value(),
         grip = (await p.locator('.grip.aim').last().boundingBox())!;
       await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
@@ -280,14 +281,14 @@ export const SCENARIOS: Test[] = [
       const p = await d.open(Q, DESK);
       for (const m of ['Магнитка', 'IP', 'Сейсмика']) await survey(p, m, 2000);
       const hidden = () => p.evaluate(() => (window as any).game.show.hidden.size);
-      const tag = p.locator('footer').getByText('Сейсмика', { exact: true }).first();
+      const tag = p.locator('.bar .chip').filter({ hasText: 'Сейсмика' });
       must(!(await hidden()), 'слой спрятан сразу');
       await tag.click();
-      must((await hidden()) === 1, 'слой не выключается');
+      must((await hidden()) === 2, 'прибор не остался на графиках один');
       await tag.click();
-      must(!(await hidden()), 'слой не включается обратно');
+      must(!(await hidden()), 'остальные приборы не вернулись');
       await p.context().close();
-      return 'слой выключается и возвращается';
+      return 'прибор остаётся один, потом возвращаются все';
     },
   },
   {

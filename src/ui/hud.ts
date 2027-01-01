@@ -6,7 +6,8 @@ import { createGlints } from './glints';
 import { createDigest } from './digest';
 import { createHandle } from './handle';
 import { createLook } from './look';
-import { IN_SECTION, type Lane, type Size, type Tags } from './panel/layout';
+import type { Lane, Size } from './panel/layout';
+import { createReadout } from './readout';
 import { createSight } from './sight';
 
 export type Pick = string;
@@ -28,8 +29,10 @@ export interface HudState {
   mode: Mode;
   /* выбранный прибор: его значок стоит у фразы */
   tool: ToolId | null;
-  panel: { lanes: Lane[]; tags: Tags[]; height: number };
+  panel: { lanes: Lane[]; height: number };
   size: Size;
+  /* кнопка «Что здесь?»: ready, если под прицелом уже мерили, quiet, если ещё нет, null: её нет */
+  ask: 'ready' | 'quiet' | null;
   /* none: под курсором этим прибором не мерили */
   layers: {
     id: ToolId;
@@ -51,6 +54,8 @@ export interface HudState {
       main?: boolean;
       /* дороже, чем осталось: можно рискнуть, но цена красная */
       dear?: boolean;
+      /* первый прибор первого контракта: кнопка зовёт к себе */
+      tip?: boolean;
       /* на какой вопрос отвечает: всплывает под мышью */
       hint?: string;
     }[];
@@ -61,12 +66,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   if (cls) e.className = cls;
   e.textContent = text;
   return e;
-};
-/* условный знак слоя, а у цветной шкалы ещё и слова по концам */
-const swatch = (id: ToolId) => {
-  const [from, to] = skin().scale[id] ?? [],
-    sign = el('i', `swatch ${id}`);
-  return from ? [el('small', 'end', from), sign, el('small', 'end', to)] : [sign];
 };
 const icon = (name: string) => {
   const e = el('i');
@@ -90,6 +89,8 @@ export const createHud = (
     pull: (up: number, first: boolean) => void;
     fold: () => void;
     solo: (id: ToolId) => void;
+    /* нажали на фразу: прочитано */
+    hush: () => void;
   },
 ) => {
   const head = el('header'),
@@ -103,13 +104,15 @@ export const createHud = (
     message = el('div'),
     foot = el('footer'),
     panel = el('div', 'panel'),
-    labels = el('div', 'labels'),
-    legend = el('div', 'legend'),
+    /* ряд над пластиной: значки приборов и кнопка «Что здесь?» */
+    bar = el('div', 'bar'),
+    row = el('div', 'chips'),
+    ask = el('button', 'ask'),
     handle = createHandle({ step: on.size, drag: on.pull, fold: on.fold }),
     glints = createGlints(),
     graph = el('canvas'),
     tools = el('div'),
-    sight = createSight(root, say, on.order, on.brief);
+    sight = createSight(root, say, on.order);
   tools.id = 'tools';
   graph.id = 'graph';
   graph.setAttribute('aria-label', 'Показания приборов');
@@ -126,8 +129,12 @@ export const createHud = (
   chest.onclick = on.chest;
   right.append(money, chest, sound);
   head.append(task, right);
-  panel.append(graph, labels);
-  foot.append(handle.root, panel, tools);
+  panel.append(graph);
+  bar.append(row, ask);
+  ask.textContent = skin().sum.open;
+  ask.onclick = on.brief;
+  say.onclick = (e) => !(e.target as Element).closest('button') && on.hush();
+  foot.append(handle.root, bar, panel, tools);
   const live = el('div', 'live'),
     deep = el('b'),
     rock = el('span'),
@@ -139,7 +146,8 @@ export const createHud = (
   live.hidden = core.hidden = true;
   root.replaceChildren(space, head, glints.root, ...sight.parts, core, live, shout, say, foot);
   const card = createLook(root),
-    digest = createDigest(root, { solo: on.solo }),
+    readout = createReadout(root),
+    digest = createDigest(root, foot, { solo: on.solo, take: on.pick }),
     /* карточка осмотра и сводка не живут вместе: открыл одну, другая ушла */
     look = {
       glass: card.glass,
@@ -191,74 +199,43 @@ export const createHud = (
     speak(s.message);
     panel.style.height = `${s.panel.height}px`;
     panel.dataset.size = s.size;
-    foot.classList.toggle('open', !!s.panel.lanes.length);
-    handle.draw({
-      shown: !!s.panel.lanes.length,
-      least: s.size === 'low',
-      most: s.size === 'tall',
-    });
-    /* названия дорожек не пересоздаём на каждое движение курсора: иначе по ним не попасть */
-    const next =
-      s.panel.lanes.map((l) => `${l.id}${l.top}`).join() +
-      s.panel.tags.map((t) => `${t.top}${t.ids}`) +
-      s.layers.map((l) => l.id);
+    foot.classList.toggle('open', !!s.layers.length);
+    bar.hidden = !s.layers.length;
+    ask.hidden = !s.ask;
+    ask.classList.toggle('ready', s.ask === 'ready');
+    if (!s.ask && digest.open) digest.show(null);
+    handle.draw(!!s.layers.length);
+    /* значки не пересоздаём на каждое движение курсора: иначе по ним не попасть */
+    const next = s.layers.map((l) => l.id).join();
     if (next !== shape) {
       shape = next;
       chips.clear();
-      labels.replaceChildren();
-      legend.replaceChildren();
-      const rows = s.panel.tags.map((t) => {
-          const row = el('div', 'tags');
-          row.style.top = `${t.top}px`;
-          labels.append(row);
-          return { row, ids: t.ids };
+      row.replaceChildren(
+        ...s.layers.map((l) => {
+          const button = el('button', 'chip'),
+            value = el('em');
+          button.style.setProperty('--tone', skin().tone[l.id]);
+          button.append(icon(l.id), el('span', '', l.name), value);
+          button.onclick = () => on.layer(l.id);
+          chips.set(l.id, { button, value });
+          return button;
         }),
-        section = s.panel.lanes.find((q) => q.id === 'section');
-      for (const l of s.layers) {
-        const button = el('button', 'chip'),
-          value = el('em'),
-          inside = IN_SECTION.includes(l.id),
-          home = rows.find((r) => r.ids.includes(l.id))?.row ?? (inside && section ? legend : null);
-        /* в свёрнутой панели видны не все дорожки */
-        if (!home) continue;
-        button.style.setProperty('--tone', skin().tone[l.id]);
-        button.append(...(inside ? swatch(l.id) : [icon(l.id)]), el('span', '', l.name), value);
-        /* нажал: скрыл или вернул. Подержал: оставил один */
-        let held = false,
-          timer = 0;
-        button.onpointerdown = () => {
-          held = false;
-          timer = window.setTimeout(() => {
-            held = true;
-            on.solo(l.id);
-          }, 450);
-        };
-        button.onpointerup =
-          button.onpointerleave =
-          button.onpointercancel =
-            () => clearTimeout(timer);
-        button.oncontextmenu = (e) => e.preventDefault();
-        button.title = 'Нажми: скрыть или вернуть. Подержи: оставить один';
-        button.onclick = () => !held && on.layer(l.id);
-        chips.set(l.id, { button, value });
-        home.append(button);
-      }
-      if (legend.childElementCount) {
-        legend.style.top = `${section!.top}px`;
-        labels.append(legend);
-      }
+      );
     }
     for (const l of s.layers) {
-      const c = chips.get(l.id);
-      if (!c) continue;
+      const c = chips.get(l.id)!;
       c.value.textContent = l.value;
       c.value.classList.toggle('none', !!l.none);
+      c.button.title = `${l.name}: ${l.value}`;
+      c.button.setAttribute('aria-label', c.button.title);
       c.button.setAttribute('aria-pressed', String(l.on));
-      c.button.classList.toggle('active', l.active);
     }
   };
   const button = (t: HudState['groups'][number]['tools'][number]) => {
-    const b = el('button', t.main || t.id === 'drill' || t.id === 'next' ? 'main' : ''),
+    const b = el(
+        'button',
+        `${t.main || t.id === 'drill' || t.id === 'next' ? 'main' : ''}${t.tip ? ' tip' : ''}`,
+      ),
       words = el('span');
     if (t.id in skin().tone) b.style.setProperty('--tone', skin().tone[t.id as ToolId]);
     words.append(el('b', '', t.name));
@@ -319,6 +296,7 @@ export const createHud = (
       }
     },
     graph,
+    readout,
     digest,
     draw(s: HudState) {
       draw(s);

@@ -271,20 +271,6 @@ body {
     0 0 4px #000,
     0 0 4px #000;
 }
-.scale em {
-  position: absolute;
-  left: 14px;
-  top: -10px;
-  font-size: 13.5px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 20px;
-  color: #fff6e8;
-  text-shadow:
-    0 0 3px #000,
-    0 0 6px #000,
-    0 0 10px #000a;
-}
 .scale span::after {
   content: '';
   position: absolute;
@@ -917,87 +903,6 @@ body {
   pointer-events: auto;
   touch-action: none;
 }
-.labels {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-#hud .chip {
-  position: absolute;
-  left: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 22px;
-  max-width: 100%;
-  padding: 1px 10px 1px 8px;
-  border: 0;
-  border-radius: 0 7px 7px 0;
-  background: #0d0c10cc;
-  font-size: 13px;
-  line-height: 20px;
-  white-space: nowrap;
-}
-#hud .chip svg {
-  width: 15px;
-  height: 15px;
-}
-.chip > i {
-  color: var(--tone);
-}
-.chip em {
-  font-style: normal;
-  color: var(--tone);
-  font-variant-numeric: tabular-nums;
-}
-.chip em:empty {
-  display: none;
-}
-.chip.active span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.chip[aria-pressed='false'] {
-  opacity: 0.5;
-}
-.chip[aria-pressed='false'] span {
-  text-decoration: line-through;
-}
-/* условные обозначения разреза лежат на верхних метрах: глубинные приборы там ничего не слышат */
-.legend {
-  position: absolute;
-  left: 0;
-  right: 62px;
-  display: flex;
-  gap: 1px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  pointer-events: auto;
-}
-#hud .legend .chip {
-  position: static;
-  flex: none;
-  border-radius: 0;
-}
-.legend .chip:last-child {
-  border-radius: 0 0 7px 0 !important;
-}
-.swatch {
-  width: 26px;
-  height: 9px;
-  border-radius: 5px;
-}
-.swatch.cur {
-  background: linear-gradient(90deg, #b03df0, #2a35c4, #13809a, #3fbf6a, #ffe54a);
-}
-.swatch.ip {
-  background: linear-gradient(90deg, #ff9a2e, #ff2f1a);
-}
-.swatch.snd {
-  height: 7px;
-  border-radius: 0;
-  border-block: 2px solid #fff;
-}
 #tools {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -1177,32 +1082,6 @@ body {
     justify-self: stretch;
   }
 }
-@media (max-width: 660px) {
-  /* в узком окне все три ответа не помещаются: слова только у выбранного прибора */
-  .legend .chip:not(.active) em {
-    display: none;
-  }
-}
-/* телефон прямо: у каждого прибора своя строка над разрезом, ответы видны у всех.
-   Класс stack, высоту строки --row и подъём --up ставит panel/index.ts, считает их legend() в panel/layout.ts */
-.stack .legend {
-  right: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  margin-top: calc(-1 * var(--up));
-  overflow: visible;
-  /* мимо надписей палец попадает в разрез, сами надписи нажимаются */
-  pointer-events: none;
-}
-#hud .stack .legend .chip {
-  pointer-events: auto;
-  min-height: var(--row);
-  line-height: calc(var(--row) - 2px);
-}
-.stack .legend .chip em:not(:empty) {
-  display: block;
-}
 @media (max-width: 480px) {
   .note {
     justify-items: center;
@@ -1334,10 +1213,6 @@ body {
   }
   .panel {
     margin-bottom: 4px;
-  }
-  #hud .chip {
-    min-height: 20px;
-    line-height: 18px;
   }
   .group p {
     display: none;

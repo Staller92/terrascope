@@ -1,14 +1,16 @@
 /* ═══ ИГРА: УКАЗАТЕЛЬ ═══ нажатия и наведение по земле и по графикам, клавиши, смена размера окна */
+import { buzz } from '../ui/buzz';
 import { depthAt } from '../ui/panel';
 import type { Game } from './game';
 import { listen } from './input';
 import { listenKeys } from './keys';
-import { KNOWS, LOOK, PICK } from './screen';
+import { place } from '../content/scale';
+import { HOLD, KNOWS, look, PICK } from './screen';
 
 export const wirePointer = (g: Game) => {
   const { stage, canvas } = g;
   /* нажатие с земли и с графика ставит прицел. Денег оно не тратит никогда */
-  const press = (x: number, depth: number | null, wall: boolean) => {
+  const press = (x: number, depth: number | null, wall: boolean, touch = false) => {
     if (g.boring.live || performance.now() < g.hush) return;
     g.point(x, depth);
     if (g.session.state !== 'play') return;
@@ -17,11 +19,18 @@ export const wirePointer = (g: Game) => {
       return;
     }
     if (!g.tool) {
-      /* осмотр: земля показывает карточку, график просто читают */
-      const seen = wall && depth !== null ? g.inspect.look(x, depth) : null;
+      /* осмотр: находка и след открывают карточку сразу. Порода под пальцем только называет себя в подписи прицела,
+         её карточка ждёт долгого нажатия: иначе она всплывала бы на каждое касание. График просто читают */
+      const seen =
+        wall && depth !== null && (!touch || g.inspect.odd(x, depth))
+          ? g.inspect.look(x, depth)
+          : null;
       /* кто уже рассмотрел пару вещей, тому подсказка про осмотр не нужна: пусть видит землю */
-      if (seen || g.inspect.count() >= KNOWS) g.message = '';
-      else if (wall) g.message = LOOK;
+      if (!wall && !g.told) {
+        g.told = true;
+        g.message = HOLD;
+      } else if (seen || !wall || g.first() || g.inspect.count() >= KNOWS) g.message = '';
+      else g.message = look();
       g.hud.look.show(seen, stage.toScreen(x, g.session.ground(g.within(x, 0).x) + (depth ?? 0)));
     }
     g.draw();
@@ -38,8 +47,14 @@ export const wirePointer = (g: Game) => {
       canvas.style.cursor = g.tool ? 'crosshair' : g.inspect.odd(p.x, p.depth) ? 'help' : '';
       g.trail(g.within(p.x, p.depth));
     },
-    tap(px, py) {
+    tap(px, py, touch) {
       const p = under(px, py);
+      press(p.x, p.depth, true, touch);
+    },
+    press(px, py) {
+      if (g.tool || g.boring.phase !== 'off') return;
+      const p = under(px, py);
+      buzz(8, 'ping');
       press(p.x, p.depth, true);
     },
     /* за сам прицел можно взяться и тянуть */
@@ -59,11 +74,68 @@ export const wirePointer = (g: Game) => {
       stage.toWorld(e.clientX, 0).x,
       depthAt(g.lanes(), e.offsetY) ?? g.aimed?.depth ?? null,
     );
-  g.hud.graph.onpointermove = (e) => e.pointerType !== 'touch' && g.trail(read(e));
-  g.hud.graph.onpointerleave = () => g.trail(null);
-  g.hud.graph.onpointerup = (e) => {
-    const p = read(e);
+  /* палец лёг на график и лежит или поехал вбок: над графиком все ответы в этом месте. Отпустил, и прицел там.
+     Короткое касание просто ставит прицел. Мыши держать не нужно: ответы видны, пока она над графиком */
+  const graph = g.hud.graph,
+    LONG = 260;
+  let down: { x: number; e: PointerEvent } | null = null,
+    reading = false,
+    timer = 0;
+  const answers = (e: PointerEvent) => {
+      g.trail(read(e));
+      const at = g.hover ?? g.aimed;
+      if (!at) return;
+      g.hud.readout.show(
+        place(at.x),
+        g.state().layers.filter((l) => l.value && !l.none),
+      );
+    },
+    begin = (e: PointerEvent) => {
+      if (g.boring.live) return;
+      reading = true;
+      g.hud.look.show(null);
+      buzz(8, 'ping');
+      answers(e);
+    },
+    end = () => {
+      clearTimeout(timer);
+      down = null;
+      reading = false;
+      g.hud.readout.hide();
+    };
+  graph.onpointerdown = (e) => {
+    down = { x: e.clientX, e };
+    graph.setPointerCapture(e.pointerId);
+    clearTimeout(timer);
+    timer = window.setTimeout(() => down && begin(down.e), LONG);
+  };
+  graph.onpointermove = (e) => {
+    if (down) {
+      down.e = e;
+      if (reading) answers(e);
+      else if (Math.abs(e.clientX - down.x) > 8) {
+        clearTimeout(timer);
+        begin(e);
+      }
+    } else if (e.pointerType !== 'touch' && !g.boring.live) answers(e);
+  };
+  graph.onpointerleave = () => {
+    if (down) return;
+    g.hud.readout.hide();
+    g.trail(null);
+  };
+  graph.onpointerup = (e) => {
+    const p = read(e),
+      was = reading;
+    end();
+    if (!was) return press(p.x, p.depth, false);
+    g.told = true;
+    g.trail(null);
     press(p.x, p.depth, false);
+  };
+  graph.onpointercancel = () => {
+    end();
+    g.trail(null);
   };
   listenKeys({
     back() {
