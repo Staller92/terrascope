@@ -39,6 +39,7 @@ export const createAiming = (g: Game) => {
     if (!o || o.off || !g.aimed) return;
     const r = g.session.measure(g.tool as ToolId, g.aimed.x);
     if (!r) return;
+    g.brief.accept();
     g.track('survey', {
       stage: g.task,
       ore: g.session.mineral,

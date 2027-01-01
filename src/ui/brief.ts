@@ -94,6 +94,11 @@ export const createBrief = (root: HTMLElement, head: HTMLElement, onTake: () => 
     box.append(title, list);
     return box;
   };
+  const accept = () => {
+    if (t.taken) return;
+    t.taken = true;
+    badge();
+  };
   const open = () => {
     const o = ORES[t.ore],
       top = el('div', 'top'),
@@ -105,8 +110,7 @@ export const createBrief = (root: HTMLElement, head: HTMLElement, onTake: () => 
     go.onclick = () => {
       close();
       if (t.taken) return;
-      t.taken = true;
-      badge();
+      accept();
       onTake();
     };
     words.append(
@@ -130,6 +134,8 @@ export const createBrief = (root: HTMLElement, head: HTMLElement, onTake: () => 
       badge();
       close();
     },
+    /* взялся за прибор, не читая: контракт принят делом */
+    accept,
     show: open,
     close,
     get open() {

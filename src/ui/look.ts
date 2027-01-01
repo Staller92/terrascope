@@ -51,7 +51,7 @@ export const createLook = (root: HTMLElement) => {
       /* телефон прямо: карточка встаёт на кнопки, земля и графики остаются видны. На боку ложится на графики */
       const aside = innerHeight <= 500 && innerWidth >= 561,
         panel = root.querySelector('.panel')?.clientHeight ?? 0;
-      if (aside && panel > card.offsetHeight) card.classList.add('over');
+      if (aside && panel > 60) card.classList.add('over');
     },
     get open() {
       return !card.hidden;

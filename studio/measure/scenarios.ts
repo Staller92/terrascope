@@ -45,8 +45,16 @@ export const SCENARIOS: Test[] = [
     async run(d) {
       const p = await d.open(Q, DESK),
         f = await facts(p),
-        title = await p.locator('header h1, header b, header').first().innerText();
-      must(/Найди/.test(title), `нет задания: ${title.slice(0, 40)}`);
+        head = p.locator('#hud .task'),
+        card = p.locator('.brief');
+      /* задание ждёт в кнопке и само не открывается */
+      must(/Контракты/.test(await head.innerText()), 'нет кнопки «Контракты»');
+      must(!(await card.isVisible()), 'контракт открылся сам');
+      await head.click();
+      const terms = await card.innerText();
+      must(/Найди/.test(terms) && /\$/.test(terms), `в контракте нет цели или бюджета: ${terms}`);
+      await card.locator('.go').click();
+      must(/Найди/.test(await head.innerText()), 'принятый контракт не встал в шапку');
       must(
         f.money > 0 && f.state === 'play' && !f.readings.length,
         'задача началась не с чистого листа',
@@ -62,6 +70,31 @@ export const SCENARIOS: Test[] = [
       await press(p, 'Бурить');
       await p.context().close();
       return `деньги $${f.money}, восемь кнопок на месте`;
+    },
+  },
+  {
+    id: 'hello',
+    name: 'Новичка встречает долина, вернувшийся сразу в экспедиции',
+    async run(d) {
+      const p = await d.open('', DESK),
+        hello = p.locator('.hello');
+      must(await hello.isVisible(), 'новичка никто не встретил');
+      must(!(await p.locator('.brief').isVisible()), 'контракт открылся сам');
+      await hello.getByText('Начать экспедицию').click();
+      await p.locator('.brief .go').click();
+      await p.evaluate(() => (window as any).game.session.measure('mag', 1500));
+      const now = () =>
+          p.evaluate(() => {
+            const s = (window as any).game.session;
+            return JSON.stringify([s.seed, s.money, s.readings.length]);
+          }),
+        was = await now();
+      await p.reload();
+      await p.waitForSelector('html[data-ready]', { timeout: 120000 });
+      must((await now()) === was, `экспедиция не продолжилась: ${was} и ${await now()}`);
+      must(!(await hello.isVisible()), 'приветствие показали второй раз');
+      must(!(await p.locator('.brief').isVisible()), 'контракт открылся сам');
+      return 'участок, деньги и замер на месте';
     },
   },
   {

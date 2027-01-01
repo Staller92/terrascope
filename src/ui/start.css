@@ -266,8 +266,8 @@
   line-height: 1.4;
 }
 #hud .brief .x {
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
 }
 .guide summary {
   display: flex;

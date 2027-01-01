@@ -30,6 +30,11 @@ const look = () => {
     shown = (e) => {
       const s = getComputedStyle(e),
         r = box(e);
+      /* свёрнутый справочник и то, что уехало за край прокрутки, на экране не видны */
+      if (!e.checkVisibility({ contentVisibilityAuto: true })) return false;
+      const roll = e.closest('.body, .digest'),
+        q = roll && roll !== e && box(roll);
+      if (q && (r.bottom > q.bottom + 1 || r.top < q.top - 1)) return false;
       return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && +s.opacity > 0.05;
     },
     all = (q) => [...document.querySelectorAll('#hud ' + q)].filter(shown),
@@ -60,7 +65,7 @@ const look = () => {
     деньги: all('header .purse > *'),
     фраза: all('.say'),
     заказ: all('.note'),
-    карточка: all('.look, .verdict, .digest, .brief'),
+    карточка: all('.look, .verdict, .digest'),
     значки: all('.bar'),
     ручка: all('.handle'),
     кнопки: all('#tools button'),
@@ -70,6 +75,8 @@ const look = () => {
   /* на телефоне прямо карточка осмотра нарочно стоит на кнопках приборов */
   const ok = [
     ...(W <= 660 ? ['карточка+кнопки'] : []),
+    /* на боку карточки нарочно ложатся на графики, а не на узкую полосу земли */
+    ...(H <= 500 ? ['карточка+значки'] : []),
     'ручка+значки',
     'карточка+ручка',
     'фраза+прицел',
