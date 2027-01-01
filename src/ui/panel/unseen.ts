@@ -56,6 +56,35 @@ export const hatchLane = (
   paint(cx, dpr, at, f.top, f.W - at, f.height);
 };
 
+/* воронка, которой слышат ERT и IP: чем глубже, тем уже */
+const funnel = (cx: CanvasRenderingContext2D, o: Reading, f: Frame, part: number) => {
+  const Y = depthOf(f),
+    half = ((o.nx - 1) * o.st) / 2,
+    mid = o.gx + half,
+    deep = (o.ny - 1) * o.st * Math.min(1, part),
+    low = Math.max(0, half - Math.max(0, (deep - 40) / 2.4));
+  cx.moveTo(f.X(mid - half), f.top);
+  cx.lineTo(f.X(mid + half), f.top);
+  cx.lineTo(f.X(mid + low), Y(deep));
+  cx.lineTo(f.X(mid - low), Y(deep));
+  cx.closePath();
+};
+/* IP молчит там, где заряда нет. Контур показывает: здесь слушали, и ответ «нет» тоже куплен */
+export const drawReach = (cx: CanvasRenderingContext2D, o: Reading, f: Frame, tone: string) => {
+  if (f.part(o) < 1) return;
+  cx.save();
+  cx.beginPath();
+  funnel(cx, o, f, 1);
+  cx.globalAlpha = 0.07 * f.power;
+  cx.fillStyle = tone;
+  cx.fill();
+  cx.globalAlpha = 0.42 * f.power;
+  cx.strokeStyle = tone;
+  cx.lineWidth = 1;
+  cx.stroke();
+  cx.restore();
+};
+
 /* разрез: штриховка везде, а там, где прибор слышал, чистый фон. Форма у каждого своя:
    ERT и IP слышат воронкой, сейсмика прямоугольником */
 export const hatchSection = (
@@ -83,15 +112,7 @@ export const hatchSection = (
         cx.ellipse(f.X(o.x), f.top, f.X(o.x + r) - f.X(o.x), Y(r) - f.top, 0, 0, 7);
       }
     } else {
-      const half = ((o.nx - 1) * o.st) / 2,
-        mid = o.gx + half,
-        deep = (o.ny - 1) * o.st * (part < 1 ? part : 1),
-        low = half - Math.max(0, (deep - 40) / 2.4);
-      cx.moveTo(f.X(mid - half), f.top);
-      cx.lineTo(f.X(mid + half), f.top);
-      cx.lineTo(f.X(mid + Math.max(0, low)), Y(deep));
-      cx.lineTo(f.X(mid - Math.max(0, low)), Y(deep));
-      cx.closePath();
+      funnel(cx, o, f, part);
     }
     cx.fill();
     cx.restore();

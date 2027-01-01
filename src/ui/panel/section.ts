@@ -184,11 +184,11 @@ export const drawEchoes = (
     l.p.forEach((q, i) => (i ? cx.lineTo(f.X(q[0]), Y(q[2])) : cx.moveTo(f.X(q[0]), Y(q[2]))));
     cx.globalAlpha = 0.5 * f.power;
     cx.strokeStyle = '#05080c';
-    cx.lineWidth = 2.6 + 2 * l.s;
+    cx.lineWidth = 2.5 + 1.5 * l.s;
     if (l.s > 0.3) cx.stroke();
     cx.globalAlpha = Math.min(1, 0.28 + l.s) * f.power;
     cx.strokeStyle = '#ffffff';
-    cx.lineWidth = 0.8 + 1.7 * l.s;
+    cx.lineWidth = 0.8 + 1.35 * l.s;
     cx.stroke();
   }
   cx.setLineDash([7, 5]);

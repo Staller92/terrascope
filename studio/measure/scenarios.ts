@@ -224,6 +224,31 @@ export const SCENARIOS: Test[] = [
     },
   },
   {
+    id: 'together',
+    name: 'Потянул цель скважины, и вертикаль на графиках едет с ней',
+    async run(d) {
+      const p = await d.open(Q, DESK);
+      await survey(p, 'Магнитка', 1200);
+      await press(p, 'Бурить');
+      await p.mouse.click(440, 250);
+      await run(p, 0.5, true);
+      const value = () => p.locator('.panel .chip em').first().innerText(),
+        before = await value(),
+        grip = (await p.locator('.grip.aim').last().boundingBox())!;
+      await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(700, 260, { steps: 6 });
+      await run(p, 0.3, true);
+      const at = (await p.locator('.grip.aim').last().boundingBox())!,
+        after = await value();
+      await p.mouse.up();
+      must(Math.abs(at.x + at.width / 2 - 700) < 8, 'цель не поехала за мышью');
+      must(before !== after, `подпись магнитки не изменилась: ${before}`);
+      await p.context().close();
+      return `магнитка под целью: «${before}» → «${after}»`;
+    },
+  },
+  {
     id: 'methods',
     name: 'Семь приборов и деньги',
     async run(d) {

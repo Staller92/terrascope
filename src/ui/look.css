@@ -70,6 +70,16 @@
   padding-bottom: 4px;
 }
 
+/* смета уступает место цели скважины */
+@media (min-width: 1000px) {
+  .say[data-away='right'] {
+    margin-right: 84px;
+  }
+  .say[data-away='left'] {
+    margin-left: 104px;
+  }
+}
+
 /* смета скважины: три числа в ряд */
 .facts {
   display: flex;

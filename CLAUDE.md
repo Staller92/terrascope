@@ -51,6 +51,7 @@
 npm run dev                         игра в браузере
 npm run check                       типы, тесты, замки
 npm run shots                       снимки экранов и сравнение с образцами
+npm run fit                         помещается ли интерфейс на восьми экранах
 npm run lab -- map.decoys=3         роботы: как сейчас против варианта
 npm run play -- new copper 12       слепая игра в консоли
 npm run world -- copper 12          карта для Blender

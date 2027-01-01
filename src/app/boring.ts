@@ -3,11 +3,11 @@
 import type { Bore, BoreEvent, BoreRoute, Point, RelicId, Session, ToolId } from '../core/types';
 import { HAZARDS } from '../content/hazards';
 import { ORES } from '../content/ores';
-import { RELICS } from '../content/relics';
-import { BASE, ROCKS } from '../content/rocks';
+import { ROCKS } from '../content/rocks';
 import { cash, metres, digits } from '../content/scale';
 import { TOOLS } from '../content/tools';
 import { lesson, praise } from '../meta/credit';
+import { about, estimate } from './estimate';
 import { heardAt, learned, richer, TRACE, type Met, type Sign } from './story';
 import { addRelic, addTask, writeJournal, type Journal } from '../meta/journal';
 import { skin } from '../skins/skin';
@@ -75,42 +75,11 @@ export const createBoring = (d: {
       return n === n.toUpperCase() ? n : n.toLowerCase();
     };
 
-  /* что видно в стене прямо на пути трубы: это можно продать музею */
-  const finds = (pts: number[][]) =>
-    S().fossils.filter((f) => {
-      const top = S().regional(f.k, f.x),
-        y = top + (f.k === 5 ? BASE : S().regional(f.k + 1, f.x) - top) * f.f;
-      return !f.gone && pts.some((p) => Math.abs(p[0] - f.x) <= f.half && Math.abs(p[1] - y) <= 12);
-    });
-  const about = (v: number) => `≈ ${cash(v)}`;
   const replan = () => {
     if (phase === 'plan') {
       if (!ownRig) x0 = aims[0].x;
       route = S().survey({ x0, aims });
-      const by = finds(route.pts),
-        dep = aims[aims.length - 1].y - S().ground(aims[aims.length - 1].x),
-        left = S().money - route.cost;
-      d.message(
-        !route.ok
-          ? 'Так круто труба не согнётся: отведи изгиб выше или ближе'
-          : {
-              facts: [
-                { n: 'Глубина', v: `${digits(metres(dep))} м` },
-                { n: 'Бурение', v: about(route.cost) },
-                left < 0
-                  ? { n: 'Не хватает', v: about(-left), bad: true }
-                  : { n: 'Останется', v: about(left) },
-              ],
-              text: by.length
-                ? `По пути: ${by.map((f) => `${RELICS[f.id].n.toLowerCase()} +${cash(RELICS[f.id].v)}`).join(', ')}`
-                : '',
-              tail: by.length
-                ? ''
-                : left < 0
-                  ? 'Денег хватит не до конца'
-                  : 'Потяни линию, если надо что-то обойти',
-            },
-      );
+      d.message(estimate(S(), route, aims[aims.length - 1]));
     } else if (B) {
       route = B.plan(aims);
       d.message(
@@ -528,6 +497,10 @@ export const createBoring = (d: {
     },
     get bore() {
       return B;
+    },
+    /* куда должна прийти труба: за этой точкой идёт вертикаль на графиках */
+    get goal(): Point | null {
+      return phase === 'plan' ? (aims[aims.length - 1] ?? null) : null;
     },
     /* где стоит вышка: вокруг неё показан разрез, пока камера внизу */
     get home() {

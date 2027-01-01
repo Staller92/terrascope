@@ -7,7 +7,7 @@ import { drawCurve, drawGamma, drawSamples, scaleOf, topOf, zeroOf, type Strip }
 import { drawContours } from './contour';
 import type { Lane } from './layout';
 import { DEPTH, drawDepths, drawEchoes, drawHeat } from './section';
-import { hatchLane, hatchSection } from './unseen';
+import { drawReach, hatchLane, hatchSection } from './unseen';
 import { drawWells } from './wells';
 
 const FONT = '500 11.5px system-ui, sans-serif',
@@ -175,6 +175,7 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         const deep = g.readings.filter((o) => ['cur', 'ip', 'snd'].includes(o.id));
         hatchSection(cx, dpr, W, deep, f('cur'), DARK);
         for (const o of of('cur')) drawHeat(cx, o, f('cur'));
+        for (const o of of('ip')) drawReach(cx, o, f('ip'), skin().tone.ip);
         for (const o of of('ip')) drawHeat(cx, o, f('ip'));
         for (const o of of('ip')) drawContours(cx, o, f('ip'));
         for (const o of of('snd')) drawEchoes(cx, o, f('snd'), g.faults);
@@ -186,6 +187,39 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
     }
     if (g.cursor) cross(g, X);
   };
+
+  /* вертикаль пересекла разлом, который уже увидела сейсмика: на какой он здесь глубине. Руда это или вода, разлом не знает */
+  function fault(g: PanelState, s: Lane, X: (x: number) => number) {
+    const c = g.cursor!,
+      seen = g.readings.some(
+        (o) => o.id === 'snd' && g.part(o) >= 1 && c.x >= o.a && c.x <= o.b && !g.hidden.has('snd'),
+      );
+    if (!seen) return;
+    let last = -99;
+    for (const q of g.faults) {
+      const d = (c.x - q.x) / q.k;
+      if (!(d > 20 && d < DEPTH - 20)) continue;
+      const x = X(c.x),
+        y = s.top + (d / DEPTH) * s.height;
+      cx.save();
+      cx.translate(x, y);
+      cx.rotate(Math.PI / 4);
+      cx.fillStyle = '#0b0d14';
+      cx.fillRect(-5, -5, 10, 10);
+      cx.fillStyle = '#fff';
+      cx.fillRect(-3, -3, 6, 6);
+      cx.restore();
+      if (Math.abs(y - last) < 15) continue;
+      last = y;
+      const t = `разлом ${Math.round((d * METRE) / 50) * 50} м`;
+      cx.font = FONT;
+      const w = cx.measureText(t).width;
+      const right = x + 11 + w > canvas.clientWidth - 66 ? x - 11 : x + 11 + w;
+      cx.fillStyle = 'rgba(8,10,14,.78)';
+      cx.fillRect(right - w - 4, y - 8, w + 8, 16);
+      mark(t, right, y + 4);
+    }
+  }
 
   function cross(g: PanelState, X: (x: number) => number) {
     const c = g.cursor!,
@@ -209,6 +243,7 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
     }
     /* прицел: та же точка, что под курсором в земле */
     const s = g.lanes.find((l) => l.id === 'section');
+    if (s) fault(g, s, X);
     if (!s || c.depth === null || c.depth > DEPTH) return;
     const y = s.top + (c.depth / DEPTH) * s.height,
       r = g.aim ? 9 : 5;

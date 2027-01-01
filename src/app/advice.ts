@@ -1,4 +1,5 @@
 /* что игра говорит про прибор до и после замера. Новичку подробно, опытному геологу коротко */
+import { DEPTHS, units } from '../content/depths';
 import { place } from '../content/scale';
 import type { Reading, Session, ToolId } from '../core/types';
 import { TOOLS } from '../content/tools';
@@ -36,6 +37,15 @@ const edge = (r: Reading, x: number, all: Reading[], width: number) => {
   );
   return !side || known || next < 0 || next > width ? 0 : side;
 };
+/* разломы, которые пересекла эта съёмка. Сама трещина не находка: по ней поднимались и золото, и вода */
+const rifts = (r: Reading, s: Session) => {
+  const n = s.cracks.filter((c) =>
+    [0, 0.5, 1].some(
+      (k) => c.x + c.k * units(DEPTHS.map) * k > r.a && c.x + c.k * units(DEPTHS.map) * k < r.b,
+    ),
+  ).length;
+  return n ? ` ${skin().word[n > 1 ? 'rifts' : 'rift']}.` : '';
+};
 export const answerOf = (r: Reading, short: boolean, s: Session): Say | null => {
   const a = versionOf(r),
     v = skin().version[a.key];
@@ -48,7 +58,7 @@ export const answerOf = (r: Reading, short: boolean, s: Session): Say | null => 
         ? ` Сильнее всего у отметки ${place(a.x!)}.`
         : '';
   return {
-    text: `${v.so}.${where}`,
+    text: `${v.so}.${where}${r.id === 'snd' ? rifts(r, s) : ''}`,
     tail: short ? '' : v.next,
   };
 };

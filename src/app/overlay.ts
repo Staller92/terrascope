@@ -73,7 +73,15 @@ export const createOverlay = (d: {
       });
     hud.glints.draw(!tool && !live && s.state === 'play' && !STILL ? d.spots() : []);
     const at = live ? null : aim,
-      words = hud.message.getBoundingClientRect();
+      words = hud.message.getBoundingClientRect(),
+      goal = boring.goal && stage.toScreen(boring.goal.x, boring.goal.y),
+      mid = innerWidth / 2,
+      /* цель скважины оказалась под сметой: плашка отходит на другую половину экрана */
+      covered =
+        !!goal &&
+        goal.y > footer - words.height - 70 &&
+        Math.abs(goal.x - mid) < words.width / 2 + 120;
+    hud.message.dataset.away = !covered ? '' : goal!.x < mid ? 'right' : 'left';
     hud.sight.draw({
       top: on(s, at),
       spot: at && at.depth !== null ? stage.toScreen(at.x, s.ground(at.x) + at.depth) : null,

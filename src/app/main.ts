@@ -256,12 +256,23 @@ const boring = createBoring({
   relic: cards.relic,
   verdict: cards.verdict,
 });
+/* цель скважины и прицел одно и то же место: потянул цель, и вертикаль на графиках поехала с ней */
+const follow = () => {
+  const t = boring.goal;
+  if (!t) return;
+  hover = null;
+  point(t.x, t.y - session.ground(t.x));
+};
 const plan = createPlan({
   drag(g, px, py) {
     const p = stage.toWorld(px, py);
     boring.drag(g.kind, g.i, p.x, p.y);
+    follow();
   },
-  tap: (g) => boring.drop(g.kind, g.i),
+  tap(g) {
+    boring.drop(g.kind, g.i);
+    follow();
+  },
 });
 root.prepend(plan.root);
 const panel = createPanel(hud.graph);
