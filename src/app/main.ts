@@ -202,6 +202,11 @@ const hud = createHud(root, {
       boring.plan(true);
       /* прицел уже в глубине: сразу показываем путь туда */
       if (aimed?.depth) boring.point(aimed.x, session.ground(aimed.x) + aimed.depth);
+    } else if (tool && aimed) {
+      /* прибор меряет полосу вокруг прицела: показываем её целиком, а не половину за краем экрана */
+      const span = stage.span(),
+        half = Math.min(session.half(tool), span / 2 - 20);
+      if (Math.abs(aimed.x - stage.center()) + half > span / 2) stage.look(aimed.x);
     }
     aim();
     draw();
