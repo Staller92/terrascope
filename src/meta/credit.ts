@@ -23,8 +23,11 @@ export const helpers = (s: Session, w: World, heard: Heard = () => true): ToolId
     m = (MATERIALS as any)[t.type],
     deep = dry(s, t.x, t.y);
   const over = s.readings.filter((o) => {
-    if (Math.abs(o.x - t.x) > o.half * 0.8 || !heard(o)) return false;
-    if (o.id === 'soil') return w.dust.some((d: any) => d.v > 5 && Math.abs(d.x - t.x) < 150);
+    /* облако крупинок над рудой сносит вбок, оно первое в списке. Остальные приборы слушаем над самой рудой */
+    if (Math.abs(o.x - t.x) > o.half * 0.8) return false;
+    const at = o.id === 'soil' ? w.dust[0].x : t.x;
+    if (!heard(o, at)) return false;
+    if (o.id === 'soil') return w.dust[0].v > 1.2 && Math.abs(at - t.x) < 260;
     if (!FEELS[o.id]?.(m)) return false;
     const reach = (DEPTHS as any)[o.id as Deep];
     return !reach || (deep >= reach[0] && deep <= reach[1]);
@@ -32,7 +35,7 @@ export const helpers = (s: Session, w: World, heard: Heard = () => true): ToolId
   return [...new Set(over.map((o) => o.id))];
 };
 /* показал ли прибор что-нибудь над рудой. Решает экран: он знает, что видел игрок */
-type Heard = (o: Session['readings'][number]) => boolean;
+type Heard = (o: Session['readings'][number], x: number) => boolean;
 const sum = (list: string[]) =>
   list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} и ${list[list.length - 1]}`;
 

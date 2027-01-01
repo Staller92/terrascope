@@ -365,17 +365,25 @@ export const createBoring = (d: {
     stage.rest(x, y);
     await open;
     d.message('');
-    phase = 'off';
+    if (!(await settled(s))) return;
     d.verdict({
       won: true,
       title: `${ORES[s.mineral].n}, ${['небольшое', 'среднее', 'крупное', 'огромное'][(h as any).cls ?? 1]} месторождение`,
       gain: h.gain,
-      facts: praise(s, world, h, called, heardAt(world.target.x)),
+      facts: praise(s, world, h, called, heardAt),
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp,
       ...place(x, y),
     });
     d.draw();
+  };
+  /* кнопки сменились, и земля над ними сдвинулась: карточке нужно место, где руда встала окончательно.
+     Игрок успел уйти на новый участок: карточка уже не нужна */
+  const settled = async (s: Session) => {
+    phase = 'off';
+    d.draw();
+    await wait(stage, 0.6);
+    return S() === s;
   };
   /* карточка итога встаёт туда, где не закроет ни буровую, ни руду */
   const place = (x: number, y: number) => ({
@@ -410,13 +418,13 @@ export const createBoring = (d: {
       stage.rest(at, world.target.y);
       await show.reveal(world, { x: world.target.x, y: world.target.y });
     }
-    phase = 'off';
     d.message('');
+    if (!(await settled(s))) return;
     d.verdict({
       won: false,
       title: `${ORES[s.mineral].n} ${s.mineral === 'diamond' ? 'остались' : /[ьа]$/.test(ORES[s.mineral].n) ? 'осталась' : s.mineral === 'uranium' ? 'остался' : 'осталось'} в земле`,
       gain: 0,
-      facts: world ? lesson(s, world, called, heardAt(world.target.x)) : ['Деньги кончились'],
+      facts: world ? lesson(s, world, called, heardAt) : ['Деньги кончились'],
       relics: s.holes.flatMap((q) => (q.relics ?? []).map((r: any) => r.id)),
       xp: 0,
       ...place(at, world?.target.y ?? 0),

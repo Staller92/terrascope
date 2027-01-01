@@ -59,6 +59,7 @@ export const answerOf = (r: Reading, short: boolean, s: Session): Say | null => 
         : '';
   return {
     text: `${v.so}.${where}${r.id === 'snd' ? rifts(r, s) : ''}`,
-    tail: short ? '' : v.next,
+    /* «померь дальше» и «проверь соседнее место» одно и то же: хватит одного */
+    tail: short || (grows && r.id === 'soil') ? '' : v.next,
   };
 };

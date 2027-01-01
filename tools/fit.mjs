@@ -112,6 +112,10 @@ for (const size of names) {
   const open = async (q) => {
     await page.goto(`http://localhost:5199/?still&${q}`);
     await page.waitForSelector('html[data-ready]', { timeout: 120000 });
+    /* панель меняет высоту сразу: меряем то, где всё остановилось */
+    await page.addStyleTag({
+      content: '* { transition: none !important; animation-duration: 1ms !important }',
+    });
   };
   const go = (f, a) => page.evaluate(f, a);
   const tick = async (s = 1) => {

@@ -37,4 +37,4 @@ export const learned = (best: Sign, deep: string, met: Met[], ore: string): Say 
   };
 };
 /* видел ли игрок что-нибудь на графике над этим местом */
-export const heardAt = (x: number) => (o: Reading) => loudAt(o, x);
+export const heardAt = (o: Reading, x: number) => loudAt(o, x);

@@ -129,7 +129,9 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         const all = of('soil'),
           done = all.filter((o) => g.part(o) >= 1);
         for (const o of all) drawSamples(cx, o, strip('soil'));
-        if (done.length && l.height >= 14)
+        /* число не ложится на пробы: там, где они подходят к краю, его нет */
+        const busy = done.some((o) => o.pts.some((p: number[]) => X(p[0]) > W - 70 && X(p[0]) < W));
+        if (done.length && l.height >= 14 && !busy)
           mark(`до ×${topOf(done).toFixed(1).replace('.', ',')}`, W - 8, l.top + l.height / 2 + 4);
       }
       if (l.id === 'rad') {
