@@ -42,7 +42,7 @@ export interface Skin {
   rock: Record<string, RockCard>;
   /* в каком слое бывает руда и что сказать про остальные слои */
   home: Record<OreId, Home>;
-  /* приметы недр: родник, воронка, валуны. Чем грозят буру и чем проверить */
+  /* приметы недр: родник, просадка, валуны. Чем грозят буру и чем проверить */
   mark: Record<string, { risk: string; check: string }>;
   /* остальные слова на экране */
   word: Record<string, string>;

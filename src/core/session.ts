@@ -41,6 +41,7 @@ export const createSession = ({
   G.flip = w.flip;
   G.place = w.P;
   G.signs = w.signs.map((s) => ({ ...s }));
+  G.marks = w.marks.map((s) => ({ ...s }));
   G.traces = tracesOf(w);
   G.fossils = fossilsOf(w, seed, G.traces);
   G.regional = (k, x) => w.flat(k, x); /* карта района: без куполов и сдвигов */

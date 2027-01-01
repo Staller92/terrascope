@@ -5,14 +5,16 @@ import { RELICS } from '../content/relics';
 import { ROCKS } from '../content/rocks';
 import { cash } from '../content/scale';
 import { TOOLS } from '../content/tools';
-import type { OreId, Session } from '../core/types';
+import { TWINS } from '../content/hazards';
+import { MARKS } from '../core/marks';
+import type { HazardId, OreId, Session } from '../core/types';
 import { EFFORT } from '../skins/wall';
 import { skin } from '../skins/skin';
 import type { Row, Seen } from '../ui/look';
 import type { Spot } from '../ui/glints';
 import { seat } from '../view/inrock';
 import type { Show } from '../view/show';
-import { signAt } from '../view/signs';
+import { onGround, signAt } from '../view/signs';
 import type { Stage } from '../view/stage';
 
 const FREE = 'Осмотр, бесплатно';
@@ -33,6 +35,17 @@ const whose = (k: string, mine: OreId): Row[] => {
   return [
     ['Руда', `${ORES[o].what}, её ты и ищешь`, 'own'],
     ['Чем проверить', `${skin().name[by] ?? TOOLS[by].n}: ${low(tell)}`],
+  ];
+};
+/* примета недр: чем то, что под ней, грозит буру, и не путают ли его с рудой из задания. Что там на самом деле, карточка не знает */
+const under = (k: string, mine: OreId): Row[] => {
+  const type = (Object.keys(MARKS) as HazardId[]).find((t) => MARKS[t] === k),
+    m = skin().mark[k];
+  if (!type || !m) return [];
+  const twin = TWINS[mine].find((t) => t.t === type);
+  return [
+    ['Для бура', m.risk],
+    twin ? ['Твоя задача', twin.why, 'own'] : ['Чем проверить', m.check],
   ];
 };
 /* бывает ли руда из задания в таком слое: это знает учебник, а не участок */
@@ -65,12 +78,17 @@ export const createInspect = (d: {
     if (sign) {
       const [name, text] = halves(skin().sign[sign]),
         q = close(
-          s.signs.filter((g) => g.k === sign),
+          onGround(s).filter((g) => g.k === sign),
           x,
         );
       return {
         key: `sign${q.x}`,
-        card: { kind: FREE, name, text, rows: whose(sign, s.mineral) },
+        card: {
+          kind: FREE,
+          name,
+          text,
+          rows: [...whose(sign, s.mineral), ...under(sign, s.mineral)],
+        },
         x: q.x,
         y: s.ground(q.x) - 14,
         wide: 190,
@@ -156,7 +174,7 @@ export const createInspect = (d: {
       return [
         ...s.traces.map((q) => put(`trace${q.x}`, q.x, seat(column, q).y)),
         ...s.fossils.filter((q) => !q.gone).map((q) => put(`fossil${q.x}`, q.x, seat(column, q).y)),
-        ...s.signs.map((q) => put(`sign${q.x}`, q.x, s.ground(q.x) - 12)),
+        ...onGround(s).map((q) => put(`sign${q.x}`, q.x, s.ground(q.x) - 12)),
       ].filter((q) => !seen.has(q.key));
     },
   };

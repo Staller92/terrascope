@@ -6,6 +6,7 @@ import { ORES } from '../content/ores';
 import { cloneConfig } from './config';
 import { bodyGap, bodyTop, makeBody } from './geometry';
 import { FOLD, layerOver } from './region';
+import { marksOf } from './marks';
 import { clamp, createRng, interpolate, lerp, noise1 } from './math';
 import { solveWorld } from './well';
 
@@ -305,6 +306,7 @@ export const tryWorld = (
       }
     }
   world.seed = seed;
+  world.marks = marksOf(world);
   if (!force && !solveWorld(world)) return null;
   return world;
 };

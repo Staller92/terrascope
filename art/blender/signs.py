@@ -1,4 +1,5 @@
 """Приметы на земле: рыжая земля, зелёные камни, чёрная лужа, озерцо, кварц, охра.
+И приметы недр: родник над водой, просадка над пустотой, чёрные валуны над базальтом.
 Маленькие и природные: пятно грунта, несколько камней, трава по краю. python3 art/blender/signs.py [имя]"""
 from cine import *
 
@@ -55,8 +56,8 @@ def ground(shade, rx=1.12, ry=0.62, rise=0.05, rough=0.95, seed=3, dig=None):
     bm.to_mesh(ob.data)
 
 
-def grass(n, seed, where, tall=0.2, dead=0.3, reed=False):
-    """пучки травы. dead: доля сухой"""
+def grass(n, seed, where, tall=0.2, dead=0.3, reed=False, base=lambda x, y: 0.0):
+    """пучки травы. dead: доля сухой. base: высота земли под пучком"""
     r = np.random.default_rng(seed)
     v, f, c = [], [], []
     for _ in range(n):
@@ -67,7 +68,8 @@ def grass(n, seed, where, tall=0.2, dead=0.3, reed=False):
             a, h = r.uniform(0, 6.28), tall * r.uniform(0.55, 1.15)
             bx, by, w = np.cos(a) * h * (0.42 if not reed else 0.12), np.sin(a) * h * 0.3, 0.006 if not reed else 0.007
             ox, oy, k = x + r.normal(0, 0.022), y + r.normal(0, 0.02), len(v)
-            v += [(ox - w, oy, -0.03), (ox + w, oy, -0.03), (ox + bx * 0.45 + w * 0.8, oy + by * 0.45, h * 0.6), (ox + bx * 0.45 - w * 0.8, oy + by * 0.45, h * 0.6), (ox + bx, oy + by, h)]
+            z = float(base(ox, oy))
+            v += [(ox - w, oy, z - 0.03), (ox + w, oy, z - 0.03), (ox + bx * 0.45 + w * 0.8, oy + by * 0.45, z + h * 0.6), (ox + bx * 0.45 - w * 0.8, oy + by * 0.45, z + h * 0.6), (ox + bx, oy + by, z + h)]
             f += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 4)]
             c += [lo, lo, mix(lo, hi, 0.6), mix(lo, hi, 0.6), hi]
     m = paint('трава', 0.8)
@@ -136,13 +138,13 @@ def yellow():  # охристый налёт на светлом песке и �
     grass(50, 4, rim(1.05, 0.56), 0.16, 0.6)
 
 
-def puddle(color, rough, rx, ry, z, coat=0.0, shine=0.5):
+def puddle(color, rough, rx, ry, z, coat=0.0, shine=0.5, at=(0, 0)):
     a = lin(0, 6.2832, 160, endpoint=False)
     k = 1 + 0.3 * (fbm(np.cos(a) * 1.6 + 5, np.sin(a) * 1.6 + 5, 6) - 0.5)
     m = paint('гладь', rough, 0, color)
     m.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = coat
     m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = shine
-    solid('гладь', [(rx * q * np.cos(t), ry * q * np.sin(t), z) for t, q in zip(a, k)], [tuple(range(160))], m)
+    solid('гладь', [(at[0] + rx * q * np.cos(t), at[1] + ry * q * np.sin(t), z) for t, q in zip(a, k)], [tuple(range(160))], m)
 
 
 def seep():  # нефть сочится: чёрная гладь, вокруг мёртвая трава
@@ -169,7 +171,61 @@ def pond():  # круглое озерцо в кольце осоки
     grass(46, 7, rim(1.08, 0.58), 0.1, 0.2)
 
 
-for make in (rust, green, seep, pond, quartz, yellow):
+def mossy(N, P, s):  # серый камень, сверху мох
+    c = mix(hx('#4b4a45'), hx('#8d8a80'), tri(N, fbm, s, 3))
+    return mix(c, mix(hx('#2f4a1c'), hx('#6c8a32'), tri(N, fbm, s + 4, 9)), 0.9 * smooth(0.1, 0.55, N[..., 2] + 0.5 * (tri(N, fbm, s + 2, 5) - 0.5)))
+
+
+def spring():  # родник: вода выходит из-под мшистых камней, лужица и ручеёк к зрителю, позади сочная трава
+    way = lambda X: -0.16 - 0.3 * (X - 0.2) + 0.03 * np.sin(X * 12)
+    bed = lambda X, Y, d: -0.075 * smooth(0.62, 0.3, np.hypot((X + 0.08) / 1.12, (Y + 0.1) / 0.5)) - 0.075 * np.exp(-(((Y - way(X)) / 0.075) ** 2)) * smooth(0.1, 0.3, X) * smooth(1.0, 0.8, d)
+    ground(lambda X, Y, d, w: mix(hx('#141c16'), mix(hx('#3c4a24'), hx('#58592e'), w), smooth(0.45, 0.9, d)), dig=bed, seed=21)
+    puddle('#5aa3b4', 0.14, 0.52, 0.2, 0.0, 1.0, at=(-0.08, -0.1))
+    xs = lin(0.2, 0.9, 40)
+    v = [(x, way(x) + k * 0.06, -0.004) for x in xs for k in (-1, 1)]
+    m = paint('ручей', 0.14, 0, '#5aa3b4')
+    m.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1.0
+    solid('ручей', v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(39)], m)
+    for i, (x, y, s) in enumerate([(-0.42, 0.2, 0.26), (-0.02, 0.24, 0.2), (0.36, 0.22, 0.15), (-0.8, 0.02, 0.1), (0.72, 0.1, 0.09)]):
+        stone((x, y, s * 0.36), s, 210 + i, mossy, 0.6)
+    grass(34, 9, lambda r: (r.uniform(-0.95, 0.95), r.uniform(0.3, 0.5)), 0.27, 0.0, True)
+    grass(40, 10, lambda r: (r.uniform(-1.05, 1.05), r.uniform(0.18, 0.5)), 0.2, 0.05)
+    grass(16, 14, lambda r: ((-1 if r.random() < 0.6 else 1) * r.uniform(0.7, 1.05), r.uniform(-0.35, 0.1)), 0.15, 0.1)
+
+
+def sink():  # просадка: земля просела к зрителю и оголилась, стенка светлая сверху и сырая внизу, дёрн сполз комьями
+    sag = lambda X, Y: -0.16 * np.exp(-((X / 0.6) ** 2)) * smooth(0.45, -0.3, Y)
+    def shade(X, Y, d, w):
+        q = -sag(X, Y) / 0.16
+        bare = mix(mix(hx('#a98552'), hx('#8a693c'), w), mix(hx('#4a3520'), hx('#1d140c'), w), smooth(0.35, 0.95, q + 0.25 * (fbm(X * 6, Y * 6, 35) - 0.5)))
+        bare = mix(bare, hx('#3a2a19'), 0.5 * smooth(0.5, 0.42, fbm(X * 3, Y * 26, 33)))
+        return mix(mix(hx('#5a4a2c'), hx('#6d5a35'), w), bare, smooth(0.04, 0.22, q))
+    ground(shade, rise=0.03, dig=lambda X, Y, d: sag(X, Y), seed=31)
+    def turf(N, P, s):  # ком дёрна: бурая земля, сверху трава
+        c = mix(hx('#3b2a18'), hx('#6a4f2d'), tri(N, fbm, s, 4))
+        return mix(c, mix(hx('#3c4f1c'), hx('#7d8a34'), tri(N, fbm, s + 4, 9)), 0.9 * smooth(0.25, 0.6, N[..., 2]))
+    for i, (x, y, s) in enumerate([(0.16, -0.22, 0.1), (-0.24, -0.1, 0.08), (-0.05, -0.3, 0.06), (0.4, -0.12, 0.07)]):
+        stone((x, y, s * 0.3 + sag(np.float64(x), np.float64(y))), s, 230 + i, turf, 0.9, 9, (1, 0.8, 0.55))
+    def edge(r):  # трава только там, где земля ещё держится
+        while True:
+            x, y = rim(1.05, 0.56, 0.3, 1.1)(r)
+            if sag(x, y) > -0.03:
+                return x, y
+    grass(70, 11, edge, 0.19, 0.4, base=sag)
+
+
+def boulder():  # чёрные базальтовые валуны: угловатые, с серым лишайником
+    def shade(N, P, s):
+        a, b = tri(N, fbm, s, 3), tri(N, fbm, s + 5, 12)
+        c = mix(hx('#121316'), hx('#3b3e46'), a)
+        return mix(c, hx('#9a9f90'), 0.75 * smooth(0.6, 0.72, b) * smooth(0.0, 0.5, N[..., 2]))
+    ground(lambda X, Y, d, w: mix(mix(hx('#4a4030'), hx('#2f2c27'), w), hx('#4c3b25'), smooth(0.5, 1, d)), seed=41)
+    for i, (x, y, s) in enumerate([(-0.46, 0.1, 0.36), (0.12, 0.06, 0.3), (0.58, 0.12, 0.25), (-0.05, -0.27, 0.11), (0.84, -0.06, 0.1), (-0.86, -0.05, 0.12)]):
+        stone((x, y, s * 0.42), s, 250 + i, shade, 0.5, 19, (1, 0.85, 0.9))
+    grass(44, 13, rim(1.05, 0.56), 0.17, 0.35)
+
+
+for make in (rust, green, seep, pond, quartz, yellow, spring, sink, boulder):
     if NAMES and make.__name__ not in NAMES:
         continue
     scene('#9db7dc', 0.85, True)

@@ -204,6 +204,8 @@ export interface Session {
   holes: Hole[];
   tools: ToolId[];
   signs: { x: number; k: string }[];
+  /* приметы недр на земле: родник, просадка, валуны. О руде они молчат */
+  marks: { x: number; k: string }[];
   /* то, что видно в разрезе с первой секунды: следы руд и окаменелости. Место привязано к слою */
   traces: Trace[];
   fossils: Fossil[];
