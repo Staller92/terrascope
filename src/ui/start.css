@@ -164,7 +164,7 @@
   display: none;
 }
 
-/* ── кнопка в шапке: «Контракты», потом то, что ищем ── */
+/* ── кнопка в шапке: контракт в работе ── */
 #hud .task {
   min-height: 44px;
   margin: -4px 0 0 -6px;
@@ -174,23 +174,6 @@
 #hud .task p {
   color: var(--soft);
   text-shadow: none;
-}
-#hud .task.fresh {
-  gap: 9px;
-  padding: 4px 16px 4px 13px;
-  border-color: color-mix(in srgb, var(--main) 55%, transparent);
-}
-#hud .task.fresh b {
-  color: #fff;
-  font-size: 18px;
-}
-.task i {
-  display: grid;
-  color: var(--main);
-}
-.task i svg {
-  width: 23px;
-  height: 23px;
 }
 #hud .task img {
   width: 58px;
@@ -329,6 +312,175 @@
   padding-right: 100px;
 }
 
+/* вторая кнопка под главной: к доске, или бросить участок */
+#hud .brief .link {
+  min-height: 40px;
+  margin: -4px 0 -8px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+#hud .brief .risky {
+  color: #ff9d80;
+}
+
+/* ── доска контрактов ── */
+#hud:has(.board:not([hidden])) .hello {
+  visibility: hidden;
+}
+.board {
+  z-index: 6;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(460px, calc(100vw - 16px));
+  max-height: calc(100% - 16px - var(--safe-top) - var(--safe-bottom));
+  padding: 14px;
+  pointer-events: auto;
+  background: #15100cf7;
+  animation: rise 0.35s both;
+}
+.board .top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-right: 42px;
+}
+.board .top > i {
+  display: grid;
+  color: var(--main);
+}
+#hud .board .top svg {
+  width: 27px;
+  height: 27px;
+}
+.board h1 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.1;
+}
+.board small {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.board .count {
+  margin-left: auto;
+  color: var(--main);
+  font-size: 18px;
+  white-space: nowrap;
+}
+.bar6 {
+  flex: none;
+  overflow: hidden;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff1f;
+}
+.bar6 i {
+  display: block;
+  height: 100%;
+  background: var(--main);
+}
+.board .body {
+  display: grid;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+#hud .row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 66px;
+  padding: 5px 12px 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: #ffffff0f;
+  text-align: left;
+  cursor: pointer;
+}
+#hud .row:hover {
+  background: #ffffff1a;
+}
+.row img {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  filter: drop-shadow(0 4px 6px #0009);
+}
+.row .words {
+  flex: 1;
+  min-width: 0;
+}
+.row b {
+  display: block;
+  color: color-mix(in srgb, var(--tone) 45%, #fff);
+  font-size: 18px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.row small {
+  white-space: nowrap;
+}
+.row .end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.row em {
+  font-style: normal;
+}
+.row em.tip {
+  padding: 3px 9px;
+  border-radius: 11px;
+  background: #ffc04a26;
+  color: var(--main);
+}
+.row .next {
+  width: 9px;
+  height: 9px;
+  border: solid var(--soft);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+}
+#hud .row.best {
+  border-color: color-mix(in srgb, var(--main) 50%, transparent);
+}
+#hud .row.active {
+  border-color: var(--main);
+  background: #ffc04a1f;
+}
+.row.active .end {
+  color: var(--main);
+  font-weight: 650;
+}
+.row.done :is(img, .words) {
+  opacity: 0.55;
+}
+.row.done .end {
+  color: #8fd19a;
+}
+#hud .row .end svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* итог: одна кнопка во всю ширину, её и читаем */
+#hud #tools .main:only-child b {
+  font-size: 17px;
+}
+
 /* ── об игре ── */
 .about {
   position: absolute;
@@ -377,12 +529,28 @@
   #hud .task p {
     font-size: 13px;
   }
-  #hud .task.fresh b {
-    font-size: 17px;
+}
+@media (max-width: 380px) {
+  #hud .row {
+    gap: 8px;
+    padding-right: 9px;
+  }
+  .row b {
+    font-size: 16.5px;
+  }
+  .row .end {
+    font-size: 12.5px;
   }
 }
 /* телефон на боку: имя слева, кнопки справа, контракт у правого края */
 @media (max-height: 500px) {
+  /* доска в два столбца: все шесть строк видны без прокрутки */
+  .board {
+    width: min(720px, calc(100vw - 16px));
+  }
+  .board .body {
+    grid-template-columns: 1fr 1fr;
+  }
   #wait,
   .hello {
     padding-block: calc(7vh + var(--safe-top, 0px)) calc(16px + var(--safe-bottom, 0px));

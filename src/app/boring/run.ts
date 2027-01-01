@@ -39,6 +39,8 @@ export interface Deps {
   verdict: (v: Verdict) => void;
   /* как называется контракт, который сейчас идёт */
   contract: () => string;
+  /* номер этого контракта на доске */
+  task: () => number;
   /* анонимный счёт событий: скважина и итог контракта */
   track?: (event: string, data?: Record<string, string | number | boolean>) => void;
 }

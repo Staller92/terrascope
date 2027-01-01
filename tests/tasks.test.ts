@@ -7,13 +7,23 @@ import { cloneConfig } from '../src/core/config';
 import { createSession } from '../src/core/session';
 import type { Hole } from '../src/core/types';
 import { playOne, summarize } from '../src/lab/arena';
-import { addTask, readJournal, seasonDone, type Journal } from '../src/meta/journal';
+import {
+  addTask,
+  isOpen,
+  mergeJournals,
+  nextTask,
+  parseJournal,
+  readJournal,
+  seasonDone,
+  type Journal,
+} from '../src/meta/journal';
 
 const fresh = (): Journal => ({
   xp: 0,
   wins: 0,
   tasks: 0,
   relics: {},
+  done: [],
   stage: 0,
   streak: 0,
   cash: 0,
@@ -108,10 +118,63 @@ test('журнал прежней версии читается: сезон на
     wins: 3,
     tasks: 4,
     relics: { fern: 2 },
+    done: [],
     stage: 0,
     streak: 0,
     cash: 0,
   });
+});
+test('доска: контракты берут в любом порядке, выполненный второй раз не засчитывается', () => {
+  const j = fresh();
+  addTask(j, true, hole(), 1000, 5);
+  addTask(j, true, hole(), 1000, 2);
+  expect([j.done, j.stage, nextTask(j)]).toEqual([[2, 5], 2, 0]);
+  addTask(j, true, hole(), 1000, 2);
+  expect([j.done, j.stage]).toEqual([[2, 5], 2]);
+  expect([0, 1, 2, 3, 4, 5, 6].map((n) => isOpen(j, n))).toEqual([
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+  ]);
+  for (const n of [0, 1, 3, 4]) addTask(j, true, hole(), 1000, n);
+  expect(seasonDone(j)).toBe(true);
+  expect([j.stage, nextTask(j), isOpen(j, 6), isOpen(j, 0)]).toEqual([6, 6, true, false]);
+  addTask(j, true, hole(), 1000, 6);
+  expect([j.stage, j.streak, nextTask(j), isOpen(j, 6)]).toEqual([7, 1, 7, false]);
+});
+test('старая запись с порядковым номером переходит на доску: сколько прошёл, столько и отмечено', () => {
+  const old = (q: object) =>
+    parseJournal(JSON.stringify({ xp: 9, wins: 3, tasks: 5, relics: {}, ...q }))!;
+  expect([old({}).done, old({}).stage]).toEqual([[], 0]);
+  expect([old({ stage: 3 }).done, old({ stage: 3 }).stage]).toEqual([[0, 1, 2], 3]);
+  expect([old({ stage: 6 }).done.length, old({ stage: 6 }).stage]).toEqual([6, 6]);
+  expect([old({ stage: 11 }).done.length, old({ stage: 11 }).stage]).toEqual([6, 11]);
+  /* счёт, звание и находки переезжают как есть */
+  expect(old({ stage: 2, cash: 7400, relics: { tooth: 2 } })).toMatchObject({
+    xp: 9,
+    wins: 3,
+    tasks: 5,
+    cash: 7400,
+    relics: { tooth: 2 },
+  });
+  /* прежняя версия игры на другом устройстве подняла номер, а список не знает: добираем первый свободный */
+  expect(old({ stage: 3, done: [1, 4] }).done).toEqual([0, 1, 4]);
+  expect(old({ stage: 1, done: [1, 4, 4, 9, 'x'] }).done).toEqual([1, 4]);
+  /* переведённая запись переводится в саму себя */
+  const j = old({ stage: 4 });
+  expect(parseJournal(JSON.stringify(j))).toEqual(j);
+});
+test('телефон и планшет выполнили разные контракты: отмечены оба', () => {
+  const a = fresh(),
+    b = fresh();
+  addTask(a, true, hole(), 10, 1);
+  addTask(b, true, hole(), 10, 4);
+  const j = mergeJournals(a, b);
+  expect([j.done, j.stage]).toEqual([[1, 4], 2]);
 });
 test('испорченные числа в журнале не ломают игру', () => {
   store.set(

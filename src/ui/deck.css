@@ -359,7 +359,7 @@
   pointer-events: none;
 }
 /* ── прогулка по долине: остались природа, искры, карточка примет и выход ── */
-#hud.stroll > :not(.walk, .look, .glints, .hello, .about) {
+#hud.stroll > :not(.walk, .look, .glints, .hello, .about, .board, .brief) {
   display: none !important;
 }
 .walk {

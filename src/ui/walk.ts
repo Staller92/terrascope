@@ -8,7 +8,6 @@ export const createWalk = (root: HTMLElement, on: () => void) => {
   bar.className = 'walk';
   bar.hidden = true;
   words.textContent = skin().word.walk;
-  back.textContent = skin().word.work;
   back.onclick = on;
   bar.append(words, back);
   root.append(bar);
@@ -24,7 +23,9 @@ export const createWalk = (root: HTMLElement, on: () => void) => {
     get height() {
       return bar.offsetHeight;
     },
-    show(v: boolean) {
+    /* act: что на кнопке. К работе, если контракт есть, иначе выбрать его */
+    show(v: boolean, act = skin().word.work) {
+      back.textContent = act;
       bar.hidden = !v;
       bar.classList.remove('quiet');
       root.classList.toggle('stroll', v);

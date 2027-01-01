@@ -52,7 +52,7 @@ export const createEndings = (c: Ctx) => {
     await wait(stage, 1.25);
     const h = b.lift(),
       contract = d.contract(),
-      xp = addTask(d.journal, true, s.holes, s.profit());
+      xp = addTask(d.journal, true, s.holes, s.profit(), d.task());
     writeJournal(d.journal);
     count(s);
     if (seasonDone(d.journal)) d.track?.('season');
@@ -124,7 +124,7 @@ export const createEndings = (c: Ctx) => {
     const world = s.reveal(),
       contract = d.contract();
     d.unveil();
-    addTask(d.journal, false, s.holes);
+    addTask(d.journal, false, s.holes, 0, d.task());
     writeJournal(d.journal);
     count(s);
     d.draw();

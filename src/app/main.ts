@@ -5,14 +5,17 @@
 import { choose } from '../skins';
 import { skin } from '../skins/skin';
 import {
+  isOpen,
   mergeJournals,
   mirrorJournal,
+  nextTask,
   parseJournal,
   readJournal,
   writeJournal,
 } from '../meta/journal';
 import { readCamp } from '../meta/camp';
 import { createAbout } from '../ui/about';
+import { createBoard } from '../ui/board';
 import { createBrief } from '../ui/brief';
 import { setBuzzer } from '../ui/buzz';
 import { createCards } from '../ui/card';
@@ -26,6 +29,7 @@ import { createStage, STILL } from '../view/stage';
 import { seasoned } from './advice';
 import { createAiming } from './aiming';
 import { createBoring, rockName } from './boring';
+import { createContracts } from './contracts';
 import { createControls } from './controls';
 import type { Game } from './game';
 import { openHost } from './host';
@@ -78,7 +82,7 @@ if (host.inside) {
 /* какой контракт на очереди, знает журнал. ?task=N ставит нужный: для снимков и проверок */
 const pinned = query.get('task');
 const g = {
-  task: pinned === null ? journal.stage : +pinned,
+  task: pinned === null ? nextTask(journal) : +pinned,
   tool: null,
   message: '',
   size: 'mid',
@@ -90,7 +94,7 @@ const g = {
   told: false,
   buttons: undefined,
   hush: 0,
-  strolled: false,
+  active: false,
   held: 0,
   free: null,
   query,
@@ -112,15 +116,17 @@ createScreen(g);
 createAiming(g);
 g.hud = createHud(root, createControls(g));
 const { hud } = g;
-g.brief = createBrief(root, hud.task, () => {
-  g.camp?.begin();
-  g.greet();
-  g.draw();
+createContracts(g);
+g.brief = createBrief(root, hud.task, {
+  head: () => g.conditions(),
+  take: g.take,
+  board: g.choose,
 });
+g.board = createBoard(root, g.conditions);
 g.about = createAbout(root, host.open);
 g.cards = createCards(root, hud.chest, journal, () => g.about.show(true));
 g.hello = createHello(root, {
-  start: g.embark,
+  start: g.choose,
   wander: () => g.stroll(true),
   about: () => g.about.show(true),
 });
@@ -149,6 +155,7 @@ g.boring = createBoring({
   relic: g.cards.relic,
   verdict: g.cards.verdict,
   contract: g.contract,
+  task: () => g.task,
   track: (e, data) => g.track(e, { stage: g.task, ...data }),
 });
 const core = createCore(hud.core, rockName),
@@ -206,16 +213,22 @@ wirePointer(g);
 await show.load();
 loadCore();
 g.track('launch');
-/* снимки и проверки ставят участок сами: ни записи экспедиции, ни приветствия у них нет */
+/* снимки и проверки ставят участок сами: ни записи экспедиции, ни доски у них нет */
 const staged = STILL || pinned !== null || query.has('seed'),
-  saved = staged ? null : readCamp(),
-  known = journal.tasks > 0 || journal.xp > 0;
+  saved = staged ? null : readCamp();
 g.keep = !staged;
 for (const e of ['pagehide', 'visibilitychange']) addEventListener(e, () => g.camp?.flush(), true);
-g.start(saved?.stage === g.task ? saved : null);
-if (query.has('brief')) g.brief.show();
-/* первый раз: встречает сама долина. Кто уже начинал, сразу попадает в свою экспедицию */
-if (query.has('hello') || (!staged && !known && !saved?.begun)) g.welcome();
+if (query.has('hello')) g.rest();
+else if (staged) {
+  g.active = true;
+  g.start();
+} else if (saved?.begun && isOpen(journal, saved.stage)) {
+  /* контракт в работе: сразу к нему, без приветствия и без вопросов */
+  g.task = saved.stage;
+  g.active = true;
+  g.start(saved);
+} else g.rest();
+if (query.has('brief')) g.conditions();
 loading.done();
 /* для снимков и проверок в браузере */
 if (import.meta.env.DEV)

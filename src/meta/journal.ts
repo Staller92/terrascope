@@ -19,7 +19,9 @@ export interface Journal {
   wins: number;
   tasks: number;
   relics: Partial<Record<RelicId, number>>;
-  /* сколько контрактов выполнено подряд по списку: по нему выдаётся следующий */
+  /* какие контракты сезона выполнены: их номера на доске. Порядок выбирает игрок */
+  done: number[];
+  /* сколько контрактов выполнено всего: после шестого это номер участка свободной разведки */
   stage: number;
   /* находок подряд после сезона: от серии растёт сложность участков */
   streak: number;
@@ -27,7 +29,8 @@ export interface Journal {
   cash: number;
 }
 const KEY = 'terrascope.journal',
-  EMPTY: Journal = { xp: 0, wins: 0, tasks: 0, relics: {}, stage: 0, streak: 0, cash: 0 };
+  EMPTY: Journal = { xp: 0, wins: 0, tasks: 0, relics: {}, done: [], stage: 0, streak: 0, cash: 0 };
+const blank = (): Journal => ({ ...EMPTY, relics: {}, done: [] });
 /* запись старой версии или испорченная: чего нет, то ноль */
 const counts = (q: any) =>
   Object.fromEntries(
@@ -36,13 +39,26 @@ const counts = (q: any) =>
       Number.isFinite(q[k]) && q[k] > 0 ? Math.floor(q[k]) : 0,
     ]),
   );
+/* до 1 января 2027 контракты шли по порядку, и запись хранила только их число: три значит первые три на доске.
+   Так же дополняется запись, в которой старая версия игры на другом устройстве засчитала ещё один контракт */
+const settle = (list: unknown, stage: number): Pick<Journal, 'done' | 'stage'> => {
+  const done = [...new Set(Array.isArray(list) ? list : [])].filter(
+    (n) => Number.isInteger(n) && n >= 0 && n < SEASON_LENGTH,
+  );
+  for (let n = 0; done.length < Math.min(stage, SEASON_LENGTH); n++)
+    if (!done.includes(n)) done.push(n);
+  return {
+    done: done.sort((a, b) => a - b),
+    stage: done.length < SEASON_LENGTH ? done.length : Math.max(SEASON_LENGTH, stage),
+  };
+};
 /* запись из хранилища или из облака. Чужая или битая: null */
 export const parseJournal = (text: string | null | undefined): Journal | null => {
   try {
     const q = JSON.parse(text ?? 'null');
-    return q && Number.isFinite(q.xp)
-      ? { ...EMPTY, ...q, ...counts(q), relics: { ...q.relics } }
-      : null;
+    if (!q || !Number.isFinite(q.xp)) return null;
+    const n = counts(q);
+    return { ...EMPTY, ...q, ...n, ...settle(q.done, n.stage), relics: { ...q.relics } };
   } catch {
     return null;
   }
@@ -50,9 +66,9 @@ export const parseJournal = (text: string | null | undefined): Journal | null =>
 /* хранилища может не быть или в нём чужая запись: тогда начинаем с чистого листа */
 export const readJournal = (): Journal => {
   try {
-    return parseJournal(localStorage.getItem(KEY)) ?? { ...EMPTY, relics: {} };
+    return parseJournal(localStorage.getItem(KEY)) ?? blank();
   } catch {
-    return { ...EMPTY, relics: {} };
+    return blank();
   }
 };
 /* кто ещё хранит журнал: облако окна, в котором идёт игра */
@@ -70,7 +86,7 @@ export const writeJournal = (j: Journal) => {
 /* журналы одного игрока с двух устройств: по каждому счёту берём того, кто ушёл дальше. Ничего не складываем:
    одна и та же находка записана в обоих */
 export const mergeJournals = (a: Journal, b: Journal): Journal => {
-  const top = (k: 'xp' | 'wins' | 'tasks' | 'stage' | 'cash') => Math.max(a[k], b[k]),
+  const top = (k: 'xp' | 'wins' | 'tasks' | 'cash') => Math.max(a[k], b[k]),
     relics: Journal['relics'] = { ...a.relics };
   for (const [id, n] of Object.entries(b.relics) as [RelicId, number][])
     relics[id] = Math.max(relics[id] ?? 0, n);
@@ -78,7 +94,7 @@ export const mergeJournals = (a: Journal, b: Journal): Journal => {
     xp: top('xp'),
     wins: top('wins'),
     tasks: top('tasks'),
-    stage: top('stage'),
+    ...settle([...a.done, ...b.done], Math.max(a.stage, b.stage)),
     cash: top('cash'),
     streak: (a.tasks >= b.tasks ? a : b).streak,
     relics,
@@ -103,9 +119,24 @@ export const addRelic = (j: Journal, id: RelicId) => {
   j.xp += fresh ? 2 : 1;
   return fresh;
 };
+/* первый невыполненный контракт сезона, а когда закрыты все шесть, участок свободной разведки */
+export const nextTask = (j: Journal) => {
+  for (let n = 0; n < SEASON_LENGTH; n++) if (!j.done.includes(n)) return n;
+  return Math.max(SEASON_LENGTH, j.stage);
+};
+/* можно ли за этот контракт взяться: сезонный ещё не выполнен, свободная разведка открывается после шестого */
+export const isOpen = (j: Journal, task: number) =>
+  task < SEASON_LENGTH ? task >= 0 && !j.done.includes(task) : task === nextTask(j);
 /* опыт за задачу: нашёл, нашёл с первой скважины, прошёл через середину.
-   Контракт выполнен: прибыль идёт на счёт, выдаётся следующий. Сорван: убыток покрывает заказчик, контракт остаётся */
-export const addTask = (j: Journal, won: boolean, holes: Hole[], profit = 0) => {
+   Контракт выполнен: прибыль идёт на счёт, на доске отметка. Сорван: убыток покрывает заказчик, контракт остаётся */
+export const addTask = (
+  j: Journal,
+  won: boolean,
+  holes: Hole[],
+  profit = 0,
+  /* какой это контракт. Без номера: первый невыполненный */
+  task = nextTask(j),
+) => {
   const last = holes[holes.length - 1],
     gain = won ? 3 + +(holes.length === 1) + +(last.acc > 0.75) : 0;
   j.tasks++;
@@ -113,8 +144,13 @@ export const addTask = (j: Journal, won: boolean, holes: Hole[], profit = 0) => 
   j.xp += gain;
   if (won) {
     /* серия считается только в свободной разведке: в сезоне участки заданы списком */
-    j.streak = j.stage >= SEASON_LENGTH ? j.streak + 1 : 0;
-    j.stage++;
+    const free = task >= SEASON_LENGTH;
+    j.streak = free ? j.streak + 1 : 0;
+    if (free) j.stage++;
+    else if (!j.done.includes(task)) {
+      j.done = [...j.done, task].sort((a, b) => a - b);
+      j.stage++;
+    }
     j.cash += Math.max(0, Math.round(profit));
   } else j.streak = 0;
   return gain;

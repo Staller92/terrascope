@@ -66,6 +66,8 @@ const look = () => {
     фраза: all('.say'),
     заказ: all('.note'),
     карточка: all('.look, .verdict, .digest'),
+    строка: all('.row .words > *'),
+    статус: all('.row .end'),
     значки: all('.bar'),
     ручка: all('.handle'),
     кнопки: all('#tools button'),
@@ -183,13 +185,17 @@ for (const size of names) {
   await press('Закрыть');
   await press('Свободный осмотр');
   await check('0c-прогулка');
+  await press('Выбрать контракт');
+  await check('0d-доска');
+  await press('Поиск: алмазы');
+  await check('0e-условия');
   await open('seed=12&ore=gold&task=3');
-  await check('1-долина');
-  await press('Контракты');
-  await check('1b-контракт');
-  await go(() => (document.querySelector('.guide').open = true));
-  await check('1c-справочник');
-  await press('Принять контракт');
+  await check('1-участок');
+  await press('Контракт: золото');
+  await check('1b-справочник');
+  await press('Все контракты');
+  await check('1c-доска-в-работе');
+  await press('Закрыть');
   await page.mouse.click(width * 0.6, height * 0.42);
   await check('2-осмотр');
   await tool('Сейсмика');

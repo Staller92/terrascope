@@ -50,6 +50,7 @@ export const wirePointer = (g: Game) => {
     /* дважды по долине: на прогулку. Дважды на прогулке: обратно */
     twice(px, py) {
       const on = g.hud.walk.on;
+      if (!g.active) return false;
       if (!on && under(px, py).depth >= 0) return false;
       g.stroll(!on);
       return g.hud.walk.on !== on;
@@ -60,6 +61,8 @@ export const wirePointer = (g: Game) => {
         /* на прогулке нажимается только то, что лежит на земле */
         const seen =
           p.depth < 25 && p.depth > -70 ? g.inspect.look(p.x, Math.min(p.depth, 20)) : null;
+        /* контракта ещё нет: строки про «твою» руду ни к чему */
+        if (seen && !g.active) seen.rows = seen.rows.filter((r) => !r[2]);
         g.hud.look.show(seen, { x: px, y: py });
         if (seen) g.aimed = g.within(p.x, 1);
         return stage.render();
@@ -155,8 +158,9 @@ export const wirePointer = (g: Game) => {
   listenKeys({
     back() {
       if (g.about.on) return g.about.show(false);
-      if (g.hud.walk.on) return g.stroll(false);
       if (g.brief.open) return g.brief.close();
+      if (g.board.open) return g.board.close();
+      if (g.hud.walk.on) return g.active && g.stroll(false);
       if (g.hud.look.open) return g.hud.look.show(null);
       if (g.boring.phase === 'plan') document.querySelector<HTMLElement>('#tools button')?.click();
       else if (g.boring.phase === 'off' && g.tool) {

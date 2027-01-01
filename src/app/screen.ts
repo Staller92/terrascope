@@ -3,7 +3,7 @@ import { cloneConfig } from '../core/config';
 import { createSession } from '../core/session';
 import type { OreId } from '../core/types';
 import { cash } from '../content/scale';
-import { contractAt, SEASON } from '../content/tasks';
+import { contractAt } from '../content/tasks';
 import { TOOLS } from '../content/tools';
 import { newCamp, replayCamp, watchCamp, type Back } from '../meta/camp';
 import { seasonDone } from '../meta/journal';
@@ -18,7 +18,6 @@ import { measured } from './summary';
 /* под пальцем порода называет себя сама, а карточка открывается, если подержать */
 const touch = () => matchMedia('(pointer: coarse)').matches;
 export const KNOWS = 2,
-  WALK = 'Нажми дважды на долину: всё лишнее исчезнет, и можно просто погулять',
   HOLD = 'Подержи палец на графике: покажу все ответы в этом месте',
   look = () =>
     touch()
@@ -134,13 +133,19 @@ export const createScreen = (g: Game) => {
     if (!back) g.session = site(seed, journal.streak);
     const s = g.session,
       budget = s.cfg.money.budget;
-    g.camp = g.keep
-      ? watchCamp(
-          s,
-          back ? saved! : newCamp({ seed, ore: s.mineral, stage: g.task, streak: journal.streak }),
-        )
-      : null;
-    if (!back)
+    g.camp =
+      g.keep && g.active
+        ? watchCamp(
+            s,
+            back
+              ? saved!
+              : {
+                  ...newCamp({ seed, ore: s.mineral, stage: g.task, streak: journal.streak }),
+                  begun: true,
+                },
+          )
+        : null;
+    if (!back && g.active)
       g.track('contract', { stage: g.task, ore: s.mineral, budget, streak: journal.streak });
     g.tool = null;
     g.over = false;
@@ -150,13 +155,11 @@ export const createScreen = (g: Game) => {
     g.aimed = { x: s.readings.at(-1)?.x ?? s.W / 2, depth: 260 };
     g.hover = null;
     g.message = '';
-    g.brief.task({
-      ore: s.mineral,
-      name: g.contract(),
-      budget: cash(budget),
-      novice: !seasoned(journal),
-      taken: !!back && saved!.begun,
-    });
+    g.brief.close();
+    g.board.close();
+    g.hello.show(false);
+    g.hud.walk.show(false);
+    if (g.active) g.brief.badge(g.terms(g.task));
     g.hud.look.show(null);
     g.inspect.forget();
     g.boring.begin();
@@ -164,7 +167,7 @@ export const createScreen = (g: Game) => {
     show.begin(s);
     if (back) {
       show.restore();
-      if (saved!.begun) g.message = skin().word.back;
+      g.message = skin().word.back;
       if (back.bore) g.boring.resume(back.bore, back.aims, back.event);
     } else if (STILL || query.has('seed')) g.greet();
     g.draw();
@@ -172,16 +175,10 @@ export const createScreen = (g: Game) => {
     stage.home();
     stage.render();
   };
-  /* самый первый контракт начинается с дела, а не с чтения: какой прибор взять, сказано и в справочнике */
+  /* контракт начинается с дела, а не с чтения: одна фраза, и только про первый шаг */
   g.greet = () => {
     const first = g.first();
-    g.message = first
-      ? `Начни с прибора «${skin().name[first] ?? TOOLS[first].n}»`
-      : g.task === 1 && !g.session.readings.length && !g.strolled
-        ? WALK
-        : g.inspect.count() >= KNOWS
-          ? ''
-          : look();
+    g.message = first ? `Начни с прибора «${skin().name[first] ?? TOOLS[first].n}»` : look();
   };
   g.welcome = () => {
     g.stroll(true);
@@ -190,15 +187,12 @@ export const createScreen = (g: Game) => {
     /* край луга уходит в тень под кнопками */
     show.stroll(true, Math.min(74, innerHeight * 0.12));
   };
-  g.embark = () => {
-    g.camp?.begin();
-    g.stroll(false);
-    g.brief.show();
-  };
+  /* новичку: самый дешёвый прибор, который слышит хоть один признак этой руды. Опытный выбирает сам */
   g.first = () =>
-    g.task === 0 && !journal.wins ? skin().brief[g.session.mineral].tells[0][1] : null;
-  g.contract = () => {
-    const w = skin().word;
-    return g.task < SEASON.length ? `${w.contract} ${g.task + 1} из ${SEASON.length}` : w.free;
-  };
+    seasoned(journal)
+      ? null
+      : skin()
+          .brief[g.session.mineral].tells.map(([, id]) => id)
+          .reduce((a, b) => (g.session.price(b) < g.session.price(a) ? b : a));
+  g.contract = () => g.terms(g.task).name;
 };

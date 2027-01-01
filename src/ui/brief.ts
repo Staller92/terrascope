@@ -1,7 +1,7 @@
-/* контракт. В шапке одна кнопка: пока контракт не принят, на ней «Контракты», потом то, что ищем.
-   Нажал, снизу встаёт карточка: образец, цель, бюджет и «Принять контракт». Сама карточка не открывается никогда.
-   Где это бывает, чем выдаёт себя и с чем путают, лежит в полевом справочнике: это учебник, о самом участке в нём ни слова */
-import type { OreId } from '../core/types';
+/* условия контракта: образец, цель, бюджет, полевой справочник и одна главная кнопка. Открываются только нажатием:
+   со строки доски или с кнопки в шапке, на которой стоит контракт в работе.
+   Где руда бывает, чем выдаёт себя и с чем её путают, лежит в справочнике: это учебник, о самом участке в нём ни слова */
+import type { OreId, ToolId } from '../core/types';
 import { ORES } from '../content/ores';
 import { TOOLS } from '../content/tools';
 import { skin } from '../skins/skin';
@@ -19,41 +19,42 @@ const shot = (path: string, alt: string) => {
   return i;
 };
 export interface Terms {
+  task: number;
   ore: OreId;
-  /* «Контракт 2 из 6» */
+  /* «Начальный контракт» */
   name: string;
   budget: string;
   /* новичку в справочнике названы приборы для каждого признака */
   novice: boolean;
-  /* уже принят: игрок вернулся или продолжает */
-  taken: boolean;
+  status: 'open' | 'active' | 'done';
+  /* в работе другой контракт, и на нём уже есть что терять: что именно. Пусто: менять можно сразу */
+  risk: string;
 }
-export const createBrief = (root: HTMLElement, head: HTMLElement, onTake: () => void) => {
+export const createBrief = (
+  root: HTMLElement,
+  head: HTMLElement,
+  on: {
+    /* нажали кнопку в шапке */
+    head: () => void;
+    take: (task: number) => void;
+    /* вернуться к доске */
+    board: () => void;
+  },
+) => {
   const card = el('div', 'card brief'),
     w = skin().word;
   card.hidden = true;
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', w.contract);
   root.append(card);
-  let t: Terms;
   const close = () => (card.hidden = true);
-  const badge = () => {
-    const words = el('div');
-    head.classList.toggle('fresh', !t.taken);
-    head.style.setProperty('--tone', skin().spark[t.ore]);
-    if (t.taken) {
-      words.append(el('b', '', `Найди ${ORES[t.ore].what}`), el('p', '', t.name));
-      head.replaceChildren(shot(`sample/${t.ore}`, ''), words);
-    } else {
-      const icon = el('i');
-      icon.innerHTML = skin().icon.list;
-      words.append(el('b', '', w.contracts));
-      head.replaceChildren(icon, words);
-    }
-    head.setAttribute('aria-label', t.taken ? `${t.name}: открыть` : w.contracts);
+  const button = (cls: string, text: string, run: () => void) => {
+    const b = el('button', cls, text);
+    b.onclick = run;
+    return b;
   };
   /* признак и чем его проверить. Опытному геологу приборы больше не подсказываем */
-  const signs = () => {
+  const signs = (t: Terms) => {
     const box = el('ul', 'tells');
     for (const [text, by] of skin().brief[t.ore].tells) {
       const row = el('li'),
@@ -61,16 +62,16 @@ export const createBrief = (root: HTMLElement, head: HTMLElement, onTake: () => 
         icon = el('i');
       icon.innerHTML = skin().icon[by] ?? '';
       how.style.setProperty('--tone', skin().tone[by]);
-      how.append(icon, el('b', '', skin().name[by] ?? TOOLS[by].n));
+      how.append(icon, el('b', '', skin().name[by] ?? TOOLS[by as ToolId].n));
       row.append(el('span', '', text), ...(t.novice ? [how] : []));
       box.append(row);
     }
     return box;
   };
-  const guide = () => {
+  const guide = (t: Terms) => {
     const b = skin().brief[t.ore],
       o = ORES[t.ore],
-      box = el('details', 'guide'),
+      box = el('details', 'guide') as HTMLDetailsElement,
       title = el('summary'),
       icon = el('i'),
       list = el('dl'),
@@ -86,56 +87,77 @@ export const createBrief = (root: HTMLElement, head: HTMLElement, onTake: () => 
     title.append(icon, el('b', '', w.guide));
     list.append(
       row('Где такое бывает', b.where),
-      row(t.novice ? 'Признаки и чем их проверить' : 'Признаки', signs()),
+      row(t.novice ? 'Признаки и чем их проверить' : 'Признаки', signs(t)),
       row('Увидишь глазами', b.near, shot(`sign/${o.sign}`, '')),
       row('С чем путают', b.fools),
       row('Кстати', b.fact),
     );
     box.append(title, list);
+    /* в работе за справочником и приходят. Новый контракт встречает коротко */
+    box.open = t.status === 'active';
     return box;
   };
-  const accept = () => {
-    if (t.taken) return;
-    t.taken = true;
-    badge();
-  };
-  const open = () => {
-    const o = ORES[t.ore],
-      top = el('div', 'top'),
-      words = el('div'),
-      go = el('button', 'go', t.taken ? w.work : w.take),
-      shut = el('button', 'x', '×');
-    shut.setAttribute('aria-label', 'Закрыть');
-    shut.onclick = close;
-    go.onclick = () => {
-      close();
-      if (t.taken) return;
-      accept();
-      onTake();
-    };
+  const top = (t: Terms) => {
+    const e = el('div', 'top'),
+      words = el('div');
     words.append(
       el('small', '', t.name),
-      el('h1', '', `Найди ${o.what}`),
+      el('h1', '', `Найди ${ORES[t.ore].what}`),
       el('em', '', `${w.budget}: ${t.budget}`),
     );
-    top.append(shot(`sample/${t.ore}`, o.n), words);
-    card.style.setProperty('--tone', skin().spark[t.ore]);
+    e.append(shot(`sample/${t.ore}`, ORES[t.ore].n), words);
+    return e;
+  };
+  const shut = () => {
+    const x = button('x', '×', close);
+    x.setAttribute('aria-label', 'Закрыть');
+    return x;
+  };
+  const list = (text = w.all) =>
+    button('link', text, () => {
+      close();
+      on.board();
+    });
+  const take = (t: Terms) => {
+    close();
+    on.take(t.task);
+  };
+  /* прогресс не пропадает молча: главная кнопка оставляет всё как есть */
+  const warn = (t: Terms) => {
     const body = el('div', 'body');
-    body.append(el('p', 'goal', w.goal), guide());
-    card.replaceChildren(top, body, go, shut);
+    body.append(el('p', 'goal', t.risk));
+    const stay = button('go', w.stay, close);
+    card.replaceChildren(
+      top(t),
+      body,
+      stay,
+      button('link risky', w.swap, () => take(t)),
+      shut(),
+    );
+    stay.focus({ preventScroll: true });
+  };
+  const open = (t: Terms) => {
+    const body = el('div', 'body'),
+      go =
+        t.status === 'active'
+          ? button('go', w.work, close)
+          : button('go', w.take, () => (t.risk ? warn(t) : take(t)));
+    card.style.setProperty('--tone', skin().spark[t.ore]);
+    body.append(el('p', 'goal', t.status === 'done' ? w.doneText : w.goal), guide(t));
+    card.replaceChildren(top(t), body, ...(t.status === 'done' ? [] : [go]), list(), shut());
     card.hidden = false;
     go.focus({ preventScroll: true });
   };
-  head.onclick = () => (card.hidden ? open() : close());
+  head.onclick = on.head;
   return {
-    /* новый участок: в шапке новая кнопка, карточка ждёт, пока её откроют */
-    task(next: Terms) {
-      t = next;
-      badge();
-      close();
+    /* шапка: что сейчас в работе */
+    badge(t: Terms) {
+      const words = el('div');
+      words.append(el('b', '', `Найди ${ORES[t.ore].what}`), el('p', '', t.name));
+      head.style.setProperty('--tone', skin().spark[t.ore]);
+      head.replaceChildren(shot(`sample/${t.ore}`, ''), words);
+      head.setAttribute('aria-label', `${w.contract}: ${ORES[t.ore].what}. Условия и справочник`);
     },
-    /* взялся за прибор, не читая: контракт принят делом */
-    accept,
     show: open,
     close,
     get open() {

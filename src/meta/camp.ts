@@ -20,7 +20,7 @@ export interface Camp {
   rules: number;
   seed: number;
   ore: OreId;
-  /* какой это контракт и какой была серия: по ним собирается тот же участок */
+  /* какой контракт в работе и какой была серия: по ним собирается тот же участок */
   stage: number;
   streak: number;
   /* игрок принял контракт или уже начал работать */
@@ -60,7 +60,10 @@ const store = (c: Camp | null) => {
   }
 };
 export const newCamp = (c: Pick<Camp, 'seed' | 'ore' | 'stage' | 'streak'>): Camp => ({
-  ...c,
+  seed: c.seed,
+  ore: c.ore,
+  stage: c.stage,
+  streak: c.streak,
   rules: RULES,
   begun: false,
   deeds: [],
@@ -72,8 +75,17 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
   const { measure, spud } = s,
     keep = () => {
       c.money = s.money;
-      /* контракт закрыт: продолжать нечего */
-      save(s.state === 'play' ? c : null);
+      if (s.state === 'play') return save(c);
+      /* выполнен: продолжать нечего. Сорван: контракт остаётся за игроком, участок будет новый */
+      save(
+        s.state === 'won'
+          ? null
+          : {
+              ...newCamp({ ...c, seed: Math.floor(Math.random() * 1e6), streak: 0 }),
+              begun: true,
+              money: s.cfg.money.budget,
+            },
+      );
     },
     add = (d: Deed) => {
       c.deeds.push(d);
@@ -129,10 +141,6 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
       const last = c.deeds[c.deeds.length - 1];
       if (s.state !== 'play' || !s.bore || last?.[0] !== 'go') return;
       last[1] = s.bore.s;
-      keep();
-    },
-    begin() {
-      c.begun = true;
       keep();
     },
   };
