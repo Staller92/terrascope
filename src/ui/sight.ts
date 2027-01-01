@@ -67,6 +67,9 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
     move(e, p);
     e.style.height = `${Math.max(0, floor - p.y)}px`;
   };
+  /* где сейчас стоит подпись прицела и докуда справа доходят имена слоёв */
+  let box: (Dot & { w: number; h: number }) | null = null;
+  const NAME = 130;
   return {
     parts: [scale, ghost, line, spot, note],
     draw(v: SightView) {
@@ -98,19 +101,23 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
         }
         const w = note.offsetWidth,
           h = note.offsetHeight,
+          put = (p: Dot) => {
+            move(note, p);
+            box = { ...p, w, h };
+          },
           low = v.limit - h - 8,
           fit = (x: number) => Math.max(8, Math.min(innerWidth - w - 8, x));
         /* между шапкой и фразой места не осталось: где стоит прицел, видно по вертикали на графике */
         note.classList.toggle('squeezed', low < 48);
         /* на телефоне прямо подпись встаёт под прицелом, по середине: сбоку для неё нет места */
         if (innerWidth < 480)
-          move(note, {
+          put({
             x: fit(by.x - w / 2),
             y: by.y + 28 > low ? Math.max(48, Math.min(low, by.y - h - 28)) : by.y + 28,
           });
         else {
           const right = by.x + 30 + w < innerWidth - 8;
-          move(note, {
+          put({
             x: fit(right ? by.x + 30 : by.x - 30 - w),
             /* посередине шапка пуста: там подпись может подняться до самого верха */
             y: Math.max(
@@ -123,11 +130,16 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
         }
       }
       /* на узком экране фраза внизу занимает всю ширину: имя слоя под неё не залезает */
-      const end = innerWidth < 760 ? v.limit - 12 : v.floor - 14;
+      const end = innerWidth < 760 ? v.limit - 12 : v.floor - 14,
+        /* имя слоя не прячется под прицелом и его подписью: у левого края уступает им место */
+        under = (y: number) =>
+          (!!at && at.x < NAME && Math.abs(at.y - y) < 32) ||
+          (!!box && !note.hidden && box.x < NAME && y > box.y - 12 && y < box.y + box.h + 12);
+      if (note.hidden) box = null;
       names.forEach((e, i) => {
         const l = v.layers[i],
           y = l?.y ?? -1;
-        e.hidden = !l || y > end || y < 120;
+        e.hidden = !l || y > end || y < 120 || under(y);
         if (e.hidden) return;
         if (e.textContent !== l.name) e.textContent = l.name;
         e.style.transform = `translateY(${y}px)`;

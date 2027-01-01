@@ -62,6 +62,7 @@ export const createInspect = (d: {
   /* куда положить увеличенный кусочек стены */
   glass: HTMLCanvasElement;
 }) => {
+  let looks = 0;
   const seen = new Set<string>(),
     close = <T extends { x: number }>(all: T[], x: number) =>
       all.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
@@ -162,10 +163,13 @@ export const createInspect = (d: {
       const f = find(x, depth);
       if (!f) return null;
       if (f.key) seen.add(f.key);
+      looks++;
       d.stage.loupe(f.x, f.y, f.wide, d.glass);
       return f.card;
     },
     forget: () => seen.clear(),
+    /* сколько раз игрок что-то рассмотрел с начала игры */
+    count: () => looks,
     /* что ещё не рассматривали: там иногда вспыхивает искра */
     spots(): Spot[] {
       const s = d.session(),

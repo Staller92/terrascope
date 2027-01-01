@@ -113,7 +113,7 @@ const start = () => {
   /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
   aimed = { x: session.W / 2, depth: 260 };
   hover = null;
-  message = LOOK;
+  message = inspect.count() >= KNOWS ? '' : LOOK;
   brief.task(session.mineral, !STILL || query.has('brief'), !seasoned(journal));
   hud.look.show(null);
   inspect.forget();
@@ -126,7 +126,8 @@ const start = () => {
   stage.render();
 };
 
-const LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
+const KNOWS = 2,
+  LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
   PICK = 'Выбери прибор внизу. Прицел покажет, где он будет мерить';
 const within = (x: number, depth: number | null): Cursor => ({
   x: Math.min(session.W, Math.max(0, x)),
@@ -296,7 +297,11 @@ stage.onFrame((dt) => {
   if (aimed && !boring.live && !show.working()) {
     const edge = Math.min(span / 2, 36 * (span / innerWidth)),
       to = Math.min(x + span / 2 - edge, Math.max(x - span / 2 + edge, aimed.x));
-    if (Math.abs(to - aimed.x) > 1) point(to, aimed.depth);
+    if (Math.abs(to - aimed.x) > 1) {
+      point(to, aimed.depth);
+      /* карточка рассказывала про место, с которого прицел уже уехал */
+      if (hud.look.open) hud.look.show(null);
+    }
   }
   plan.draw(boring.view());
   hud.tick(dt, boring.live ? boring.status() : null);
@@ -320,7 +325,8 @@ const press = (x: number, depth: number | null, wall: boolean) => {
   if (!tool) {
     /* осмотр: земля показывает карточку, график просто читают */
     const seen = wall && depth !== null ? inspect.look(x, depth) : null;
-    if (seen) message = '';
+    /* кто уже рассмотрел пару вещей, тому подсказка про осмотр не нужна: пусть видит землю */
+    if (seen || inspect.count() >= KNOWS) message = '';
     else if (wall) message = LOOK;
     hud.look.show(seen, stage.toScreen(x, session.ground(within(x, 0).x) + (depth ?? 0)));
   }
