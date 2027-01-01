@@ -1,0 +1,108 @@
+/* ═══ ИГРА: ЭКРАН ═══ что написано на экране сейчас, как он перерисовывается и как начинается новый участок */
+import { cloneConfig } from '../core/config';
+import { createSession } from '../core/session';
+import type { OreId } from '../core/types';
+import { cash } from '../content/scale';
+import { contractAt, SEASON } from '../content/tasks';
+import { seasonDone } from '../meta/journal';
+import { listenTo } from '../signal/signal';
+import { skin } from '../skins/skin';
+import { STILL } from '../view/stage';
+import { seasoned } from './advice';
+import type { Game } from './game';
+import { hudState, KIT, panelOf } from './state';
+
+export const SOLO = 'Подержи подпись прибора, и на графиках останется он один',
+  KNOWS = 2,
+  LOOK = 'Нажми на породу, след или кость и рассмотри их. Это бесплатно',
+  PICK = 'Выбери прибор внизу. Прицел покажет, где он будет мерить';
+
+export const createScreen = (g: Game) => {
+  const { stage, show, host, journal, query, root } = g;
+  g.state = () =>
+    hudState({
+      session: g.session,
+      tool: g.tool,
+      message: g.message,
+      size: g.size,
+      buttons: g.buttons,
+      live: g.boring.live,
+      /* на спуске цифры у графиков говорят про место под долотом */
+      cursor: g.boring.bore ? { x: g.boring.bore.tip.x, depth: null } : (g.hover ?? g.aimed),
+      hidden: show.hidden,
+      part: show.part,
+      rig: g.boring.phase === 'off' ? null : g.boring.groups(),
+      /* выполнен: следующий контракт, после сезона свободная разведка. Сорван: тот же контракт на новом участке */
+      next:
+        g.session.state !== 'won'
+          ? skin().word.next
+          : seasonDone(journal)
+            ? skin().word.free
+            : skin().word.onward,
+    });
+  g.lanes = () => panelOf(g.session, g.boring.live, g.size, g.buttons).lanes;
+  g.draw = () => {
+    if (g.session.state !== 'play' && !g.over) {
+      g.over = true;
+      g.aimed = g.hover = null;
+    }
+    g.hud.draw(g.state());
+    stage.render();
+    /* контракт начат: окно не закроется от случайного жеста без вопроса */
+    host.busy(g.session.state === 'play' && g.session.readings.length + g.session.holes.length > 0);
+  };
+  g.fit = () => {
+    const foot = g.hud.footer.getBoundingClientRect().height,
+      tools = foot - g.hud.graph.parentElement!.getBoundingClientRect().height;
+    if (tools > 20 && Math.abs(tools - (g.buttons ?? 0)) > 1) {
+      g.buttons = tools;
+      if (g.session?.readings.length) g.draw();
+    }
+    root.style.setProperty('--foot', `${foot}px`);
+    root.classList.toggle('tight', innerHeight - foot < 300);
+    stage.resize(g.session.W, g.session.D, foot);
+  };
+  g.start = () => {
+    const t = contractAt(g.task, journal.streak),
+      cfg = cloneConfig();
+    Object.assign(cfg.map, t.c);
+    cfg.money.budget = t.budget;
+    /* участок каждый раз новый: его зерно случайное, а недра знает только сессия.
+       Экран получает не место руды, а измеренный сигнал */
+    g.session = listenTo(
+      createSession({
+        seed: +(query.get('seed') ?? Math.floor(Math.random() * 1e6)),
+        mineral: (query.get('ore') as OreId) ?? t.m,
+        cfg,
+        tools: KIT,
+      }),
+    );
+    g.tool = null;
+    g.over = false;
+    g.size = g.was ?? g.size;
+    g.was = null;
+    /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
+    g.aimed = { x: g.session.W / 2, depth: 260 };
+    g.hover = null;
+    g.message = g.inspect.count() >= KNOWS ? '' : LOOK;
+    g.brief.task(
+      g.session.mineral,
+      !STILL || query.has('brief'),
+      !seasoned(journal),
+      `${g.contract()} · бюджет ${cash(t.budget)}`,
+    );
+    g.hud.look.show(null);
+    g.inspect.forget();
+    g.boring.begin();
+    g.cards.verdict(null);
+    show.begin(g.session);
+    g.draw();
+    g.fit();
+    stage.home();
+    stage.render();
+  };
+  g.contract = () => {
+    const w = skin().word;
+    return g.task < SEASON.length ? `${w.contract} ${g.task + 1} из ${SEASON.length}` : w.free;
+  };
+};

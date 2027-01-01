@@ -16,6 +16,13 @@ export const wake = () => {
   }
   if (ac.state === 'suspended') void ac.resume();
 };
+/* окно свернули или телефон заблокировали: кадры встают, и звук буровой не должен гудеть в кармане */
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) void ac.suspend();
+    else void ac.resume();
+  });
 export const audio = () => (ac && out ? { ac, out } : null);
 export const isMute = () => mute;
 export const setMute = (v: boolean) => {

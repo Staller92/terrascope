@@ -39,7 +39,9 @@ const browser = await chromium.launch({
 let bad = 0;
 for (const [size, [width, height]] of Object.entries(SIZES))
   for (const scene of SCENES) {
-    const page = await browser.newPage({ viewport: { width, height } });
+    /* у каждого снимка свой чистый журнал: иначе звание и счёт в карточке итога зависят от прежних сцен */
+    const ctx = await browser.newContext({ viewport: { width, height } }),
+      page = await ctx.newPage();
     page.on('pageerror', (e) => {
       bad++;
       console.log('✗ ошибка на странице:', e.message);
@@ -78,14 +80,29 @@ for (const [size, [width, height]] of Object.entries(SIZES))
             document.querySelector('#tools button.main:not(:disabled)')?.click();
         }
       });
-      await page.getByRole('button', { name: /Новый участок|Следующий контракт|Свободная разведка/ }).waitFor({ timeout: 60000 });
+      await page
+        .getByRole('button', { name: /Новый участок|Следующий контракт|Свободная разведка/ })
+        .waitFor({ timeout: 60000 });
     }
     await page.waitForTimeout(300);
+    /* карточки всплывают плавно: снимаем, когда всё встало, иначе снимок зависит от доли секунды */
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+    );
+    if (scene.drill) {
+      await page.locator('.verdict:not([hidden])').waitFor({ timeout: 20000 });
+      await page.waitForTimeout(700);
+    }
     const name = `${scene.id}-${size}.png`,
       now = `shots/current/${name}`,
       ref = `shots/approved/${name}`;
     await page.screenshot({ path: now });
-    await page.close();
+    await ctx.close();
     if (approve) {
       copyFileSync(now, ref);
       console.log('образец обновлён:', name);
