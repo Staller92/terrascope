@@ -42,6 +42,9 @@ export interface Skin {
   rock: Record<string, RockCard>;
   /* в каком слое бывает руда и что сказать про остальные слои */
   home: Record<OreId, Home>;
+  /* сводка места: кто умеет отвечать так, как ответил прибор, и как этих кандидатов назвать */
+  who: Record<string, string[]>;
+  body: Record<string, string>;
   /* приметы недр: родник, просадка, валуны. Чем грозят буру и чем проверить */
   mark: Record<string, { risk: string; check: string }>;
   /* остальные слова на экране */

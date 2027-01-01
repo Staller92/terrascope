@@ -20,6 +20,8 @@ export interface SightView {
   ghost: Dot | null;
   /* что можно заказать прямо здесь. Пусто: прибор не выбран */
   order: { text: string; price: string; off: boolean } | null;
+  /* это место мерили уже два прибора: подпись зовёт в сводку */
+  brief: string;
   floor: number;
   /* ниже этого подпись с кнопкой не опускается */
   limit: number;
@@ -32,7 +34,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   e.textContent = text;
   return e;
 };
-export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () => void) => {
+export const createSight = (
+  root: HTMLElement,
+  dock: HTMLElement,
+  onOrder: () => void,
+  onBrief: () => void,
+) => {
   const line = el('div', 'cursor'),
     ghost = el('div', 'ghost'),
     spot = el('div', 'spot'),
@@ -40,11 +47,13 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
     where = el('div', 'where'),
     deep = el('b'),
     place = el('small'),
+    more = el('i'),
     order = el('button', 'order'),
     what = el('b'),
     price = el('span'),
     scale = el('div', 'scale');
-  where.append(deep, place);
+  where.append(deep, place, more);
+  where.onclick = () => !more.hidden && onBrief();
   order.append(what, price);
   order.onclick = onOrder;
   note.append(where, order);
@@ -92,6 +101,9 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
         deep.textContent = v.deep;
         deep.hidden = !v.deep;
         place.textContent = v.place;
+        more.textContent = v.brief;
+        more.hidden = !v.brief;
+        where.classList.toggle('more', !!v.brief);
         order.hidden = !v.order;
         if (v.order) {
           what.textContent = v.order.text;

@@ -5,6 +5,8 @@ export interface Seen {
   text: string;
   /* третьим словом тон строки: own это про твою руду, off не про неё */
   rows: Row[];
+  /* карточка без лупы: сводке нечего увеличивать */
+  plain?: boolean;
 }
 export type Row = [string, string] | [string, string, 'own' | 'off'];
 const el = (tag: string, cls = '', text = '') => {
@@ -39,7 +41,8 @@ export const createLook = (root: HTMLElement) => {
           return r;
         }),
       );
-      card.classList.toggle('left', at.x > innerWidth / 2);
+      card.classList.toggle('plain', !!v.plain);
+      card.classList.toggle('left', at.x >= innerWidth / 2);
       card.classList.remove('up', 'over');
       const aside = innerHeight <= 500 && innerWidth >= 561;
       if (innerWidth > 660 && !aside) return;

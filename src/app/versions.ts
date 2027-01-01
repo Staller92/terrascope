@@ -1,8 +1,8 @@
 /* ═══ ВЕРСИИ ═══ что может значить купленный ответ. Смотрит только на показание и никогда на недра:
    называет всех, кто умеет так отвечать, и чем их различить. Кто из них на самом деле, решает игрок */
 import { layerOf } from '../core/tools';
-import type { Reading } from '../core/types';
-import { ORDINARY, profile, topElement } from '../ui/profile';
+import type { Reading, ToolId } from '../core/types';
+import { ORDINARY, pick, profile, topElement } from '../ui/profile';
 
 /* с какой силы ответ заметен */
 const LOUD = { cur: 0.3, ip: 0.17, soil: 0.45, rad: 0.4, snd: 0.32 },
@@ -52,4 +52,28 @@ export const versionOf = (o: Reading): Answer => {
         : (LOUD[o.id as 'cur' | 'ip' | 'soil'] ?? Infinity);
   if (Math.abs(v) < loud || ((o.id === 'ip' || o.id === 'soil') && v < 0)) return quiet;
   return { key: o.id + (v > 0 ? '+' : '-'), x: p[0] };
+};
+
+/* что прибор говорит именно в этом месте: ключ ответа, как у versionOf, или null, если тут не мерили.
+   Смотрит только на купленные показания */
+export const answerAt = (readings: Reading[], id: ToolId, x: number): string | null => {
+  if (id === 'snd') {
+    const here = readings.filter((o) => o.id === id && Math.abs(o.x - x) <= o.half);
+    return !here.length ? null : here.some((o) => loudAt(o, x)) ? 'snd+' : 'snd0';
+  }
+  const q = pick(readings, id, x);
+  if (!q) return null;
+  if (id === 'rad') {
+    const top = topElement(q);
+    if (q[top + 1] < LOUD.rad) return 'rad0';
+    return top === 0 && q[2] > 0.5 * q[1] ? 'radTh' : ELEMENT[top];
+  }
+  const v = q[1],
+    loud =
+      id === 'mag' || id === 'grav'
+        ? ORDINARY[id] * 1.6
+        : (LOUD[id as 'cur' | 'ip' | 'soil'] ?? Infinity);
+  return Math.abs(v) < loud || ((id === 'ip' || id === 'soil') && v < 0)
+    ? `${id}0`
+    : id + (v > 0 ? '+' : '-');
 };

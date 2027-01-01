@@ -237,3 +237,34 @@ export const PROBE: Record<OreId, string> = {
 };
 /* концы цветной шкалы ERT */
 export const SCALE = { cur: ['ток', 'нет тока'] };
+
+/* ═══ СВОДКА МЕСТА ═══ кто умеет отвечать так, как ответил прибор. Те же кандидаты, что во фразе ответа, только списком:
+   по ним сводка сопоставляет несколько приборов. Ключ тот же, что у VERSION. ORE: руда из задания */
+export const WHO: Record<string, string[]> = {
+  'mag+': ['iron', 'hard', 'diamond'],
+  'mag-': ['gold', 'rock'],
+  'grav+': ['iron', 'copper', 'hard'],
+  'grav-': ['water', 'void', 'graphite', 'diamond'],
+  'cur+': ['water', 'graphite', 'copper', 'gold'],
+  'cur-': ['oil', 'hard', 'void'],
+  'ip+': ['copper', 'gold', 'graphite'],
+  'snd+': ['hard', 'void', 'oil', 'iron', 'rock'],
+  'soil+': ['ORE', 'rock'],
+  radU: ['uranium', 'thor'],
+  radTh: ['thor', 'rock'],
+  radK: ['gold', 'rock'],
+};
+export const BODY: Record<string, string> = {
+  iron: 'железо',
+  copper: 'медь',
+  gold: 'жила с золотом',
+  oil: 'нефть',
+  diamond: 'алмазная трубка',
+  uranium: 'урановая руда',
+  hard: 'базальт',
+  water: 'вода',
+  void: 'пустота',
+  graphite: 'графит',
+  thor: 'гранит с торием',
+  rock: 'обычная порода',
+};

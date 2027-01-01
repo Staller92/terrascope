@@ -269,6 +269,13 @@
   margin: 0;
   text-align: right;
 }
+/* сводка места: лупы нет, слова занимают всю ширину */
+.look.plain canvas {
+  display: none;
+}
+.look.plain .words {
+  grid-column: 1 / -1;
+}
 /* строка про руду из задания: своя светится, чужая гаснет */
 .look dl > .own dd {
   color: var(--main);
@@ -536,5 +543,25 @@
   .look dl > div {
     padding: 1px 0;
     font-size: 12.5px;
+  }
+}
+
+/* сводка на широком экране: наблюдения в два столбца, карточка шире и ниже */
+@media (min-width: 661px) {
+  .look.plain,
+  .tight .look.plain {
+    width: 530px;
+    grid-template-columns: 1fr;
+  }
+  .look.plain dl,
+  .tight .look.plain dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    grid-column: 1 / -1;
+    margin: 8px 0 0;
+  }
+  .tight .look.plain dl > div:first-child {
+    border-top: 1px solid #ffffff14;
   }
 }

@@ -82,9 +82,13 @@ export const createHud = (
     chest: () => void;
     /* измерить там, где стоит прицел */
     order: () => void;
+    /* открыть сводку места под прицелом */
+    brief: () => void;
     /* высота панели: стрелкой на шаг или ручкой, на сколько точек подняли */
     size: (d: 1 | -1) => void;
     pull: (up: number, first: boolean) => void;
+    fold: () => void;
+    solo: (id: ToolId) => void;
   },
 ) => {
   const head = el('header'),
@@ -100,11 +104,11 @@ export const createHud = (
     panel = el('div', 'panel'),
     labels = el('div', 'labels'),
     legend = el('div', 'legend'),
-    handle = createHandle({ step: on.size, drag: on.pull }),
+    handle = createHandle({ step: on.size, drag: on.pull, fold: on.fold }),
     glints = createGlints(),
     graph = el('canvas'),
     tools = el('div'),
-    sight = createSight(root, say, on.order);
+    sight = createSight(root, say, on.order, on.brief);
   tools.id = 'tools';
   graph.id = 'graph';
   graph.setAttribute('aria-label', 'Показания приборов');
@@ -206,7 +210,23 @@ export const createHud = (
         if (!home) continue;
         button.style.setProperty('--tone', skin().tone[l.id]);
         button.append(...(inside ? swatch(l.id) : [icon(l.id)]), el('span', '', l.name), value);
-        button.onclick = () => on.layer(l.id);
+        /* нажал: скрыл или вернул. Подержал: оставил один */
+        let held = false,
+          timer = 0;
+        button.onpointerdown = () => {
+          held = false;
+          timer = window.setTimeout(() => {
+            held = true;
+            on.solo(l.id);
+          }, 450);
+        };
+        button.onpointerup =
+          button.onpointerleave =
+          button.onpointercancel =
+            () => clearTimeout(timer);
+        button.oncontextmenu = (e) => e.preventDefault();
+        button.title = 'Нажми: скрыть или вернуть. Подержи: оставить один';
+        button.onclick = () => !held && on.layer(l.id);
         chips.set(l.id, { button, value });
         home.append(button);
       }

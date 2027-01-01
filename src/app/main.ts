@@ -23,6 +23,7 @@ import { answerOf, lessonOf, seasoned } from './advice';
 import { createBoring, rockName } from './boring';
 import { listen } from './input';
 import { createInspect } from './inspect';
+import { summaryOf } from './summary';
 import { listenKeys } from './keys';
 import { createOverlay } from './overlay';
 import { hudState, KIT, panelOf, type Choice, type Cursor } from './state';
@@ -49,7 +50,8 @@ let tool: Choice = null;
 let message: Say = '';
 /* высоту панели выбирает игрок, она живёт до конца игры */
 let size: Size = 'mid',
-  was: Size | null = null; /* какой она была до развязки */
+  was: Size | null = null /* какой она была до развязки */,
+  folded: Size | null = null; /* и какой была до того, как её свернули одним касанием */
 /* прицел стоит там, куда нажали. Мышь оставляет только след: по нему сравнивают места */
 let aimed: Cursor | null = null,
   hover: Cursor | null = null;
@@ -224,7 +226,31 @@ const hud = createHud(root, {
     cards.museum();
   },
   order: buy,
+  /* сводка места: что здесь видел и что сказал каждый прибор */
+  brief() {
+    if (!aimed || boring.live) return;
+    const done = session.readings.filter((o) => show.part(o) >= 1);
+    message = '';
+    hud.look.show(
+      summaryOf(session, done, aimed.x, inspect.noticed(aimed.x)),
+      stage.toScreen(aimed.x, session.ground(aimed.x) + (aimed.depth ?? 0)),
+    );
+    draw();
+  },
   size: (d) => resize(SIZES[SIZES.indexOf(size) + d] ?? size),
+  /* одно касание ручки убирает графики и возвращает их на прежнюю высоту */
+  fold() {
+    if (size === 'low') return resize(folded ?? 'mid');
+    folded = size;
+    resize('low');
+  },
+  /* подержал подпись прибора: на графиках остался он один. Ещё раз: вернулись все */
+  solo(id) {
+    const all = KIT.filter((k) => session.readings.some((o) => o.id === k)),
+      alone = all.every((k) => show.hidden.has(k) === (k !== id));
+    for (const k of all) if (show.hidden.has(k) !== (!alone && k !== id)) show.toggle(k);
+    draw();
+  },
   /* панель тянут пальцем: она встаёт на ближайшую из трёх высот */
   pull(up, first) {
     const tall = (q: Size) => panelOf(session, boring.live, q, buttons).height;
@@ -243,7 +269,13 @@ const journal = readJournal(),
   brief = createBrief(root, hud.task),
   cards = createCards(root, hud.chest, journal),
   core = createCore(hud.core, rockName),
-  inspect = createInspect({ stage, show, session: () => session, glass: hud.look.glass });
+  inspect = createInspect({
+    stage,
+    show,
+    session: () => session,
+    glass: hud.look.glass,
+    novice: () => !seasoned(journal),
+  });
 const boring = createBoring({
   stage,
   show,

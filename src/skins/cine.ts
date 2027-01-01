@@ -12,7 +12,7 @@ import { seismic } from '../view/survey/seismic';
 import { soil } from '../view/survey/soil';
 import type { Skin } from './skin';
 import { ROCK } from './wall';
-import { AWAY, BRIEF, HOME, LESSON, MARK, PROBE, SCALE, VERSION } from './words';
+import { AWAY, BODY, BRIEF, HOME, LESSON, MARK, PROBE, SCALE, VERSION, WHO } from './words';
 
 export const CINE: Skin = {
   art: {},
@@ -120,9 +120,20 @@ export const CINE: Skin = {
   scale: SCALE,
   rock: ROCK,
   home: HOME,
+  who: WHO,
+  body: BODY,
   mark: MARK,
   word: {
     away: AWAY,
+    sum: 'Сводка места',
+    sumAt: 'Участок',
+    sumMore: 'сводка',
+    sumNone: 'Здесь ещё ничего не мерили.',
+    sumQuiet: 'Приборы здесь молчат: пусто или слишком глубоко.',
+    sumOne: 'Так отвечают:',
+    sumBoth: 'Так вместе отвечают:',
+    sumLast: 'Ответы сошлись: объяснение осталось одно. Какое, реши сам.',
+    sumClash: 'Ответы не сходятся: под этим местом, похоже, не одно тело.',
     where: 'Где искать',
     what: 'Что искать',
     deep: 'На какой глубине',

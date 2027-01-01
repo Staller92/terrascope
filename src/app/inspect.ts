@@ -27,15 +27,15 @@ const halves = (t: string) => {
 type Find = { key: string; card: Seen; x: number; y: number; wide: number };
 const low = (t: string) => `${t[0].toLowerCase()}${t.slice(1)}`;
 /* чей это след, своей руды или чужой, и каким прибором его проверить. Всё это есть в задании: недра тут ни при чём */
-const whose = (k: string, mine: OreId): Row[] => {
+const whose = (k: string, mine: OreId, novice: boolean): Row[] => {
   const o = (Object.keys(ORES) as OreId[]).find((id) => ORES[id].sign === k);
   if (!o) return [];
   if (o !== mine) return [['Руда', `${ORES[o].what}, ты ищешь другое`, 'off']];
-  const [tell, by] = skin().brief[o].tells[0];
-  return [
-    ['Руда', `${ORES[o].what}, её ты и ищешь`, 'own'],
-    ['Чем проверить', `${skin().name[by] ?? TOOLS[by].n}: ${low(tell)}`],
-  ];
+  const [tell, by] = skin().brief[o].tells[0],
+    own: Row = ['Руда', `${ORES[o].what}, её ты и ищешь`, 'own'];
+  return novice
+    ? [own, ['Чем проверить', `${skin().name[by] ?? TOOLS[by].n}: ${low(tell)}`]]
+    : [own];
 };
 /* примета недр: чем то, что под ней, грозит буру, и не путают ли его с рудой из задания. Что там на самом деле, карточка не знает */
 const under = (k: string, mine: OreId): Row[] => {
@@ -61,6 +61,8 @@ export const createInspect = (d: {
   session: () => Session;
   /* куда положить увеличенный кусочек стены */
   glass: HTMLCanvasElement;
+  /* новичку карточка говорит, что это значит для задания. Опытный видит наблюдения и сопоставляет сам */
+  novice: () => boolean;
 }) => {
   let looks = 0;
   const seen = new Set<string>(),
@@ -88,7 +90,7 @@ export const createInspect = (d: {
           kind: FREE,
           name,
           text,
-          rows: [...whose(sign, s.mineral), ...under(sign, s.mineral)],
+          rows: [...whose(sign, s.mineral, d.novice()), ...under(sign, s.mineral)],
         },
         x: q.x,
         y: s.ground(q.x) - 14,
@@ -109,7 +111,7 @@ export const createInspect = (d: {
         );
       return {
         key: `trace${q.x}`,
-        card: { kind: FREE, name, text, rows: [inside, ...whose(c.trace, s.mineral)] },
+        card: { kind: FREE, name, text, rows: [inside, ...whose(c.trace, s.mineral, d.novice())] },
         x: q.x,
         y: seat((v) => column(v)!, q).y,
         wide: q.r * 2.7,
@@ -142,8 +144,9 @@ export const createInspect = (d: {
         kind: FREE,
         name: rock.n,
         text: `${w.is} ${w.look}`,
+        /* первые задания: где в таком слое бывает руда. Дальше только свойства породы, выводы за игроком */
         rows: [
-          homeIn(layer, s.mineral),
+          d.novice() ? homeIn(layer, s.mineral) : ['Магнитка', w.magnet],
           ['Бурить', EFFORT.find(([h]) => rock.h <= h)![1]],
           ['Бывает внутри', w.holds],
         ],
@@ -167,6 +170,19 @@ export const createInspect = (d: {
       return f.card;
     },
     forget: () => seen.clear(),
+    /* что игрок уже рассмотрел рядом с этим местом: приметы на земле и следы в слоях */
+    noticed(x: number, within = 160): string[] {
+      const s = d.session(),
+        near = <T extends { x: number }>(q: T) => Math.abs(q.x - x) <= within;
+      return [
+        ...onGround(s)
+          .filter((q) => near(q) && seen.has(`sign${q.x}`))
+          .map((q) => halves(skin().sign[q.k])[0]),
+        ...s.traces
+          .filter((q) => near(q) && seen.has(`trace${q.x}`))
+          .map((q) => halves(skin().stain[q.sign])[0]),
+      ];
+    },
     /* сколько раз игрок что-то рассмотрел с начала игры */
     count: () => looks,
     /* что ещё не рассматривали: там иногда вспыхивает искра */

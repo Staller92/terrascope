@@ -190,6 +190,23 @@ body {
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
+/* место мерили уже два прибора: подпись прицела открывает сводку */
+.where.more {
+  pointer-events: auto;
+  cursor: pointer;
+  padding-bottom: 5px;
+}
+.where i {
+  display: block;
+  margin-top: 1px;
+  color: var(--main);
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+.where i::after {
+  content: ' ›';
+}
 /* заказ съёмки: единственное, что тратит деньги на приборы */
 #hud .order {
   display: flex;

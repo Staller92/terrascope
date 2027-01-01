@@ -12,6 +12,7 @@ import type { Show } from '../view/show';
 import { STILL, type Stage } from '../view/stage';
 import type { createBoring } from './boring';
 import type { Choice, Cursor } from './state';
+import { measured } from './summary';
 
 export const createOverlay = (d: {
   stage: Stage;
@@ -37,7 +38,9 @@ export const createOverlay = (d: {
       const low = c![i + 2] ?? top + BASE;
       return { name: ROCKS[i + 1].n, y: stage.toScreen(0, (top + low) / 2).y };
     });
-  const on = (s: Session, c: Cursor | null) => c && stage.toScreen(c.x, s.ground(c.x));
+  const on = (s: Session, c: Cursor | null) => c && stage.toScreen(c.x, s.ground(c.x)),
+    /* съёмки, которые уже закончили работу */
+    done = (s: Session) => s.readings.filter((o) => show.part(o) >= 1);
 
   /* aim: где стоит прицел, hover: куда показывает мышь */
   return (s: Session, aim: Cursor | null, hover: Cursor | null) => {
@@ -94,6 +97,10 @@ export const createOverlay = (d: {
       tone: tool === 'drill' ? 'var(--main)' : tool ? skin().tone[tool] : '#fff',
       quiet: boring.phase === 'plan' && !!boring.path(),
       order: at && d.order(),
+      brief:
+        at && s.state === 'play' && tool !== 'drill' && measured(done(s), at.x) > 1
+          ? skin().word.sumMore
+          : '',
       depthY: (m) => stage.toScreen(0, s.ground(side(innerWidth)) + m).y,
       /* имена слоёв слева: по ним учатся читать разрез */
       layers: live || s.state !== 'play' ? [] : named(show.column(side(70))),

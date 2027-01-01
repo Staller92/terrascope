@@ -1,4 +1,5 @@
-/* ручка над графиками: тянешь её или жмёшь стрелки, и панель встаёт на одну из трёх высот */
+/* ручка над графиками: тянешь её или жмёшь стрелки, и панель встаёт на одну из трёх высот.
+   Касание самой полоски убирает графики разом и так же возвращает */
 import { skin } from '../skins/skin';
 
 const button = (icon: string, name: string, run: () => void) => {
@@ -13,6 +14,7 @@ export const createHandle = (on: {
   step: (d: 1 | -1) => void;
   /* насколько подняли ручку с того места, где взялись */
   drag: (up: number, first: boolean) => void;
+  fold: () => void;
 }) => {
   const root = document.createElement('div'),
     grip = document.createElement('i');
@@ -34,7 +36,11 @@ export const createHandle = (on: {
     on.drag(from - e.clientY, !moved);
     moved = true;
   };
-  root.onpointerup = root.onpointercancel = () => (from = null);
+  root.onpointerup = (e) => {
+    if (from !== null && !moved && e.target === grip) on.fold();
+    from = null;
+  };
+  root.onpointercancel = () => (from = null);
   return {
     root,
     draw(v: { shown: boolean; least: boolean; most: boolean }) {
