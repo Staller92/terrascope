@@ -3,7 +3,6 @@
 import * as THREE from 'three/webgpu';
 import type { Bore, Hole, Session } from '../../core/types';
 import { grip } from '../../content/rocks';
-import { lengthOf } from '../../core/well';
 import { skin } from '../../skins/skin';
 import { lamp, night, ORDER, time } from '../art';
 import { scare } from '../birds';
@@ -204,7 +203,7 @@ export const createBoreView = (stage: Stage) => {
     restore(holes: (Pick<Hole, 'pts'> & Partial<Pick<Hole, 'branches'>>)[]) {
       for (const h of holes) {
         for (const q of [...(h.branches ?? []), h]) {
-          const p = buildPipe({ pts: q.pts, s: lengthOf(q.pts) });
+          const p = buildPipe({ pts: q.pts });
           p.fresh.value = 0;
           old.push(p);
           group.add(p.mesh);

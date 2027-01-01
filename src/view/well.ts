@@ -26,9 +26,10 @@ const HOLE = 21,
   SIDE = 36,
   /* на сколько дно ниже отметки: там стоит долото */
   DEEP = 13;
-export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
-  const { geometry } = ribbon(h.pts, SIDE);
-  const grown: Node = uniform(h.s),
+/* s: до какой отметки. Без неё труба идёт до конца */
+export const buildPipe = (h: Pick<Hole, 'pts'> & { s?: number }) => {
+  const { geometry, length } = ribbon(h.pts, SIDE);
+  const grown: Node = uniform(h.s ?? length),
     fresh: Node = uniform(1),
     flood: Node = uniform(0),
     /* шлам: цвет породы под долотом, сколько его и как далеко он уже уехал */
@@ -65,7 +66,8 @@ export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
     open = edge(wall.negate());
   /* внутри темно, но видно, что стенка круглая: правая ловит свет, левая в тени */
   const turn = off.div(HOLE).clamp(-1, 1),
-    rough = noise(31).g.mul(0.7).add(noise(11).r.mul(0.3)),
+    grain = noise(24),
+    rough = grain.g.mul(0.65).add(grain.r.mul(0.35)),
     near = left.max(0).div(-150).exp(),
     inner = vec3(0.016, 0.011, 0.008)
       .add(
@@ -83,7 +85,7 @@ export const buildPipe = (h: Pick<Hole, 'pts' | 's'>) => {
       );
   /* крошка едет вверх: крупная реже, мелкая гуще, у самого дна гуще всего */
   const lift = s.add(run),
-    lane = off.add(noise(140, vec2(0, lift)).g.sub(0.5).mul(5)),
+    lane = off.add(lift.mul(0.043).sin().mul(1.8)),
     big = ramp(0.63, 0.69, noise(27, vec2(lane.mul(1.7).add(3), lift.mul(0.8))).r),
     fine = ramp(0.6, 0.68, noise(12, vec2(lane.mul(1.25).add(7), lift.mul(0.62))).b),
     grit = big
