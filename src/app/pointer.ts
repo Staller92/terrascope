@@ -80,6 +80,7 @@ export const wirePointer = (g: Game) => {
       buzz(8, 'ping');
       press(p.x, p.depth, true);
     },
+    pan: () => g.hud.locator.wake(),
     /* за сам прицел можно взяться и тянуть */
     grab(px, py) {
       if (!g.aimed || g.boring.phase !== 'off' || g.hud.walk.on) return false;

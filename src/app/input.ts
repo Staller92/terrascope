@@ -15,6 +15,8 @@ export const listen = (
     hold: (v: boolean) => void;
     /* взялся ли игрок за прицел: тогда он едет за пальцем, а карта стоит */
     grab: (px: number, py: number) => boolean;
+    /* долину листают */
+    pan: () => void;
     carry: (px: number, py: number) => void;
   },
 ) => {
@@ -23,7 +25,10 @@ export const listen = (
     moved = false,
     held = false,
     gap = 0,
-    timer = 0;
+    timer = 0,
+    /* как быстро палец вёл долину в последний миг */
+    rush = 0,
+    when = 0;
   const LONG = 380,
     AGAIN = 360;
   let finger = false;
@@ -36,6 +41,8 @@ export const listen = (
   canvas.onpointerdown = (e) => {
     finger = e.pointerType !== 'mouse';
     on.hold(true);
+    stage.glide(0);
+    rush = 0;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.setPointerCapture(e.pointerId);
     if (fingers.size === 1) {
@@ -75,7 +82,13 @@ export const listen = (
         on.hover(null);
       }
       if (moved && held) on.carry(e.clientX, e.clientY);
-      else if (moved) stage.drag(e.clientX - was.x, e.clientY - was.y);
+      else if (moved) {
+        stage.drag(e.clientX - was.x, e.clientY - was.y);
+        const gone = Math.max(4, e.timeStamp - when) / 1000;
+        rush += ((e.clientX - was.x) / gone - rush) * Math.min(1, gone * 22);
+        on.pan();
+      }
+      when = e.timeStamp;
     }
     stage.render();
   };
@@ -83,6 +96,8 @@ export const listen = (
     clearTimeout(timer);
     fingers.delete(e.pointerId);
     if (!fingers.size) on.hold(false);
+    /* палец постоял и только потом поднялся: скользить нечему */
+    if (act && moved && !held && !fingers.size && e.timeStamp - when < 70) stage.glide(rush);
     if (act && start && !moved) {
       const { clientX: x, clientY: y, timeStamp: t } = e,
         again =

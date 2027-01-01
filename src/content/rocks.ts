@@ -8,6 +8,16 @@ export const ROCKS = [
   { n: 'Гранит', t: 'base', h: 1.6 },
 ];
 
+/* крепость от 0 (суглинок) до 1 (базальт): от неё звук буровой, дрожь долота и рисочки у названия породы */
+export const grip = (c: number | string) =>
+  typeof c === 'number'
+    ? ((ROCKS[c].h - ROCKS[0].h) / (ROCKS[5].h - ROCKS[0].h)) * 0.72
+    : c === 'hard'
+      ? 1
+      : c === 'void' || c === 'water'
+        ? 0
+        : 0.5;
+
 /* толщина, которую считаем у гранита: дна у него нет */
 export const BASE = 170;
 

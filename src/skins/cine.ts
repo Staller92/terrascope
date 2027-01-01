@@ -183,6 +183,11 @@ export const CINE: Skin = {
     rift: 'Пунктир это разлом',
     rifts: 'Пунктиры это разломы',
   },
+  places: {
+    fall: { name: 'Водопад', at: 0.264 },
+    river: { name: 'Река', at: 0.505 },
+    lake: { name: 'Озеро', at: 0.74 },
+  },
   icon: ICON,
   sound: SOUNDS,
   spark: {

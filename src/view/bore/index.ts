@@ -2,8 +2,11 @@
    Правил не знает: смотрит на живую скважину и показывает её */
 import * as THREE from 'three/webgpu';
 import type { Bore, Hole, Session } from '../../core/types';
+import { grip } from '../../content/rocks';
+import { lengthOf } from '../../core/well';
 import { skin } from '../../skins/skin';
 import { lamp, night, ORDER, time } from '../art';
+import { scare } from '../birds';
 import type { Stage } from '../stage';
 import { buildPipe, buildRig } from '../well';
 import { createBit } from './bit';
@@ -38,6 +41,7 @@ export const createBoreView = (stage: Stage) => {
     due = 0,
     dark = 0,
     flood = 0,
+    flow = 0,
     power = 0;
   const old: ReturnType<typeof buildPipe>[] = [];
 
@@ -45,7 +49,11 @@ export const createBoreView = (stage: Stage) => {
     if (!B) return;
     const pts = [...B.pts, ...B.route.pts.slice(1)];
     if (pipe) group.remove(pipe.mesh);
+    const mud = pipe?.mud.value,
+      run = pipe?.run.value ?? 0;
     pipe = buildPipe({ pts, s: B.s });
+    if (mud) (pipe.mud.value as THREE.Color).copy(mud);
+    pipe.run.value = run;
     pipe.grown.value = Math.max(0, B.s - 8);
     group.add(pipe.mesh);
   };
@@ -108,13 +116,29 @@ export const createBoreView = (stage: Stage) => {
         rock = B.core[B.core.length - 1]?.c ?? 0,
         sign = B.signs[B.signs.length - 1];
       pipe.grown.value = Math.max(0, B.s + B.rest - 8);
+      /* шлам идёт, пока долото крутится, и цвет догоняет породу не сразу: вынос всегда чуть запаздывает */
+      const go = mood === 'run' ? 1 : mood === 'grind' ? 0.45 : 0;
+      (pipe.mud.value as THREE.Color).lerp(
+        typeof rock === 'number' ? DUST[rock] : BLACK,
+        Math.min(1, dt * 1.6),
+      );
+      pipe.load.value += (Math.max(0.35, go) - pipe.load.value) * Math.min(1, dt * 2.5);
+      flow += (go * 95 - flow) * Math.min(1, dt * 3);
+      pipe.run.value += flow * dt;
       pipe.flood.value += (flood - pipe.flood.value) * Math.min(1, dt * 1.3);
-      bit.place(x, y, lean());
+      /* чем крепче порода, тем сильнее бьёт долото, медленнее крутится и горячее зубья */
+      const hard = grip(rock),
+        beat = live && (mood === 'run' || mood === 'grind') ? 0.16 + 0.75 * hard : 0;
+      bit.place(
+        x + Math.sin(time.value * 67) * beat * 0.55,
+        y + Math.sin(time.value * 83) * beat * 0.7,
+        lean(),
+      );
       bit.mesh.visible = B.s > 4;
       bit.frame(
         dt,
-        mood === 'run' ? 1.5 : mood === 'grind' ? 2.4 : mood === 'wait' ? 0.22 : 0,
-        mood === 'grind' ? 1 : 0,
+        mood === 'run' ? 1.9 - 0.8 * hard : mood === 'grind' ? 2.4 : mood === 'wait' ? 0.22 : 0,
+        mood === 'grind' ? 1 : mood === 'run' ? 0.5 * hard * hard : 0,
       );
       lamp.at.value.set(x, -y - 6);
       const want = !live ? 0.9 : mood === 'grind' ? 2.4 : 1.55;
@@ -126,6 +150,8 @@ export const createBoreView = (stage: Stage) => {
         due = 0;
         if (mood === 'run' || mood === 'grind') {
           puff(mood === 'grind' ? 1 : 3, typeof rock === 'number' ? DUST[rock] : BLACK);
+          /* в крепкой породе зубья высекают искры */
+          if (Math.random() < (hard - 0.4) * 0.5) burst(2, SPARK, 90, 1, 0.35);
           if (sign && sign.wet > 0.15 && Math.random() < sign.wet) puff(2, BLUE, 1.2);
           /* вкрапления руды летят вместе со шламом и светятся */
           if (sign && Math.random() < sign.ore * 0.9)
@@ -178,7 +204,7 @@ export const createBoreView = (stage: Stage) => {
     restore(holes: (Pick<Hole, 'pts'> & Partial<Pick<Hole, 'branches'>>)[]) {
       for (const h of holes) {
         for (const q of [...(h.branches ?? []), h]) {
-          const p = buildPipe({ pts: q.pts, s: 1e5 });
+          const p = buildPipe({ pts: q.pts, s: lengthOf(q.pts) });
           p.fresh.value = 0;
           old.push(p);
           group.add(p.mesh);
@@ -204,6 +230,7 @@ export const createBoreView = (stage: Stage) => {
       group.add(rig, bit.mesh);
       lay();
       mood = 'run';
+      scare();
       radar.set(1);
     },
     /* новый план. Если ушли вбок, прежний ствол остаётся тусклым */

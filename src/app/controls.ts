@@ -31,6 +31,8 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
     g.brief.close();
     g.hud.walk.show(v, g.active ? skin().word.work : skin().word.begin);
     show.stroll(v, g.hud.walk.height);
+    /* куда здесь можно дойти: водопад, река, озеро */
+    if (v) g.hud.locator.wake(3200);
     g.aim();
     g.draw();
     g.fit();

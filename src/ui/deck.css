@@ -359,7 +359,7 @@
   pointer-events: none;
 }
 /* ── прогулка по долине: остались природа, искры, карточка примет и выход ── */
-#hud.stroll > :not(.walk, .look, .glints, .hello, .about, .board, .brief) {
+#hud.stroll > :not(.walk, .locator, .look, .glints, .hello, .about, .board, .brief) {
   display: none !important;
 }
 .walk {
@@ -396,4 +396,79 @@
 #hud.stroll .look {
   top: calc(14px + var(--safe-top));
   bottom: auto;
+}
+
+/* ── крепость породы на спуске: чем крепче, тем больше рисочек ── */
+.live .teeth {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.live .teeth u {
+  width: 13px;
+  height: 4px;
+  border-radius: 1px;
+  background: #fff3;
+  transition: background 0.3s;
+}
+.live .teeth .on {
+  background: color-mix(in srgb, var(--main), #ff5a2c calc(var(--i, 0) * 16%));
+}
+.live .teeth u:nth-child(2) {
+  --i: 0.6;
+}
+.live .teeth u:nth-child(3) {
+  --i: 1.6;
+}
+.live .teeth u:nth-child(4) {
+  --i: 2.8;
+}
+.live .teeth u:nth-child(5) {
+  --i: 4;
+}
+.live .teeth u:nth-child(6) {
+  --i: 5.4;
+}
+.live.new span {
+  animation: bed 0.9s;
+}
+@keyframes bed {
+  0% {
+    color: var(--main);
+    transform: translateX(7px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* ── локатор: вся долина одной строкой, пока её листают ── */
+.locator {
+  position: absolute;
+  top: calc(66px + var(--safe-top));
+  left: calc(16px + var(--safe-left));
+  width: calc(100% - 32px - var(--safe-left) - var(--safe-right));
+  max-width: 560px;
+  height: 46px;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    opacity 0.7s,
+    transform 0.7s;
+  filter: drop-shadow(0 1px 5px #000a);
+  pointer-events: none;
+}
+.locator.on {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.18s;
+}
+#hud.stroll .locator {
+  top: calc(18px + var(--safe-top));
+  right: 0;
+  left: 0;
+  margin: auto;
+}
+#hud:has(:is(.board, .brief, .look, .about, .hello):not([hidden])) .locator {
+  opacity: 0;
 }

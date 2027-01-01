@@ -5,6 +5,9 @@ import { lamp, opening } from './art';
 import { buildSigns, loadSigns } from './signs';
 import { buildBodies, buildCrack, loadBodies } from './bodies';
 import { buildLand, loadLand } from './land';
+import { scare } from './birds';
+import { buildPegs } from './pegs';
+import { buildWater, loadWater } from './water';
 import { createAim } from './aim';
 import { createPole } from './aim/pole';
 import type { Column } from './inrock';
@@ -20,7 +23,8 @@ import { loadRig } from './well';
 
 export const createShow = (stage: Stage) => {
   let session: Session;
-  let land: ReturnType<typeof buildLand> | undefined;
+  let land: ReturnType<typeof buildLand> | undefined,
+    water: ReturnType<typeof buildWater> | undefined;
   const layers = new Map<Reading, Layer>(),
     parts = new Map<Reading, number>(),
     hidden = new Set<ToolId>();
@@ -30,6 +34,8 @@ export const createShow = (stage: Stage) => {
   /* что спрятано на время прогулки */
   const away = new Set<THREE.Object3D>();
   let walking = false;
+  /* вешки на местах съёмок */
+  let field = new THREE.Group();
   let signs: ReturnType<typeof buildSigns> | null = null;
   let work: Tween | null = null;
   let finds: Promise<void> | undefined;
@@ -49,7 +55,9 @@ export const createShow = (stage: Stage) => {
     /* слой сдвинулся: всё, что в нём лежит, едет вместе с ним */
     if (rocks?.frame(dt)) settleClues(rocks.column);
     pole.frame(dt);
-    land?.follow(stage.center(), pole.lean(stage.center()));
+    const lean = pole.lean(stage.center());
+    land?.follow(stage.center(), lean);
+    water?.follow(stage.center(), lean);
     aim.frame(dt, stage.span() / innerWidth, stage.center());
   });
   const settle = () => {
@@ -72,6 +80,7 @@ export const createShow = (stage: Stage) => {
       await Promise.all([
         loadRocks(),
         loadLand(),
+        loadWater(),
         loadRig(),
         loadGear(),
         aim.load(),
@@ -96,6 +105,7 @@ export const createShow = (stage: Stage) => {
       lamp.power.value = 0;
       stage.calm(0);
       land = buildLand(s.ground, s.W);
+      water = buildWater(s.ground, s.W);
       rocks = buildRegion(s);
       drawn = s.known!.turn;
       fossils = buildFossils(s, rocks.column);
@@ -103,6 +113,8 @@ export const createShow = (stage: Stage) => {
       traces.settle(rocks.column);
       stage.scene.add(
         land.group,
+        water.group,
+        (field = new THREE.Group()),
         rocks.group,
         (signs = buildSigns(s)),
         traces.group,
@@ -117,7 +129,7 @@ export const createShow = (stage: Stage) => {
     stroll(on: boolean, sill: number) {
       walking = on;
       if (on) pole.at(null);
-      const keep = new Set<THREE.Object3D>([land!.group, signs!]);
+      const keep = new Set<THREE.Object3D>([land!.group, water!.group, field, signs!]);
       for (const o of stage.scene.children) {
         if (keep.has(o)) continue;
         if (on) {
@@ -137,6 +149,7 @@ export const createShow = (stage: Stage) => {
         layers.set(o, layer);
         parts.set(o, 1);
         stage.scene.add(layer.group);
+        field.add(buildPegs(session, o));
       }
       settle();
       bore.restore(session.holes);
@@ -149,6 +162,9 @@ export const createShow = (stage: Stage) => {
         act = skin().scene[o.id]!(session, o);
       layers.set(o, layer);
       hidden.delete(o.id);
+      /* вешки ставят в начале работы: по ним и мерят */
+      field.add(buildPegs(session, o));
+      if (o.id === 'snd') setTimeout(scare, 500);
       const develop = o.id === 'snd';
       layer.show(0);
       act.step(0);

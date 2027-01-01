@@ -22,6 +22,8 @@ export interface Stage {
   look: (x: number) => void;
   home: () => void;
   drag: (px: number, py: number) => void;
+  /* отпустили на ходу, точек экрана в секунду: долина ещё немного скользит. 0 останавливает */
+  glide: (px: number) => void;
   zoom: (k: number, px: number, py: number) => void;
   /* сколько метров по ширине видно без приближения */
   full: () => number;
@@ -76,6 +78,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     sill = 0 /* высота нижней строки на прогулке, px */,
     near = 1 /* во сколько раз приблизились на прогулке */,
     jolt = 0,
+    slide = 0,
     own = false /* игрок сам сдвинул или приблизил карту */,
     pace = 9;
   const each: ((dt: number) => void)[] = [],
@@ -105,6 +108,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   };
   /* столько единиц помещается вширь. Меньше нельзя: картинка долины станет мутной */
   const STROLL = { narrow: 560, wide: 1150, sky: 980 };
+  const EDGE = 1980;
   const strolling = () => {
     if (!walk) return;
     /* выше неба камера не смотрит: на узком высоком экране долина просто ближе */
@@ -114,7 +118,11 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       ),
       z = aim.wide / wide;
     aim.z = z;
-    aim.x = Math.min(map.width - wide * 0.3, Math.max(wide * 0.3, aim.x));
+    /* дальше участка долина продолжается: слева скалы и водопад, справа озеро. Луг под ногами кончается у EDGE */
+    aim.x = Math.min(
+      map.width / 2 + EDGE - wide / 2,
+      Math.max(map.width / 2 - EDGE + wide / 2, aim.x),
+    );
     /* край луга прячется за нижней строкой целиком, даже на склоне: меряем по самому высокому месту в кадре */
     let high = Infinity;
     for (let i = -4; i <= 4; i++)
@@ -124,6 +132,17 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   const step = (dt: number) => {
     if (!map.width) return; /* окна ещё нет */
     if (!STILL) time.value += dt;
+    if (slide) {
+      if (chase || back) slide = 0;
+      else {
+        const by = (slide * dt * aim.wide) / aim.z / innerWidth,
+          x = aim.x - by;
+        slide *= Math.exp(-dt * 3.4);
+        if (walk) aim.x = x;
+        else point({ ...aim, x });
+        if (Math.abs(slide) < 12) slide = 0;
+      }
+    }
     chasing();
     strolling();
     /* за долотом едем мягче, чем за пальцем */
@@ -240,6 +259,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
         top: aim.top + (py / innerHeight) * (aim.tall / aim.z),
       });
     },
+    glide: (px) => (slide = STILL ? 0 : Math.max(-2600, Math.min(2600, px))),
     zoom: (k, px, py) => {
       if (walk) return void (near = Math.min(1.5, Math.max(0.8, near * k)));
       back = null;

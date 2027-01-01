@@ -1,6 +1,6 @@
 /* стая вдалеке: несколько галочек летят над лесом и машут крыльями. Жизнь в кадре, правил не касается */
 import * as THREE from 'three/webgpu';
-import { attribute, float, uv, vec3 } from 'three/tsl';
+import { attribute, float, uniform, uv, vec3 } from 'three/tsl';
 import { keep, material, ORDER, ramp, time, type Node } from './art';
 
 const FLOCK = [
@@ -11,6 +11,10 @@ const FLOCK = [
   { x: -81, y: -27, k: 0.84 },
   { x: -124, y: 24, k: 0.74 },
 ];
+/* стаю вспугнули: буровая заревела или ударила сейсмика. Птицы взмывают и машут чаще, потом успокаиваются */
+const fright: Node = uniform(0);
+let scared = 0;
+export const scare = (v = 1) => (scared = Math.max(scared, v));
 const SIZE = 15,
   SPEED = 21;
 let made: THREE.Material | undefined;
@@ -18,7 +22,7 @@ const wing = () => {
   const beat: Node = attribute('beat', 'float'),
     q = uv().sub(0.5).mul(2),
     /* взмах: крыло то выше, то ниже, у каждой птицы в своё время */
-    flap = time.mul(7.5).add(beat).sin().mul(0.42).add(0.16),
+    flap = time.mul(7.5).add(fright).add(beat).sin().mul(0.42).add(0.16),
     a = q.x.abs(),
     line = q.y.sub(flap.mul(a.pow(0.8))).add(a.mul(a).mul(0.22)),
     thick = float(0.13).mul(a.oneMinus()).add(0.035);
@@ -56,13 +60,22 @@ export const buildBirds = (width: number, zero: number) => {
   mesh.renderOrder = ORDER.mid + 2;
   mesh.frustumCulled = false;
   const lap = width + 900;
+  let was = time.value,
+    up = 0,
+    dash = 0;
   return {
     mesh,
     fly() {
-      const t = time.value;
+      const t = time.value,
+        dt = Math.min(0.1, Math.max(0, t - was));
+      was = t;
+      scared = Math.max(0, scared - dt / 7);
+      up += (scared * 62 - up) * Math.min(1, dt * 0.9);
+      dash += scared * 46 * dt;
+      fright.value += scared * 9 * dt;
       mesh.position.set(
-        ((t * SPEED + width * 0.62) % lap) - 300,
-        zero + 205 + 16 * Math.sin(t * 0.13) + 5 * Math.sin(t * 0.7),
+        ((t * SPEED + dash + width * 0.62) % lap) - 300,
+        zero + 205 + up + 16 * Math.sin(t * 0.13) + 5 * Math.sin(t * 0.7),
         0,
       );
     },

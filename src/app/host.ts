@@ -83,6 +83,8 @@ const HAPTIC: Record<
   dud: ['impact', 'soft'],
   water: ['impact', 'medium'],
   hard: ['impact', 'rigid'],
+  layer: ['impact', 'soft'],
+  crust: ['impact', 'medium'],
   fall: ['note', 'warning'],
   win: ['note', 'success'],
 };

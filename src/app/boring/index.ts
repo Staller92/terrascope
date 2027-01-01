@@ -2,7 +2,7 @@
    Скважину ведут правила (session.spud), здесь только темп, камера и вопросы игроку.
    Части: run.ts общее состояние, forks.ts развилки, events.ts события долота, endings.ts развязки */
 import type { Bore, BoreEvent, Point } from '../../core/types';
-import { ROCKS } from '../../content/rocks';
+import { grip, ROCKS } from '../../content/rocks';
 import { digits, metres } from '../../content/scale';
 import { skin } from '../../skins/skin';
 import { drillNoise } from '../../ui/drillsound';
@@ -63,8 +63,18 @@ export const createBoring = (d: Deps) => {
         if (e) on(e);
       }
     }
-    const moving = st.phase === 'run' && st.hold <= 0;
-    drillNoise(moving ? 1 : st.phase === 'ask' ? 0.12 : 0, slab ? 1 : st.pace / 160, st.warm);
+    const moving = st.phase === 'run' && st.hold <= 0,
+      hard = grip(c);
+    /* вошли в другую породу: буровик узнаёт это рукой и ухом раньше, чем глазом */
+    if (moving && typeof c === 'number' && c !== st.bed) {
+      if (st.bed >= 0) {
+        if (hard > 0.42) skin().sting.crust();
+        else skin().sting.layer();
+        stage.shake(1.5 + 5 * hard);
+      }
+      st.bed = c;
+    }
+    drillNoise(moving ? 1 : st.phase === 'ask' ? 0.12 : 0, hard, st.warm);
     const near = 270 - 100 * st.warm,
       size = st.phase === 'scene' ? st.tall : st.phase === 'ask' ? 430 : st.hold > 0 ? 210 : near;
     if (st.B)
@@ -91,6 +101,7 @@ export const createBoring = (d: Deps) => {
     st.pace = 0;
     st.warm = 0;
     st.tubes = 0;
+    st.bed = -1;
     st.hold = 0.8;
     st.met = [];
     st.rich = { s: 0, ore: 0 };
@@ -222,7 +233,11 @@ export const createBoring = (d: Deps) => {
     path: () => (st.route ? st.route.pts : st.B ? st.B.route.pts : null),
     status: () =>
       st.B && st.phase !== 'plan'
-        ? { depth: depth(), rock: rockName(st.B.core[st.B.core.length - 1]?.c ?? 0) }
+        ? {
+            depth: depth(),
+            rock: rockName(st.B.core[st.B.core.length - 1]?.c ?? 0),
+            hard: grip(st.B.core[st.B.core.length - 1]?.c ?? 0),
+          }
         : null,
     groups(): Group[] {
       st.deeds = st.phase === 'ask' && !st.changed ? st.deeds : new Map(st.deeds);

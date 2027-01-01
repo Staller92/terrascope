@@ -7,6 +7,7 @@ import { createDigest } from './digest';
 import { createHandle } from './handle';
 import { createLook } from './look';
 import type { Lane, Size } from './panel/layout';
+import { createLocator } from './locator';
 import { createReadout } from './readout';
 import { createSight } from './sight';
 import { createWalk } from './walk';
@@ -144,15 +145,20 @@ export const createHud = (
   const live = el('div', 'live'),
     deep = el('b'),
     rock = el('span'),
+    /* крепость породы: шесть рисочек рядом с названием */
+    teeth = el('i', 'teeth'),
     core = el('canvas', 'core'),
     space = el('div', 'space');
   const shout = el('div', 'shout');
   shout.hidden = true;
-  live.append(deep, rock);
+  for (let i = 0; i < 6; i++) teeth.append(el('u'));
+  teeth.setAttribute('role', 'img');
+  live.append(deep, rock, teeth);
   live.hidden = core.hidden = true;
   root.replaceChildren(space, head, glints.root, ...sight.parts, core, live, shout, say, foot);
   const card = createLook(root),
     readout = createReadout(root),
+    locator = createLocator(root),
     walk = createWalk(root, () => on.stroll(false)),
     digest = createDigest(root, foot, { solo: on.solo, take: on.pick }),
     /* карточка осмотра и сводка не живут вместе: открыл одну, другая ушла */
@@ -289,7 +295,7 @@ export const createHud = (
       setTimeout(() => (shout.hidden = true), 2600);
     },
     /* каждый кадр: деньги, глубина под долотом */
-    tick(dt: number, bore: { depth: string; rock: string } | null) {
+    tick(dt: number, bore: { depth: string; rock: string; hard: number } | null) {
       if (purse.now !== null && purse.now !== purse.want) {
         const gap = purse.want - purse.now;
         purse.now = Math.abs(gap) < 6 ? purse.want : purse.now + gap * Math.min(1, dt * 7);
@@ -300,11 +306,21 @@ export const createHud = (
       head.classList.toggle('dim', !!bore);
       if (bore) {
         deep.textContent = `${bore.depth} м`;
-        rock.textContent = bore.rock;
+        if (rock.textContent !== bore.rock) {
+          rock.textContent = bore.rock;
+          const n = Math.round(1 + 5 * bore.hard);
+          [...teeth.children].forEach((e, i) => e.classList.toggle('on', i < n));
+          teeth.setAttribute('aria-label', `Крепость ${n} из 6`);
+          /* новая порода: название один раз вспыхивает */
+          live.classList.remove('new');
+          void live.offsetWidth;
+          live.classList.add('new');
+        }
       }
     },
     graph,
     readout,
+    locator,
     walk,
     digest,
     draw(s: HudState) {

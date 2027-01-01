@@ -14,6 +14,7 @@ import {
   writeJournal,
 } from '../meta/journal';
 import { readCamp } from '../meta/camp';
+import { ambient } from '../ui/ambient';
 import { createAbout } from '../ui/about';
 import { createBoard } from '../ui/board';
 import { createBrief } from '../ui/brief';
@@ -200,6 +201,21 @@ stage.onFrame((dt) => {
     }
   }
   plan.draw(g.boring.view());
+  const live = g.boring.live;
+  if (!live)
+    hud.locator.draw({
+      session: g.session,
+      center: x,
+      span,
+      aim: g.aimed?.x ?? null,
+      stroll: hud.walk.on,
+    });
+  /* голос долины: у водопада и реки вода громче, под землёй тихо */
+  ambient(
+    dt,
+    live ? 0.06 : hud.walk.on ? 1 : 0.55,
+    0.35 + (hud.walk.on ? 0.65 * Math.max(0, 1 - Math.abs(x + 500) / 900) : 0),
+  );
   g.hud.tick(dt, g.boring.live ? g.boring.status() : null);
   if (g.boring.bore) core(g.boring.bore, skin().spark[g.session.mineral]);
   if (g.boring.bore && (since += dt) > 0.25) {
@@ -240,6 +256,7 @@ if (import.meta.env.DEV)
       stage,
       show,
       boring: g.boring,
+      hud,
     },
   });
 document.documentElement.dataset.ready = '1';
