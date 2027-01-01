@@ -38,6 +38,23 @@ const trouble = (e: unknown) => {
 };
 addEventListener('error', (e) => trouble(e.error));
 addEventListener('unhandledrejection', (e) => trouble(e.reason));
+/* землю рисует видеокарта. Где WebGL 2 нет или он выключен, игрок читает причину словами, а не ошибку из кода */
+const drawable = () => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
+};
+if (!drawable()) {
+  const e = new Error(
+    'этому браузеру не хватает WebGL 2, им рисуется земля. Обнови приложение или открой игру на другом устройстве',
+  );
+  trouble(e);
+  throw e;
+}
 
 const query = new URLSearchParams(location.search);
 /* облик выбирается один раз при запуске: ?skin=имя */
