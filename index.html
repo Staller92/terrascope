@@ -19,23 +19,39 @@
     <link rel="stylesheet" href="/src/ui/look.css" />
     <link rel="stylesheet" href="/src/ui/phone.css" />
     <link rel="stylesheet" href="/src/ui/digest.css" />
+    <link rel="stylesheet" href="/src/ui/deck.css" />
+    <link rel="stylesheet" href="/src/ui/start.css" />
     <script type="module" src="/src/app/main.ts"></script>
   </head>
   <body>
     <canvas id="stage"></canvas>
     <div id="hud"></div>
-    <p id="wait">
-      Готовим участок
-      <small
-        >Автор игры:
-        <a href="https://t.me/bloodninja_31" target="_blank" rel="noopener"
-          >Telegram @bloodninja_31</a
+    <!-- заставка: наша же долина, снятая в игре (npm run cover). Знак тот же, что в src/ui/logo.ts -->
+    <div id="wait" role="status">
+      <picture>
+        <source media="(min-aspect-ratio: 1/1)" srcset="/cover/wide.webp" />
+        <img src="/cover/tall.webp" alt="" fetchpriority="high" />
+      </picture>
+      <div class="logo">
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          aria-hidden="true"
         >
-        ·
-        <a href="https://www.instagram.com/likhtarovich_dzmitry" target="_blank" rel="noopener"
-          >Instagram likhtarovich_dzmitry</a
-        ></small
-      >
-    </p>
+          <path d="M5 25 17 9l6 8 5-6 15 14" />
+          <path d="M5 25h38M8 32q8-4 16 0t16 0M13 39q5.5-3 11 0t11 0" />
+        </svg>
+        <b>Terrascope</b>
+        <p>Геологические экспедиции</p>
+      </div>
+      <div class="load">
+        <span><i></i></span>
+        <p>Подготовка экспедиции</p>
+      </div>
+    </div>
   </body>
 </html>

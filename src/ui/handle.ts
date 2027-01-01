@@ -1,54 +1,77 @@
-/* ручка над графиками: тянешь её или жмёшь стрелки, и панель встаёт на одну из трёх высот.
-   Касание самой полоски убирает графики разом и так же возвращает */
-import { skin } from '../skins/skin';
-
-const button = (icon: string, name: string, run: () => void) => {
-  const b = document.createElement('button');
-  b.innerHTML = skin().icon[icon] ?? '';
-  b.setAttribute('aria-label', name);
-  b.title = name;
-  b.onclick = run;
-  return b;
-};
-export const createHandle = (on: {
-  step: (d: 1 | -1) => void;
-  /* насколько подняли ручку с того места, где взялись */
-  drag: (up: number, first: boolean) => void;
-  fold: () => void;
-}) => {
-  const root = document.createElement('div'),
-    grip = document.createElement('i');
-  let from: number | null = null,
-    moved = false;
-  const step = (d: 1 | -1) => () => !moved && on.step(d),
-    less = button('down', 'Меньше графиков, больше земли', step(-1)),
-    more = button('up', 'Больше места графикам', step(1));
-  grip.title = 'Убрать графики или вернуть их';
+/* верхний край графиков ведёт себя как карточка в картах: тянешь, и она едет за пальцем, отпустил, встала на одну
+   из трёх высот. Взяться можно за полоску и за весь ряд значков. Коснулся полоски, графики убрались или вернулись.
+   С клавиатуры то же самое стрелками */
+export const createHandle = (
+  on: {
+    step: (d: 1 | -1) => void;
+    /* насколько подняли край с того места, где взялись */
+    drag: (up: number, first: boolean) => void;
+    /* отпустили. flick: смахнули вверх (1), вниз (-1) или просто отпустили (0) */
+    drop: (flick: number) => void;
+    fold: () => void;
+  },
+  /* ряд под полоской: за него тоже можно тянуть */
+  bar: HTMLElement,
+) => {
+  const root = document.createElement('button');
+  let from: { x: number; y: number } | null = null,
+    moved = false,
+    trail: { y: number; t: number }[] = [];
+  root.append(document.createElement('i'));
   root.className = 'handle';
-  root.append(less, grip, more);
-  root.onpointerdown = (e) => {
-    from = e.clientY;
-    moved = false;
-    /* палец сразу уходит с узкой ручки: держим его за то, во что он попал, тогда и нажатие на стрелку живо */
-    (e.target as Element).setPointerCapture(e.pointerId);
+  root.title = 'Убрать графики или вернуть их';
+  root.setAttribute('aria-label', root.title);
+  for (const e of [root, bar]) {
+    e.addEventListener('pointerdown', (p) => {
+      from = { x: p.clientX, y: p.clientY };
+      trail = [];
+      moved = false;
+    });
+    e.addEventListener('pointermove', (p) => {
+      if (!from) return;
+      const up = from.y - p.clientY;
+      if (!moved && (Math.abs(up) < 7 || Math.abs(up) < Math.abs(p.clientX - from.x))) return;
+      /* палец уходит с узкого края: дальше держим его здесь. До этого нельзя, иначе не нажмутся значки */
+      if (!moved) e.setPointerCapture(p.pointerId);
+      on.drag(up, !moved);
+      moved = true;
+      trail = [...trail, { y: p.clientY, t: performance.now() }].slice(-5);
+    });
+    const end = () => {
+      if (from && moved) {
+        const a = trail[0],
+          b = trail[trail.length - 1],
+          v = a && b.t > a.t && performance.now() - b.t < 80 ? (a.y - b.y) / (b.t - a.t) : 0;
+        on.drop(Math.abs(v) > 0.45 ? Math.sign(v) : 0);
+      }
+      from = null;
+      /* нажатие, если оно было, придёт сразу за этим. Следующее уже настоящее */
+      setTimeout(() => (moved = false));
+    };
+    e.addEventListener('pointerup', end);
+    e.addEventListener('pointercancel', end);
+    /* потянули за значок: это не нажатие на него */
+    e.addEventListener(
+      'click',
+      (p) => {
+        if (moved) p.stopPropagation();
+        else if (e === root) on.fold();
+        moved = false;
+      },
+      true,
+    );
+  }
+  root.onkeydown = (e) => {
+    const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    on.step(d as 1 | -1);
   };
-  root.onpointermove = (e) => {
-    if (from === null || (!moved && Math.abs(e.clientY - from) < 7)) return;
-    on.drag(from - e.clientY, !moved);
-    moved = true;
-  };
-  root.onpointerup = (e) => {
-    /* сама полоска тонкая: считаем всё место между стрелками */
-    if (from !== null && !moved && !(e.target as Element).closest('button')) on.fold();
-    from = null;
-  };
-  root.onpointercancel = () => (from = null);
   return {
     root,
-    draw(v: { shown: boolean; least: boolean; most: boolean }) {
-      root.hidden = !v.shown;
-      less.disabled = v.least;
-      more.disabled = v.most;
+    draw(shown: boolean) {
+      root.hidden = !shown;
     },
   };
 };

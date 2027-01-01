@@ -45,8 +45,16 @@ export const SCENARIOS: Test[] = [
     async run(d) {
       const p = await d.open(Q, DESK),
         f = await facts(p),
-        title = await p.locator('header h1, header b, header').first().innerText();
-      must(/Найди/.test(title), `нет задания: ${title.slice(0, 40)}`);
+        head = p.locator('#hud .task'),
+        card = p.locator('.brief');
+      /* задание ждёт в кнопке и само не открывается */
+      must(/Контракты/.test(await head.innerText()), 'нет кнопки «Контракты»');
+      must(!(await card.isVisible()), 'контракт открылся сам');
+      await head.click();
+      const terms = await card.innerText();
+      must(/Найди/.test(terms) && /\$/.test(terms), `в контракте нет цели или бюджета: ${terms}`);
+      await card.locator('.go').click();
+      must(/Найди/.test(await head.innerText()), 'принятый контракт не встал в шапку');
       must(
         f.money > 0 && f.state === 'play' && !f.readings.length,
         'задача началась не с чистого листа',
@@ -62,6 +70,31 @@ export const SCENARIOS: Test[] = [
       await press(p, 'Бурить');
       await p.context().close();
       return `деньги $${f.money}, восемь кнопок на месте`;
+    },
+  },
+  {
+    id: 'hello',
+    name: 'Новичка встречает долина, вернувшийся сразу в экспедиции',
+    async run(d) {
+      const p = await d.open('', DESK),
+        hello = p.locator('.hello');
+      must(await hello.isVisible(), 'новичка никто не встретил');
+      must(!(await p.locator('.brief').isVisible()), 'контракт открылся сам');
+      await hello.getByText('Начать экспедицию').click();
+      await p.locator('.brief .go').click();
+      await p.evaluate(() => (window as any).game.session.measure('mag', 1500));
+      const now = () =>
+          p.evaluate(() => {
+            const s = (window as any).game.session;
+            return JSON.stringify([s.seed, s.money, s.readings.length]);
+          }),
+        was = await now();
+      await p.reload();
+      await p.waitForSelector('html[data-ready]', { timeout: 120000 });
+      must((await now()) === was, `экспедиция не продолжилась: ${was} и ${await now()}`);
+      must(!(await hello.isVisible()), 'приветствие показали второй раз');
+      must(!(await p.locator('.brief').isVisible()), 'контракт открылся сам');
+      return 'участок, деньги и замер на месте';
     },
   },
   {
@@ -202,18 +235,19 @@ export const SCENARIOS: Test[] = [
       const tall = () =>
           p.evaluate(() => parseInt(document.querySelector<HTMLElement>('.panel')!.style.height)),
         /* панель едет плавно: спрашиваем, куда она едет */
-        press3 = async (name: string) => {
-          await p.getByRole('button', { name }).click();
+        press3 = async (key: string) => {
+          await p.focus('.handle');
+          await p.keyboard.press(key);
           return tall();
         };
       const mid = await tall(),
-        most = await press3('Больше места графикам'),
-        back = await press3('Меньше графиков, больше земли'),
-        least = await press3('Меньше графиков, больше земли');
+        most = await press3('ArrowUp'),
+        back = await press3('ArrowDown'),
+        least = await press3('ArrowDown');
       must(most > mid + 40 && back === mid && least < mid - 40, `высоты ${least}, ${mid}, ${most}`);
-      await press3('Больше места графикам');
+      await press3('ArrowUp');
       await plan(p, t.x, t.y);
-      const names = await p.locator('.panel .chip').allInnerTexts();
+      const names = await p.locator('.bar .chip').allInnerTexts();
       for (const m of ['Магнитка', 'Геохимия', 'IP'])
         must(
           names.some((n) => n.startsWith(m)),
@@ -232,7 +266,7 @@ export const SCENARIOS: Test[] = [
       await press(p, 'Бурить');
       await p.mouse.click(440, 250);
       await run(p, 0.5, true);
-      const value = () => p.locator('.panel .chip em').first().innerText(),
+      const value = () => p.locator('.bar .chip em').first().innerText(),
         before = await value(),
         grip = (await p.locator('.grip.aim').last().boundingBox())!;
       await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
@@ -280,14 +314,14 @@ export const SCENARIOS: Test[] = [
       const p = await d.open(Q, DESK);
       for (const m of ['Магнитка', 'IP', 'Сейсмика']) await survey(p, m, 2000);
       const hidden = () => p.evaluate(() => (window as any).game.show.hidden.size);
-      const tag = p.locator('footer').getByText('Сейсмика', { exact: true }).first();
+      const tag = p.locator('.bar .chip').filter({ hasText: 'Сейсмика' });
       must(!(await hidden()), 'слой спрятан сразу');
       await tag.click();
-      must((await hidden()) === 1, 'слой не выключается');
+      must((await hidden()) === 2, 'прибор не остался на графиках один');
       await tag.click();
-      must(!(await hidden()), 'слой не включается обратно');
+      must(!(await hidden()), 'остальные приборы не вернулись');
       await p.context().close();
-      return 'слой выключается и возвращается';
+      return 'прибор остаётся один, потом возвращаются все';
     },
   },
   {

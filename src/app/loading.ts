@@ -1,0 +1,35 @@
+/* ═══ ЗАГРУЗКА ═══ заставка из index.html: долина, имя игры и полоса. Полоса идёт только за настоящими делами:
+   пришёл код, пришла очередная картинка, нарисован участок. Ничего не ждёт и ничего не изображает */
+import { pictures } from '../view/art';
+
+const CODE = 0.16,
+  DRAWN = 0.92;
+export const createLoading = () => {
+  const wait = document.querySelector<HTMLElement>('#wait'),
+    line = wait?.querySelector<HTMLElement>('.load i'),
+    text = wait?.querySelector<HTMLElement>('.load p');
+  let now = 0;
+  const to = (k: number) => {
+    /* новые картинки могут попроситься позже: назад полоса не едет */
+    now = Math.max(now, k);
+    line?.style.setProperty('scale', `${now} 1`);
+  };
+  to(CODE);
+  pictures.tell = () => to(CODE + (DRAWN - CODE) * (pictures.got / Math.max(1, pictures.asked)));
+  return {
+    /* участок нарисован: заставка растворяется, а игра под ней уже слушается */
+    done() {
+      pictures.tell = () => {};
+      to(1);
+      if (!wait) return;
+      wait.classList.add('gone');
+      setTimeout(() => wait.remove(), 700);
+    },
+    /* игра не запустилась: игрок видит причину, а не вечную полосу */
+    fail(e: unknown) {
+      if (!e || !wait?.isConnected || wait.classList.contains('gone') || !text) return;
+      wait.classList.add('failed');
+      text.textContent = `Игра не запустилась: ${e instanceof Error ? e.message : String(e)}`;
+    },
+  };
+};

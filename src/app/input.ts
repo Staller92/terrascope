@@ -1,11 +1,15 @@
-/* мышь и пальцы: короткое нажатие ставит прицел, протяжка двигает карту или сам прицел, колесо и щипок приближают */
+/* мышь и пальцы: короткое нажатие ставит прицел, долгое рассматривает то, что под пальцем, протяжка двигает карту или сам прицел, колесо и щипок приближают */
 import type { Stage } from '../view/stage';
 
 export const listen = (
   canvas: HTMLCanvasElement,
   stage: Stage,
   on: {
-    tap: (px: number, py: number) => void;
+    tap: (px: number, py: number, touch: boolean) => void;
+    /* второе нажатие подряд в то же место. false: обычное нажатие */
+    twice: (px: number, py: number) => boolean;
+    /* палец лежит на месте: пора показать подробности */
+    press: (px: number, py: number) => void;
     hover: (at: { x: number; y: number } | null) => void;
     /* палец или кнопка мыши прижаты к земле */
     hold: (v: boolean) => void;
@@ -18,12 +22,19 @@ export const listen = (
   let start: { x: number; y: number } | null = null,
     moved = false,
     held = false,
-    gap = 0;
+    gap = 0,
+    timer = 0;
+  const LONG = 380,
+    AGAIN = 360;
+  let finger = false;
+  /* время берём у самого касания: на медленном кадре обработка опаздывает, а палец нет */
+  let last = { t: -1e9, x: 0, y: 0 };
   const spread = () => {
     const [a, b] = [...fingers.values()];
     return Math.hypot(a.x - b.x, a.y - b.y) || 1;
   };
   canvas.onpointerdown = (e) => {
+    finger = e.pointerType !== 'mouse';
     on.hold(true);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.setPointerCapture(e.pointerId);
@@ -31,7 +42,16 @@ export const listen = (
       start = { x: e.clientX, y: e.clientY };
       moved = false;
       held = on.grab(e.clientX, e.clientY);
+      const { clientX: x, clientY: y } = e;
+      if (e.pointerType === 'touch')
+        timer = window.setTimeout(() => {
+          if (!start || moved) return;
+          /* дальше это уже не касание: палец поднимется, и ничего не случится */
+          start = null;
+          on.press(x, y);
+        }, LONG);
     } else {
+      clearTimeout(timer);
       on.hover(null);
       moved = true;
       held = false;
@@ -51,6 +71,7 @@ export const listen = (
     } else if (start) {
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
         moved = true;
+        clearTimeout(timer);
         on.hover(null);
       }
       if (moved && held) on.carry(e.clientX, e.clientY);
@@ -59,12 +80,24 @@ export const listen = (
     stage.render();
   };
   const up = (e: PointerEvent, act: boolean) => {
+    clearTimeout(timer);
     fingers.delete(e.pointerId);
     if (!fingers.size) on.hold(false);
-    if (act && start && !moved) on.tap(e.clientX, e.clientY);
+    if (act && start && !moved) {
+      const { clientX: x, clientY: y, timeStamp: t } = e,
+        again =
+          e.pointerType !== 'mouse' &&
+          t - last.t < AGAIN &&
+          Math.hypot(x - last.x, y - last.y) < 34;
+      last = { t, x, y };
+      if (again && on.twice(x, y)) last.t = -1e9;
+      else on.tap(x, y, e.pointerType === 'touch');
+    }
     if (!fingers.size) start = null;
   };
   canvas.onpointerup = (e) => up(e, true);
+  /* у мыши двойное нажатие считает сама система: у каждого своя скорость */
+  canvas.ondblclick = (e) => !finger && on.twice(e.clientX, e.clientY);
   canvas.onpointercancel = (e) => up(e, false);
   canvas.onpointerleave = () => !fingers.size && on.hover(null);
   canvas.addEventListener(

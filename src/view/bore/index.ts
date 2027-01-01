@@ -1,7 +1,7 @@
 /* ═══ СПУСК ═══ всё, что видно, пока идёт бурение: труба растёт, долото крутится, летит шлам, бьёт радар.
    Правил не знает: смотрит на живую скважину и показывает её */
 import * as THREE from 'three/webgpu';
-import type { Bore, Session } from '../../core/types';
+import type { Bore, Hole, Session } from '../../core/types';
 import { skin } from '../../skins/skin';
 import { lamp, night, ORDER, time } from '../art';
 import type { Stage } from '../stage';
@@ -173,6 +173,21 @@ export const createBoreView = (stage: Stage) => {
       group = new THREE.Group();
       group.add(radar.mesh, ...cracks.meshes, dust.mesh, glow.mesh);
       return group;
+    },
+    /* скважины, пробуренные до перерыва: стволы стоят на местах, последняя под вышкой */
+    restore(holes: (Pick<Hole, 'pts'> & Partial<Pick<Hole, 'branches'>>)[]) {
+      for (const h of holes) {
+        for (const q of [...(h.branches ?? []), h]) {
+          const p = buildPipe({ pts: q.pts, s: 1e5 });
+          p.fresh.value = 0;
+          old.push(p);
+          group.add(p.mesh);
+        }
+        const [x] = h.pts[0];
+        if (rig) group.remove(rig);
+        rig = buildRig(x, session!.ground(x));
+        group.add(rig);
+      }
     },
     /* вышка встаёт на место, первая труба уходит в землю */
     open(b: Bore) {

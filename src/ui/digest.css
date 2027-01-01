@@ -30,6 +30,7 @@
   line-height: 1.15;
 }
 #hud .digest .x {
+  position: static;
   grid-area: 1 / 2 / span 2;
   width: 40px;
   height: 40px;
@@ -48,7 +49,7 @@
   gap: 10px;
   align-items: center;
   width: 100%;
-  min-height: 40px;
+  min-height: 34px;
   padding: 2px 6px 2px 2px;
   border: 0;
   border-top: 1px solid #ffffff14;
@@ -80,174 +81,130 @@
   color: var(--soft);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.digest .line {
+/* приборы без находки: значки в ряд. Те, кого здесь не было, это кнопки */
+.digest .set {
   display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  margin: 0;
-  padding: 6px 6px 6px 2px;
+  gap: 4px;
+  align-items: center;
+  min-height: 34px;
   border-top: 1px solid #ffffff14;
   color: var(--soft);
   font-size: 13px;
 }
-.digest .line em {
-  font-style: normal;
-  text-align: right;
-}
-.digest .set {
-  display: flex;
-  gap: 5px;
-  align-items: center;
+.digest .set > span {
+  flex: none;
+  min-width: 96px;
 }
 .digest .set i {
   display: grid;
+  width: 30px;
+  place-items: center;
   color: var(--tone);
 }
 .digest .set svg {
   width: 17px;
   height: 17px;
 }
-.digest .set.dim i {
-  color: var(--soft);
-  opacity: 0.55;
+.digest .set.idle {
+  min-height: 44px;
 }
-.digest h4 {
-  margin: 10px 0 8px;
-  padding-top: 10px;
-  border-top: 1px solid #ffffff26;
-  font-size: 15px;
+#hud .digest .set button {
+  display: grid;
+  flex: 0 1 44px;
+  place-items: center;
+  height: 36px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--tone);
+  cursor: pointer;
 }
 .digest .ideas {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
 }
 .digest .idea {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 1px 10px;
+  grid-template-columns: 38px 1fr;
+  gap: 0 8px;
+  align-items: center;
 }
 .digest .idea img {
   grid-row: 1 / span 2;
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   background: #0b0d14;
   box-shadow: inset 0 0 0 1px #ffffff1c;
   object-fit: cover;
 }
 .digest .idea b {
   align-self: end;
-  font-size: 14px;
-  line-height: 1.15;
+  font-size: 13.5px;
+  line-height: 1.12;
 }
 .digest .idea small {
+  align-self: start;
   color: var(--soft);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.2;
 }
-.digest .caution {
-  margin: 10px 0 0;
+.digest :is(.caution, .eyes) {
+  margin: 7px 0 7px;
   color: var(--soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.3;
 }
-.digest .tip {
-  margin: 6px 0 0;
-  color: var(--soft);
-  font-size: 12px;
-  opacity: 0.75;
-}
-/* кнопка сводки у прицела: появляется, когда место мерили два прибора */
-#hud .sum {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--main);
-  border-radius: 12px;
-  background: #14100de0;
-  color: var(--main);
-  font-size: 14.5px;
-  font-weight: 650;
-  pointer-events: auto;
-}
-#hud .sum::before {
-  content: '≡';
-  margin-right: 7px;
-  font-weight: 400;
-}
-/* телефон прямо: лист снизу, на кнопках приборов. Выше нижнего края томограммы не растёт */
-@media (max-width: 660px) {
+/* широкий экран: слева догадки, справа ответы, на которых они стоят */
+@media (min-width: 900px) and (min-height: 501px) {
   .digest,
   .digest.left {
-    right: 8px;
-    bottom: 8px;
-    left: 8px;
-    z-index: 6;
-    width: auto;
-    max-height: var(--room, 60vh);
-    padding: 7px 14px 8px;
-    background: #15100cf7;
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 0 22px;
+    right: 24px;
+    bottom: calc(var(--foot, 0px) + 12px);
+    width: min(620px, 50vw - 62px);
+    max-height: calc(100% - var(--foot, 0px) - 20px);
   }
-  .digest .tip {
+  .digest.left {
+    right: auto;
+    left: 24px;
+  }
+  .digest[hidden] {
     display: none;
   }
   .digest .head {
-    margin-bottom: 2px;
-  }
-  .digest .head b {
-    font-size: 18px;
-  }
-  .digest h4 {
-    margin: 6px 0;
-    padding-top: 8px;
-  }
-  .digest .caution {
-    margin-top: 6px;
-    font-size: 12px;
-  }
-  #hud .digest .row {
-    min-height: 36px;
-  }
-  .digest .line {
-    padding: 4px 6px 4px 2px;
-  }
-  /* три гипотезы в два ряда не помещаются под томограммой: третья встаёт в тот же ряд, подписи короче */
-  .digest.many .ideas {
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px 8px;
-  }
-  .digest.many .idea {
-    grid-template-columns: 34px 1fr;
-    gap: 1px 7px;
-  }
-  .digest.many .idea img {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-  }
-  .digest.many .idea b {
-    font-size: 12.5px;
-  }
-  .digest.many .idea small {
     grid-column: 1 / -1;
-    font-size: 0;
   }
-  .digest.many .idea small::after {
-    content: attr(data-short);
-    font-size: 11.5px;
+  .digest .ideas {
+    grid-template-columns: 1fr;
   }
-  .digest .head small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .digest .heard > :first-child {
+    border-top: 0;
   }
-  .digest .head {
-    margin-bottom: 0;
+}
+/* телефон прямо: сводка стоит на месте кнопок приборов, графики над ней целы */
+@media (max-width: 660px) {
+  .digest,
+  .digest.left {
+    position: static;
+    width: auto;
+    max-height: none;
+    padding: 2px 2px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    animation: none;
   }
-  .digest h4 {
-    margin: 4px 0 6px;
-    padding-top: 7px;
+  .sheeted #tools {
+    display: none;
   }
 }
 /* телефон на боку: столбец с той стороны, где нет прицела */
@@ -256,11 +213,11 @@
   .digest.left {
     top: calc(52px + var(--safe-top));
     right: 8px;
-    bottom: 8px;
+    bottom: auto;
     left: auto;
     z-index: 6;
-    width: 320px;
-    max-height: none;
+    width: 340px;
+    max-height: calc(100% - 60px - var(--safe-top));
     padding: 8px 12px;
     background: #15100cf7;
   }

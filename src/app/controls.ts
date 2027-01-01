@@ -1,10 +1,12 @@
 /* ═══ ИГРА: КНОПКИ ═══ что делает каждая кнопка и каждый жест панели. Экран сообщает сюда, здесь решают */
+import type { ToolId } from '../core/types';
+import { skin } from '../skins/skin';
 import type { createHud } from '../ui/hud';
 import { nearest, SIZES, type Size } from '../ui/panel/layout';
 import { isMute, setMute, tick, wake } from '../ui/sound';
 import { lessonOf, seasoned } from './advice';
 import type { Game } from './game';
-import { PICK, SOLO } from './screen';
+import { PICK } from './screen';
 import { KIT, panelOf, type Choice } from './state';
 import { summaryOf } from './summary';
 
@@ -16,6 +18,31 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
     g.hud.look.show(null);
     g.draw();
   };
+  /* двойное нажатие на долину: ни кнопок, ни разреза, только природа и то, что лежит на земле */
+  g.stroll = (v) => {
+    if (v === g.hud.walk.on && !g.hello.on) return;
+    g.hello.show(false);
+    if (v && (g.boring.phase !== 'off' || g.session.state !== 'play' || show.working())) return;
+    g.tool = null;
+    g.message = '';
+    g.hud.look.show(null);
+    g.brief.close();
+    g.hud.walk.show(v);
+    g.strolled = true;
+    show.stroll(v, g.hud.walk.height);
+    g.aim();
+    g.draw();
+    g.fit();
+    /* вернулся: прицел стоит у последней находки, и она на экране */
+    if (!v && g.aimed) stage.look(g.aimed.x);
+  };
+  /* на графиках остался один прибор. Ещё раз: вернулись все */
+  const solo = (id: ToolId) => {
+    const all = KIT.filter((k) => g.session.readings.some((o) => o.id === k)),
+      alone = all.every((k) => show.hidden.has(k) === (k !== id));
+    for (const k of all) if (show.hidden.has(k) !== (!alone && k !== id)) show.toggle(k);
+    return !alone;
+  };
   return {
     pick(id) {
       wake();
@@ -23,8 +50,16 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       if (id === 'next') {
         /* выполнен: журнал выдаёт следующий. Сорван: тот же контракт на новом участке */
         g.task = pinned === null ? journal.stage : g.task + 1;
-        return g.start();
+        const won = g.session.state === 'won';
+        g.start();
+        /* следующий контракт игрок попросил сам: его и показываем */
+        if (won) g.brief.show();
+        else g.greet();
+        return g.draw();
       }
+      /* графики были раскрыты, приборы сложены: возвращаем и то и другое. Бурить тоже надо видя землю */
+      if (id === 'up') return g.resize('mid');
+      if (id === 'drill' && g.size === 'tall') g.size = 'mid';
       if (id === 'back') {
         g.boring.plan(false);
         g.tool = null;
@@ -55,11 +90,25 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       g.aim();
       g.draw();
     },
+    /* значок прибора: он остаётся на графиках один, а фраза говорит, что он здесь ответил и как его читать */
     layer(id) {
-      show.toggle(id);
-      /* один раз подсказываем, что прибор можно оставить одного */
-      if (!g.told && g.session.state === 'play' && !g.boring.live) g.message = SOLO;
-      g.told = true;
+      const l = g.state().layers.find((q) => q.id === id),
+        only = solo(id);
+      if (!g.boring.live && g.session.state === 'play' && !g.tool)
+        g.message =
+          only && l
+            ? {
+                head: `${l.name}: ${l.value || skin().sum.empty.toLowerCase()}`,
+                text: `${skin().lesson[id]?.look ?? ''}.`,
+              }
+            : '';
+      g.draw();
+    },
+    stroll: g.stroll,
+    /* фразу прочитали: нажатие её убирает и отдаёт место земле */
+    hush() {
+      if (g.tool || g.boring.phase !== 'off') return;
+      g.message = '';
       g.draw();
     },
     sound() {
@@ -74,16 +123,16 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
     /* сводка места: что здесь видел и что сказал каждый прибор */
     brief() {
       if (!g.aimed || g.boring.live) return;
+      if (g.hud.digest.open) return g.hud.digest.show(null);
       const done = g.session.readings.filter((o) => show.part(o) >= 1);
       g.message = '';
-      const section = g.lanes().find((l) => l.id === 'section'),
-        graph = g.hud.graph.getBoundingClientRect();
+      g.tool = null;
       g.hud.look.show(null);
-      g.hud.digest.show(summaryOf(g.session, done, g.aimed.x, g.inspect.noticed(g.aimed.x)), {
-        left: stage.toScreen(g.aimed.x, 0).x >= innerWidth / 2,
-        /* на телефоне лист растёт снизу и не выше нижнего края томограммы */
-        room: innerHeight - graph.top - (section ? section.top + section.height : 0) - 14,
-      });
+      g.hud.digest.show(
+        summaryOf(g.session, done, g.aimed.x, g.inspect.noticed(g.aimed.x)),
+        stage.toScreen(g.aimed.x, 0).x >= innerWidth / 2,
+      );
+      g.aim();
       g.draw();
     },
     size: (d) => g.resize(SIZES[SIZES.indexOf(g.size) + d] ?? g.size),
@@ -93,18 +142,26 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       g.folded = g.size;
       g.resize('low');
     },
-    /* подержал подпись прибора: на графиках остался он один. Ещё раз: вернулись все */
     solo(id) {
-      const all = KIT.filter((k) => g.session.readings.some((o) => o.id === k)),
-        alone = all.every((k) => show.hidden.has(k) === (k !== id));
-      for (const k of all) if (show.hidden.has(k) !== (!alone && k !== id)) show.toggle(k);
+      solo(id);
       g.draw();
     },
-    /* панель тянут пальцем: она встаёт на ближайшую из трёх высот */
+    /* панель едет за пальцем, а отпущенная встаёт на ближайшую из трёх высот. Смахнул: на следующую по ходу */
     pull(up, first) {
-      const tall = (q: Size) => panelOf(g.session, g.boring.live, q, g.buttons).height;
-      if (first) g.held = tall(g.size);
-      g.resize(nearest({ low: tall('low'), mid: tall('mid'), tall: tall('tall') }, g.held + up));
+      if (first) {
+        g.held = panelOf(g.session, g.boring.live, g.size, g.buttons).height;
+        g.hud.look.show(null);
+      }
+      g.free = Math.max(0, g.held + up);
+      g.hud.peek(g.state());
+    },
+    drop(flick) {
+      const tall = (q: Size) => panelOf(g.session, g.boring.live, q, g.buttons).height,
+        near = nearest({ low: tall('low'), mid: tall('mid'), tall: tall('tall') }, g.free ?? 0),
+        to = flick ? SIZES[SIZES.indexOf(g.size) + flick] : near;
+      g.free = null;
+      g.size = to ?? near;
+      g.draw();
     },
   };
 };

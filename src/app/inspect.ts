@@ -157,6 +157,8 @@ export const createInspect = (d: {
     };
   };
   return {
+    /* как зовут то, что под прицелом: порода, след или кость */
+    name: (x: number, depth: number) => find(x, depth)?.card.name ?? '',
     /* есть ли под курсором что-то особенное, а не просто порода */
     odd(x: number, depth: number) {
       return !!find(x, depth)?.key;

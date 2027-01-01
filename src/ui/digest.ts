@@ -1,5 +1,6 @@
-/* сводка места: лист с наблюдениями и гипотезами. Томограмму не закрывает: на телефоне встаёт снизу, на кнопки приборов,
-   на широком экране сбоку над землёй. Строку можно нажать: на графиках останется этот прибор */
+/* «Что здесь?»: что приборы сказали об этом месте и чем это может быть.
+   Сверху гипотезы, под ними ответы, из которых они сложились, и приборы, которых здесь ещё не было: их можно взять
+   прямо отсюда. На телефоне встаёт на место кнопок приборов и сдвигает графики вверх, а не ложится на них */
 import type { ToolId } from '../core/types';
 import { skin } from '../skins/skin';
 
@@ -19,7 +20,6 @@ export interface Idea {
   short: string;
 }
 export interface Digest {
-  kind: string;
   title: string;
   eyes: string;
   loud: Noted[];
@@ -35,49 +35,44 @@ const el = (tag: string, cls = '', text = '') => {
   if (text) e.textContent = text;
   return e;
 };
-/* приборы одной строкой: значки в своих цветах */
-const icons = (name: string, ids: ToolId[], dim: boolean) => {
-  const e = el('span', dim ? 'set dim' : 'set');
-  e.append(
-    el('span', '', name),
-    ...ids.map((id) => {
-      const i = el('i');
-      i.innerHTML = skin().icon[id] ?? '';
-      i.style.setProperty('--tone', skin().tone[id]);
-      i.title = skin().trait[id];
-      return i;
-    }),
-  );
+const icon = (id: ToolId, tag = 'i') => {
+  const e = el(tag);
+  e.innerHTML = skin().icon[id] ?? '';
+  e.style.setProperty('--tone', skin().tone[id]);
   return e;
 };
-export const createDigest = (root: HTMLElement, on: { solo: (id: ToolId) => void }) => {
+/* на телефоне прямо сводка живёт внутри низа экрана, а не поверх него */
+const HAND = '(max-width: 660px)';
+export const createDigest = (
+  root: HTMLElement,
+  foot: HTMLElement,
+  on: { solo: (id: ToolId) => void; take: (id: ToolId) => void },
+) => {
   const card = el('div', 'card digest');
   let alone: ToolId | null = null;
   card.hidden = true;
   card.setAttribute('role', 'dialog');
   root.append(card);
-  const show = (
-    v: Digest | null,
-    o: { left: boolean; room: number } = { left: false, room: 0 },
-  ) => {
+  const show = (v: Digest | null, left = false) => {
     /* закрыли сводку: на графики возвращаются все приборы */
     if (!v && alone) on.solo(alone);
-    if (!v) alone = null;
+    alone = null;
     card.hidden = !v;
+    const home = matchMedia(HAND).matches ? foot : root;
+    if (card.parentElement !== home) home.append(card);
+    root.classList.toggle('sheeted', !!v && home === foot);
     if (!v) return;
     const w = skin().sum,
       head = el('div', 'head'),
-      rest = el('p', 'line'),
       shut = el('button', 'x', '×'),
+      ideas = el('div', 'ideas'),
       rows = v.loud.map((r) => {
         const b = el('button', 'row'),
-          icon = el('i'),
           level = el('em', '', r.level);
-        icon.innerHTML = skin().icon[r.id] ?? '';
         if (r.deep) level.append(el('small', '', r.deep));
         b.style.setProperty('--tone', skin().tone[r.id]);
-        b.append(icon, el('span', '', r.trait), level);
-        b.classList.toggle('solo', alone === r.id);
+        b.append(icon(r.id), el('span', '', r.trait), level);
+        b.title = w.tip;
         b.onclick = () => {
           on.solo(r.id);
           alone = alone === r.id ? null : r.id;
@@ -85,38 +80,42 @@ export const createDigest = (root: HTMLElement, on: { solo: (id: ToolId) => void
         };
         return b;
       }),
-      ideas = el('div', 'ideas');
+      /* тихие приборы просто значки, а незанятые это кнопки: взял и мерь прямо здесь */
+      calm = el('div', 'set'),
+      none = el('div', 'set idle');
     shut.setAttribute('aria-label', 'Закрыть');
     shut.onclick = () => show(null);
-    /* что игрок сам рассмотрел рядом, стоит первой строкой: это тоже наблюдение */
-    head.append(
-      el('small', '', v.eyes ? `${w.eyes}: ${v.eyes.toLowerCase()}` : v.kind),
-      el('b', '', v.title),
-      shut,
-    );
-    if (v.calm.length) rest.append(icons(w.calm, v.calm, false));
-    if (v.none.length) rest.append(icons(w.none, v.none, true));
+    head.append(el('b', '', v.title), shut);
     for (const i of v.ideas) {
       const e = el('div', 'idea'),
         pic = new Image();
       pic.src = `${import.meta.env.BASE_URL}${skin().art[i.shot] ?? i.shot}.webp`;
       pic.alt = '';
-      const says = el('small', '', i.says);
-      says.dataset.short = i.short;
-      e.append(pic, el('b', '', i.name), says);
+      e.append(pic, el('b', '', i.name), el('small', '', i.short));
       ideas.append(e);
     }
-    card.replaceChildren(
-      head,
-      ...rows,
-      ...(rest.childElementCount ? [rest] : []),
-      ...(v.ideas.length ? [el('h4', '', w.ideas), ideas] : []),
-      el('p', 'caution', v.caution),
-      ...(rows.length ? [el('p', 'tip', w.tip)] : []),
+    calm.append(el('span', '', w.calm), ...v.calm.map((id) => icon(id)));
+    none.append(
+      el('span', '', w.none),
+      ...v.none.map((id) => {
+        const b = icon(id, 'button');
+        b.title = skin().name[id] ?? w.none;
+        b.setAttribute('aria-label', `Взять прибор: ${skin().name[id] ?? skin().trait[id]}`);
+        b.onclick = () => {
+          show(null);
+          on.take(id);
+        };
+        return b;
+      }),
     );
-    card.classList.toggle('left', o.left);
-    card.classList.toggle('many', v.ideas.length > 2);
-    card.style.setProperty('--room', `${Math.max(220, o.room)}px`);
+    /* гипотезы без оговорки читаются как ответ, поэтому оговорка стоит сразу под ними */
+    const guess = el('div', 'guess'),
+      facts = el('div', 'heard');
+    guess.append(...(v.ideas.length ? [ideas] : []), el('p', 'caution', v.caution));
+    if (v.eyes) guess.append(el('p', 'eyes', `${w.eyes}: ${v.eyes.toLowerCase()}`));
+    facts.append(...rows, ...(v.calm.length ? [calm] : []), ...(v.none.length ? [none] : []));
+    card.replaceChildren(head, guess, facts);
+    card.classList.toggle('left', left);
     card.scrollTop = 0;
   };
   return {

@@ -1,4 +1,4 @@
-/* всё, что лежит поверх земли: прицел с кнопкой заказа, след курсора, имена слоёв и метки глубины.
+/* всё, что лежит поверх земли: прицел с кнопкой заказа, след курсора и метки глубины.
    Прицел стоит там, куда нажали. Деньги списывает только кнопка заказа. С мышью она стоит у прицела, на телефоне
    внизу, в плашке урока: там её достаёт большой палец, и нажатие на землю в неё не попадёт */
 import { digits, METRE } from '../content/scale';
@@ -11,6 +11,8 @@ export interface SightView {
   /* где стоит прицел: точка на поверхности и точка в глубине */
   top: Dot | null;
   spot: Dot | null;
+  /* что под прицелом: порода или находка. Пусто, если прибор уже выбран */
+  name: string;
   deep: string;
   place: string;
   tone: string;
@@ -20,13 +22,10 @@ export interface SightView {
   ghost: Dot | null;
   /* что можно заказать прямо здесь. Пусто: прибор не выбран */
   order: { text: string; price: string; off: boolean } | null;
-  /* это место мерили уже два прибора: подпись зовёт в сводку */
-  brief: string;
   floor: number;
   /* ниже этого подпись с кнопкой не опускается */
   limit: number;
   depthY: (d: number) => number;
-  layers: { name: string; y: number }[];
 }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
   const e = document.createElement(tag);
@@ -34,12 +33,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   e.textContent = text;
   return e;
 };
-export const createSight = (
-  root: HTMLElement,
-  dock: HTMLElement,
-  onOrder: () => void,
-  onBrief: () => void,
-) => {
+/* тот же текст второй раз не пишем: Safari и Telegram на Mac теряют нажатие, если слово под пальцем подменили */
+const write = (e: HTMLElement, t: string) => {
+  if (e.textContent !== t) e.textContent = t;
+};
+export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () => void) => {
   const line = el('div', 'cursor'),
     ghost = el('div', 'ghost'),
     spot = el('div', 'spot'),
@@ -47,26 +45,18 @@ export const createSight = (
     where = el('div', 'where'),
     deep = el('b'),
     place = el('small'),
-    sum = el('button', 'sum'),
     order = el('button', 'order'),
     what = el('b'),
     price = el('span'),
     scale = el('div', 'scale');
   where.append(deep, place);
-  sum.onclick = onBrief;
   order.append(what, price);
   order.onclick = onOrder;
-  note.append(where, sum, order);
+  note.append(where, order);
   const marks = [500, 1000, 1500, 2000].map((v) => {
     const m = el('span', '', `${digits(v)} м`);
     scale.append(m);
     return { m, d: v / METRE };
-  });
-  const names = Array.from({ length: 5 }, () => {
-    const e = el('em');
-    e.hidden = true;
-    scale.append(e);
-    return e;
   });
   const move = (e: HTMLElement, p: Dot) =>
     (e.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`);
@@ -76,9 +66,6 @@ export const createSight = (
     move(e, p);
     e.style.height = `${Math.max(0, floor - p.y)}px`;
   };
-  /* где сейчас стоит подпись прицела и докуда справа доходят имена слоёв */
-  let box: (Dot & { w: number; h: number }) | null = null;
-  const NAME = 130;
   return {
     parts: [scale, ghost, line, spot, note],
     draw(v: SightView) {
@@ -98,24 +85,21 @@ export const createSight = (
       if (order.parentElement !== home) home.append(order);
       if (!by || v.quiet) order.hidden = true;
       if (by && !v.quiet) {
-        deep.textContent = v.deep;
-        deep.hidden = !v.deep;
-        place.textContent = v.place;
-        sum.textContent = v.brief;
-        sum.hidden = !v.brief || !!v.order;
+        /* прицел ушёл за край земли: глубины на экране нет, остаётся только место */
+        const under = at ? v.deep : '';
+        write(deep, v.name && at ? v.name : under || v.place);
+        write(place, !at ? '' : v.name ? `${under} · ${v.place}` : under ? v.place : '');
+        place.hidden = !place.textContent;
         order.hidden = !v.order;
         if (v.order) {
-          what.textContent = v.order.text;
-          price.textContent = v.order.price;
+          write(what, v.order.text);
+          write(price, v.order.price);
           price.hidden = !v.order.price;
           order.disabled = v.order.off;
         }
         const w = note.offsetWidth,
           h = note.offsetHeight,
-          put = (p: Dot) => {
-            move(note, p);
-            box = { ...p, w, h };
-          },
+          put = (p: Dot) => move(note, p),
           low = v.limit - h - 8,
           fit = (x: number) => Math.max(8, Math.min(innerWidth - w - 8, x));
         /* между шапкой и фразой места не осталось: где стоит прицел, видно по вертикали на графике */
@@ -140,21 +124,8 @@ export const createSight = (
           });
         }
       }
-      /* на узком экране фраза внизу занимает всю ширину: имя слоя под неё не залезает */
-      const end = innerWidth < 760 ? v.limit - 12 : v.floor - 14,
-        /* имя слоя не прячется под прицелом и его подписью: у левого края уступает им место */
-        under = (y: number) =>
-          (!!at && at.x < NAME && Math.abs(at.y - y) < 32) ||
-          (!!box && !note.hidden && box.x < NAME && y > box.y - 12 && y < box.y + box.h + 12);
-      if (note.hidden) box = null;
-      names.forEach((e, i) => {
-        const l = v.layers[i],
-          y = l?.y ?? -1;
-        e.hidden = !l || y > end || y < 120 || under(y);
-        if (e.hidden) return;
-        if (e.textContent !== l.name) e.textContent = l.name;
-        e.style.transform = `translateY(${y}px)`;
-      });
+      /* на узком экране фраза внизу занимает всю ширину: метка глубины под неё не залезает */
+      const end = innerWidth < 760 ? v.limit - 12 : v.floor - 14;
       for (const { m, d } of marks) {
         const y = v.depthY(d);
         m.hidden = y > Math.min(v.floor - 72, end) || y < 90;

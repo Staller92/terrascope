@@ -19,9 +19,12 @@ export const ramp = (a: number, b: number, x: Node): Node => {
 const loader = new THREE.TextureLoader();
 const base = import.meta.env.BASE_URL;
 const cache = new Map<string, Promise<THREE.Texture>>();
+/* сколько картинок попросили и сколько пришло: по ним идёт полоса загрузки */
+export const pictures = { asked: 0, got: 0, tell: () => {} };
 export const picture = (path: string, wrap: 'both' | 'x' | 'none' = 'none', color = true) => {
   const key = `${path}|${wrap}`;
-  if (!cache.has(key))
+  if (!cache.has(key)) {
+    pictures.asked++;
     cache.set(
       key,
       loader.loadAsync(`${base}${skin().art[path] ?? path}.webp`).then((t) => {
@@ -30,9 +33,12 @@ export const picture = (path: string, wrap: 'both' | 'x' | 'none' = 'none', colo
         t.wrapS = wrap === 'none' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
         t.wrapT = wrap === 'both' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
         t.anisotropy = 4;
+        pictures.got++;
+        pictures.tell();
         return t;
       }),
     );
+  }
   return cache.get(key)!;
 };
 

@@ -27,6 +27,10 @@ export const createShow = (stage: Stage) => {
   const aim = createAim(),
     pole = createPole(),
     bore = createBoreView(stage);
+  /* что спрятано на время прогулки */
+  const away = new Set<THREE.Object3D>();
+  let walking = false;
+  let signs: ReturnType<typeof buildSigns> | null = null;
   let work: Tween | null = null;
   let finds: Promise<void> | undefined;
   let rocks: ReturnType<typeof buildRegion> | null = null,
@@ -80,6 +84,9 @@ export const createShow = (stage: Stage) => {
     },
     begin(s: Session) {
       session = s;
+      stage.stroll(null);
+      walking = false;
+      away.clear();
       clear();
       layers.clear();
       parts.clear();
@@ -97,7 +104,7 @@ export const createShow = (stage: Stage) => {
       stage.scene.add(
         land.group,
         rocks.group,
-        buildSigns(s),
+        (signs = buildSigns(s)),
         traces.group,
         fossils.group,
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),
@@ -105,6 +112,34 @@ export const createShow = (stage: Stage) => {
         pole.begin(s.ground),
         bore.begin(s),
       );
+    },
+    /* прогулка: остаётся только то, что растёт и лежит на земле. Небо тянем выше: на высоком экране его не хватает */
+    stroll(on: boolean, sill: number) {
+      walking = on;
+      if (on) pole.at(null);
+      const keep = new Set<THREE.Object3D>([land!.group, signs!]);
+      for (const o of stage.scene.children) {
+        if (keep.has(o)) continue;
+        if (on) {
+          if (o.visible) away.add(o);
+          o.visible = false;
+        } else if (away.has(o)) o.visible = true;
+      }
+      if (!on) away.clear();
+      for (const o of land!.group.children.slice(0, 2)) o.scale.y = on ? 1.95 : 1;
+      stage.stroll(on ? session.ground : null, sill);
+    },
+    /* игрок вернулся: всё купленное и пробуренное до перерыва уже на местах */
+    restore() {
+      for (const o of session.readings) {
+        const layer = buildLayer(session, o);
+        layer.show(1);
+        layers.set(o, layer);
+        parts.set(o, 1);
+        stage.scene.add(layer.group);
+      }
+      settle();
+      bore.restore(session.holes);
     },
     /* прибор работает: сцена живёт пару секунд, след под землёй остаётся */
     async read(o: Reading) {
@@ -172,7 +207,9 @@ export const createShow = (stage: Stage) => {
     column: (x: number) => rocks?.column(x) ?? null,
     aim: aim.at,
     /* куда смотрит игрок: там стоит веха и светит фонарь */
-    look: pole.at,
+    look: (...to: Parameters<typeof pole.at>) => {
+      if (!walking) pole.at(...to);
+    },
     bore,
     /* земля раскрывается от найденного места: точные слои, руда, вода, пустоты */
     async reveal(world: World, at: { x: number; y: number }) {
