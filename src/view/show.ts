@@ -10,21 +10,13 @@ import { createPole } from './aim/pole';
 import type { Column } from './inrock';
 import { buildLayer, type Layer } from './marks';
 import type { Stage, Tween } from './stage';
-import * as flat from './strata';
-import * as beds from './strata2';
+import { buildRegion, buildTruth, loadRocks } from './strata';
 import { skin } from '../skins/skin';
 import { buildFossils, loadFossils } from './fossils';
 import { buildTraces } from './traces';
 import { loadGear } from './survey/kit';
 import { createBoreView } from './bore';
 import { loadRig } from './well';
-
-/* вариант разреза с пластами внутри слоёв лежит рядом и включается адресом ?strata=2, пока автор не выбрал.
-   Старый вид закрыт замком `base` и остаётся по умолчанию */
-const { buildRegion, buildTruth, loadRocks } =
-  (new URLSearchParams(location.search).get('strata') ?? import.meta.env.VITE_STRATA) === '2'
-    ? beds
-    : flat;
 
 export const createShow = (stage: Stage) => {
   let session: Session;

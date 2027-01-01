@@ -5,7 +5,7 @@ import { buildBirds } from './birds';
 import { keep, material, noise, ORDER, picture, time, type Node, ramp } from './art';
 
 const WIDE = 4000;
-/* файл, метры ниже и выше линии земли (как в art/blender/land.py), доля движения, порядок */
+/* файл, метры ниже и выше линии земли (как в art/blender/valley.py), доля движения, порядок */
 const LAYERS = [
   { id: 'sky', low: 0, high: 520, move: 0.03, order: ORDER.sky },
   { id: 'clouds', low: 0, high: 520, move: 0.06, order: ORDER.sky + 1 },

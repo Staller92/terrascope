@@ -1,6 +1,6 @@
-"""Альпийская долина: новый пейзаж теми же слоями и в том же кадре, что land.py и sky.py. Облик valley, прежний пейзаж не тронут.
+"""Альпийская долина: пейзаж игры слоями (небо, облака, дальний, средний, ближний план, кромка дёрна).
 Сцена читает скачанные сканы (valley/scans.py), поэтому запускаем с ключом -I: python3 -I art/blender/valley.py
-python3 art/blender/valley.py                 все слои в public/mods/valley
+python3 art/blender/valley.py                 все слои в public/land
 python3 art/blender/valley.py far mid         только эти
 WIDTH=2048 SS=1 SAMPLES=12 OUT=/tmp/valley/draft python3 art/blender/valley.py mid      черновик: PNG в свою папку
 SS: во сколько раз крупнее считать кадр перед уменьшением, от этого хвоя и трава чёткие
@@ -38,13 +38,13 @@ FILL = {'far': 0.3, 'mid': 0.3}
 
 def keep(name, p, quality=90):
     if not OUT:
-        return save(f'mods/valley/{name}.webp', p, {'far': 86, 'mid': 86}.get(name, quality))  # картинка не тяжелее 300 КБ
+        return save(f'land/{name}.webp', p, {'far': 86, 'mid': 86}.get(name, quality))  # картинка не тяжелее 300 КБ
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray((np.clip(p, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, f'{name}.png'))
 
 
 def shoot(name):
-    """кадр слоя: та же камера и те же границы, что в land.py"""
+    """кадр слоя: камера и границы, которых ждёт src/view/land.ts"""
     a, b, low, high = LAYERS[name]
     s = bpy.context.scene
     s.cycles.transparent_max_bounces = 24

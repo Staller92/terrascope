@@ -24,8 +24,8 @@
 | -------------------------------- | ---------------------------------- | ------------- |
 | шесть пород                      | `art/blender/rocks.py`             | `public/rock` |
 | шесть руд, графит, торий, плита  | `art/blender/ores.py`              | `public/ore`  |
-| горы, долина, луг, трава у среза | `art/blender/land.py`, `plants.py` | `public/land` |
-| небо и облака                    | `art/blender/sky.py`               | `public/land` |
+| горы, долина, луг, трава у среза | `art/blender/valley.py`, `valley/` | `public/land` |
+| небо и облака                    | `art/blender/valley/skies.py`      | `public/land` |
 | вышка                            | `art/blender/rig.py`               | `public/rig`  |
 
 Свет запечён в картинки, поэтому в игре он почти ничего не стоит. Живые только лампа у бура, туман, облака и вода. Рядом с каждой породой лежит `-relief`: по нему лампа освещает сколы.

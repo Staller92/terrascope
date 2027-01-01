@@ -40,8 +40,7 @@ addEventListener('unhandledrejection', (e) => trouble(e.reason));
 
 const query = new URLSearchParams(location.search);
 /* облик выбирается один раз при запуске: ?skin=имя */
-/* облик по умолчанию прежний. Сборка для показа автору может включить новый: VITE_SKIN=valley */
-choose(query.get('skin') ?? (import.meta.env.VITE_SKIN || null));
+choose(query.get('skin'));
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
   root = document.querySelector<HTMLElement>('#hud')!;
 const stage = await createStage(canvas),

@@ -1,4 +1,6 @@
-/* слои земли из запечённых плиток. Рисунок знает только линии слоёв: где руда, порода не выдаёт */
+/* слои земли из запечённых плиток. Слой это пачка пластов разного тона: они идут вдоль кровли слоя, глубже мягко гнутся,
+   местами выклиниваются линзами, в известняке и граните видны трещины.
+   Рисунок знает только линии слоёв: где руда, вода и пустоты, порода не выдаёт */
 import * as THREE from 'three/webgpu';
 import {
   attribute,
@@ -41,6 +43,67 @@ const ROCKS = [
 const WIDE = 1024,
   STEP = 8,
   MARGIN = 900;
+/* пачка пластов в слое. thick: средняя толщина пласта, fold и wave: как сильно и как широко пласты гуляют вглубь слоя,
+   tone: разброс светлее-темнее, warm и cool: оттенок рыжих и серых пластов, seam: тёмный шов между пластами,
+   lens: длина линз, joint и lean: шаг трещин и их наклон. Порядок как у ROCKS, у суглинка пластов нет */
+interface Beds {
+  thick?: number;
+  fold?: number;
+  wave?: number;
+  tone?: number;
+  warm?: [number, number, number];
+  cool?: [number, number, number];
+  seam?: number;
+  lens?: number;
+  joint?: number;
+  lean?: number;
+}
+const BEDS: (Beds | null)[] = [
+  null,
+  {
+    thick: 40,
+    fold: 18,
+    wave: 820,
+    tone: 0.2,
+    warm: [1.14, 0.84, 0.74],
+    cool: [0.84, 0.8, 0.86],
+    seam: 0.16,
+    lens: 1500,
+  },
+  {
+    thick: 24,
+    fold: 30,
+    wave: 700,
+    tone: 0.28,
+    warm: [1.1, 0.74, 0.52],
+    cool: [0.95, 0.97, 1.0],
+    seam: 0.22,
+    lens: 1100,
+  },
+  {
+    thick: 15,
+    fold: 52,
+    wave: 640,
+    tone: 0.3,
+    warm: [1.16, 0.84, 0.78],
+    cool: [0.74, 0.82, 1.0],
+    seam: 0.3,
+    lens: 900,
+  },
+  {
+    thick: 34,
+    fold: 24,
+    wave: 900,
+    tone: 0.2,
+    warm: [1.06, 0.9, 0.72],
+    cool: [0.86, 0.9, 0.96],
+    seam: 0.26,
+    lens: 1500,
+    joint: 170,
+    lean: 0.12,
+  },
+  { joint: 240, lean: 0.55 },
+];
 interface Fault {
   x: number;
   k: number;
@@ -55,6 +118,67 @@ export const loadRocks = async () => {
       relief: await picture(`rock/${r.id}-relief`, r.wrap, false),
     })),
   );
+};
+
+/* насколько пласт в этом месте ушёл от ровной линии: у кровли ноль, глубже в слой мягкая складка.
+   Тот же сдвиг получает и рисунок плитки, поэтому трещины породы гнутся вместе с пластами */
+const folded = (k: number, down: Node, q: Node): Node => {
+  const B = BEDS[k];
+  if (!B?.fold) return down;
+  return down
+    .add(
+      noise(B.wave!, q)
+        .g.sub(0.5)
+        .mul(B.fold)
+        .mul(ramp(0, 70, down)),
+    )
+    .add(
+      noise(B.wave! * 0.31, q)
+        .r.sub(0.5)
+        .mul(B.fold * 0.14)
+        .mul(ramp(0, 40, down)),
+    );
+};
+/* раскрашивает слой пачкой пластов. q: место в мире, bed: вниз от кровли слоя вместе со складкой, deep: вниз от земли */
+const bedded = (k: number, plain: Node, bed: Node, q: Node, deep: Node): Node => {
+  const B = BEDS[k];
+  if (!B) return plain;
+  let rock = plain;
+  if (B.thick) {
+    const one = vec3(1, 1, 1),
+      flat = bed.div(B.thick),
+      /* пласты разной толщины: счёт идёт неровно */
+      b = flat.add(
+        noise(1, vec2(flat.mul(0.113), k * 0.53))
+          .r.sub(0.5)
+          .mul(1.7),
+      ),
+      i = b.floor(),
+      f = b.fract(),
+      /* у каждого пласта свои три случайных числа: тон, рыжина, серость. Растягиваем их, чтобы пласты спорили */
+      dice = (n: Node) => noise(1, vec2(n.mul(0.173).add(k * 0.37), n.mul(0.071).add(0.21))),
+      raw: Node = mix(dice(i), dice(i.add(1)), ramp(0.84, 1, f)) as Node,
+      tone = mix(float(1 - B.tone!), float(1 + B.tone!), ramp(0.3, 0.7, raw.r)),
+      warm = mix(one, vec3(...B.warm!), ramp(0.5, 0.62, raw.g)),
+      cool = mix(one, vec3(...B.cool!), ramp(0.52, 0.64, raw.b)),
+      /* линза: часть пластов светлеет только на куске своей длины и сходит на нет */
+      lens = ramp(0.54, 0.64, noise(B.lens!, vec2(q.x, i.mul(173))).b).mul(ramp(0.42, 0.55, raw.g)),
+      seam = float(1).sub(ramp(0.09, 0, f).mul(B.seam!));
+    rock = rock
+      .mul(tone)
+      .mul(warm)
+      .mul(cool)
+      .mul(mix(one, vec3(1.2, 1.15, 1.02), lens))
+      .mul(seam);
+  } else rock = rock.mul(noise(1700, q).r.mul(0.4).add(0.8));
+  if (B.joint) {
+    /* трещины: тонкие тёмные линии с наклоном, кусками, а не сплошной сеткой */
+    const along = q.x.add(deep.mul(B.lean!)).add(noise(560, q).r.mul(110)).div(B.joint),
+      gap = along.fract().sub(0.5).abs().mul(B.joint),
+      here = ramp(0.44, 0.56, noise(900, q).g);
+    rock = rock.mul(float(1).sub(ramp(2.2, 0.6, gap).mul(here).mul(0.5)));
+  }
+  return rock;
 };
 
 /* сколько света даёт лампа на неровной стене. far: на каком расстоянии он слабеет вдвое, high: как далеко лампа от стены */
@@ -83,14 +207,16 @@ const skin = (k: number) => {
     cuts: Node = attribute('cuts', 'vec3'),
     p = positionWorld.xy,
     deep = p.y.negate();
-  const v = (along ? down : deep).div(tall);
+  const bed = folded(k, down, p.add(shift));
+  const v = (along ? bed : deep).div(tall);
   const uv = vec2(p.x.add(shift).div(WIDE), wrap === 'x' ? v.clamp(0.004, 0.99) : v);
   /* второй, сдвинутый кусок той же плитки поверх первого: повтора не видно */
   const uv2 = uv.add(vec2(0.37, wrap === 'x' ? 0 : 0.43)),
     swap = ramp(0.47, 0.53, noise(1300, p.add(shift)).b);
   const crisp: Node = mix(texture(color, uv), texture(color, uv2), swap).rgb,
     blur = (textureLevel(color, uv, float(6) as Node) as Node).rgb,
-    rock = mix(crisp, blur, soft).mul(light);
+    plain = mix(crisp, blur, soft).mul(light);
+  const rock = bedded(k, plain, bed, p.add(shift), deep);
   const bump = mix(texture(relief, uv), texture(relief, uv2), swap);
 
   const rough = noise(420).r.sub(0.5).mul(26).add(noise(74).g.sub(0.5).mul(11));

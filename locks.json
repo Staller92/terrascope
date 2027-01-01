@@ -12,13 +12,12 @@
     },
     {
       "id": "base",
-      "words": "этот дизайн мне в целом нравится, давай его за основу возьмём",
-      "since": "2026-12-31",
+      "words": "Оставляй его как основной и убери другой: новая долина и пласты в слоях",
+      "since": "2027-01-01",
       "files": [
         "art/blender/rocks.py",
-        "art/blender/land.py",
-        "art/blender/sky.py",
-        "art/blender/plants.py",
+        "art/blender/valley.py",
+        "art/blender/valley/*.py",
         "art/blender/fleet/fossils.py",
         "public/rock/**",
         "public/land/**",
@@ -30,7 +29,7 @@
         "src/view/traces.ts",
         "src/view/inrock.ts"
       ],
-      "print": "ac4111fe94ca2d5a"
+      "print": "727a982e308c32fc"
     }
   ]
 }
