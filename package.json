@@ -15,6 +15,7 @@
     "play": "vite-node tools/play.ts --",
     "world": "vite-node tools/export-world.ts --",
     "shots": "node tools/shots.mjs",
+    "cover": "node tools/cover.mjs",
     "press": "node tools/press.mjs",
     "fit": "node tools/fit.mjs",
     "lock": "node tools/locks.mjs lock",

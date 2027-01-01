@@ -129,6 +129,18 @@ export const createShow = (stage: Stage) => {
       for (const o of land!.group.children.slice(0, 2)) o.scale.y = on ? 1.95 : 1;
       stage.stroll(on ? session.ground : null, sill);
     },
+    /* игрок вернулся: всё купленное и пробуренное до перерыва уже на местах */
+    restore() {
+      for (const o of session.readings) {
+        const layer = buildLayer(session, o);
+        layer.show(1);
+        layers.set(o, layer);
+        parts.set(o, 1);
+        stage.scene.add(layer.group);
+      }
+      settle();
+      bore.restore(session.holes);
+    },
     /* прибор работает: сцена живёт пару секунд, след под землёй остаётся */
     async read(o: Reading) {
       work?.finish();

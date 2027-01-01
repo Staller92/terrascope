@@ -16,12 +16,17 @@ export const createWalk = (root: HTMLElement, on: () => void) => {
     get on() {
       return !bar.hidden;
     },
+    /* под приветствием строка не нужна: там свои кнопки */
+    quiet(v: boolean) {
+      bar.classList.toggle('quiet', v);
+    },
     /* сколько она занимает снизу, px */
     get height() {
       return bar.offsetHeight;
     },
     show(v: boolean) {
       bar.hidden = !v;
+      bar.classList.remove('quiet');
       root.classList.toggle('stroll', v);
     },
   };

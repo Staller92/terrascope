@@ -1,7 +1,7 @@
 /* ═══ БУРЕНИЕ ═══ план → спуск → развилка → развязка.
    Скважину ведут правила (session.spud), здесь только темп, камера и вопросы игроку.
    Части: run.ts общее состояние, forks.ts развилки, events.ts события долота, endings.ts развязки */
-import type { Point } from '../../core/types';
+import type { Bore, BoreEvent, Point } from '../../core/types';
 import { ROCKS } from '../../content/rocks';
 import { digits, metres } from '../../content/scale';
 import { skin } from '../../skins/skin';
@@ -80,6 +80,11 @@ export const createBoring = (d: Deps) => {
     if (!st.route?.ok) return;
     const b = S().spud({ x0: st.x0, aims: st.aims });
     if (!b) return;
+    open(b);
+    d.message('');
+    d.draw();
+  };
+  const open = (b: Bore) => {
     st.B = b;
     st.route = null;
     st.fast = false;
@@ -93,8 +98,6 @@ export const createBoring = (d: Deps) => {
     skin().sting.start();
     show.aim(null);
     show.bore.open(b);
-    d.message('');
-    d.draw();
   };
   /* ── ручки ── */
   const seg = (from: Point, to: Point) => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
@@ -136,6 +139,15 @@ export const createBoring = (d: Deps) => {
       st.ownRig = false;
       stage.follow(null);
       drillNoise(0, 0, 0);
+    },
+    /* вернулись посреди скважины: вышка стоит, как её оставили, и последний вопрос задаётся снова */
+    resume(b: Bore, aims: Point[], e: BoreEvent | null) {
+      show.bore.restore(b.branches);
+      open(b);
+      st.x0 = b.pts[0][0];
+      st.aims = aims;
+      if (e && ['ping', 'hard', 'water', 'void', 'dud', 'hit'].includes(e.k)) on(e);
+      else ask(`Стоим на ${depth()} м`, onward(), ahead(90));
     },
     /* войти в план и выйти из него */
     plan(onn: boolean) {

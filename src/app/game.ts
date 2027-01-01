@@ -2,7 +2,10 @@
    Один такой предмет на всю игру: его создаёт main.ts, остальные файлы src/app читают и меняют */
 import type { Session, ToolId } from '../core/types';
 import type { Journal } from '../meta/journal';
+import type { Camp, watchCamp } from '../meta/camp';
+import type { createAbout } from '../ui/about';
 import type { createBrief } from '../ui/brief';
+import type { createHello } from '../ui/hello';
 import type { createCards } from '../ui/card';
 import type { createHud, HudState, Say } from '../ui/hud';
 import type { Size } from '../ui/panel/layout';
@@ -57,6 +60,11 @@ export interface Game {
   journal: Journal;
   hud: ReturnType<typeof createHud>;
   brief: ReturnType<typeof createBrief>;
+  hello: ReturnType<typeof createHello>;
+  about: ReturnType<typeof createAbout>;
+  /* запись экспедиции. keep: вести ли её */
+  camp: ReturnType<typeof watchCamp> | null;
+  keep: boolean;
   cards: ReturnType<typeof createCards>;
   inspect: ReturnType<typeof createInspect>;
   boring: ReturnType<typeof createBoring>;
@@ -67,7 +75,14 @@ export interface Game {
   lanes: () => ReturnType<typeof panelOf>['lanes'];
   draw: () => void;
   fit: () => void;
-  start: () => void;
+  /* новый участок. saved: запись экспедиции, которую надо продолжить */
+  start: (saved?: Camp | null) => void;
+  /* первая подсказка на участке */
+  greet: () => void;
+  /* встретить новичка: живая долина, имя игры и кнопка */
+  welcome: () => void;
+  /* начать первую экспедицию: из долины к работе, контракт открыт */
+  embark: () => void;
   /* с какого прибора начать в самом первом контракте */
   first: () => ToolId | null;
   /* «Контракт 2 из 6», после сезона «Свободная разведка» */

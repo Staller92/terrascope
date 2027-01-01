@@ -60,7 +60,7 @@ const look = () => {
     деньги: all('header .purse > *'),
     фраза: all('.say'),
     заказ: all('.note'),
-    карточка: all('.look, .verdict, .digest'),
+    карточка: all('.look, .verdict, .digest, .brief'),
     значки: all('.bar'),
     ручка: all('.handle'),
     кнопки: all('#tools button'),
@@ -135,7 +135,10 @@ for (const size of names) {
   const press = (n) =>
     go((n) => {
       const b = [...document.querySelectorAll('#hud button')].find(
-        (b) => (b.getAttribute('aria-label') ?? b.textContent).startsWith(n) && !b.disabled,
+        (b) =>
+          (b.getAttribute('aria-label') ?? b.textContent).startsWith(n) &&
+          !b.disabled &&
+          b.offsetParent,
       );
       if (!b) throw new Error('нет кнопки ' + n);
       b.click();
@@ -166,9 +169,20 @@ for (const size of names) {
       n,
     );
 
-  await open('seed=12&ore=gold&task=3&brief');
-  await check('1-задание');
-  await press('За работу');
+  await open('seed=12&ore=gold&task=3&hello');
+  await check('0-приветствие');
+  await press('Об игре');
+  await check('0b-об-игре');
+  await press('Закрыть');
+  await press('Свободный осмотр');
+  await check('0c-прогулка');
+  await open('seed=12&ore=gold&task=3');
+  await check('1-долина');
+  await press('Контракты');
+  await check('1b-контракт');
+  await go(() => (document.querySelector('.guide').open = true));
+  await check('1c-справочник');
+  await press('Принять контракт');
   await page.mouse.click(width * 0.6, height * 0.42);
   await check('2-осмотр');
   await tool('Сейсмика');

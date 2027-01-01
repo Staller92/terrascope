@@ -20,7 +20,8 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
   };
   /* двойное нажатие на долину: ни кнопок, ни разреза, только природа и то, что лежит на земле */
   g.stroll = (v) => {
-    if (v === g.hud.walk.on) return;
+    if (v === g.hud.walk.on && !g.hello.on) return;
+    g.hello.show(false);
     if (v && (g.boring.phase !== 'off' || g.session.state !== 'play' || show.working())) return;
     g.tool = null;
     g.message = '';
@@ -49,7 +50,12 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       if (id === 'next') {
         /* выполнен: журнал выдаёт следующий. Сорван: тот же контракт на новом участке */
         g.task = pinned === null ? journal.stage : g.task + 1;
-        return g.start();
+        const won = g.session.state === 'won';
+        g.start();
+        /* следующий контракт игрок попросил сам: его и показываем */
+        if (won) g.brief.show();
+        else g.greet();
+        return g.draw();
       }
       /* графики были раскрыты, приборы сложены: возвращаем и то и другое. Бурить тоже надо видя землю */
       if (id === 'up') return g.resize('mid');

@@ -95,10 +95,6 @@
   #hud.tight[data-aim='left'] .say {
     margin-inline: auto 192px;
   }
-  .brief {
-    top: 48%;
-    padding-block: 8px;
-  }
   /* при графиках земли мало: карточка породы ложится вдоль и на графики, а не на землю */
   .look.over,
   .look.over.left {
@@ -230,19 +226,5 @@
   }
   #hud footer {
     padding-bottom: 8px;
-  }
-}
-@media (max-height: 500px) and (min-width: 561px) and (max-width: 760px) {
-  .brief {
-    padding-block: 5px;
-  }
-  .brief h1 {
-    font-size: 20px;
-  }
-  .fact {
-    padding: 1px 0;
-  }
-  .fact dd {
-    font-size: 13px;
   }
 }

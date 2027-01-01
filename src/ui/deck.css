@@ -305,32 +305,11 @@
   #hud .facts > div:nth-child(2):not(:last-child) {
     display: none;
   }
-  .facts strong {
-    font-size: 16px;
-  }
   .say:has(.facts) span {
     overflow: hidden;
     font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  /* задание с одного взгляда */
-  .brief.short .extra {
-    display: none;
-  }
-  #hud .brief.short .more {
-    display: block;
-    grid-area: 3 / 1 / 4 / 3;
-    justify-self: center;
-    min-height: 40px;
-    padding: 0 16px;
-    border: 0;
-    background: none;
-    color: var(--soft);
-    font-size: 14.5px;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    cursor: pointer;
   }
 }
 /* телефон на боку */
@@ -363,7 +342,7 @@
   pointer-events: none;
 }
 /* ── прогулка по долине: остались природа, искры, карточка примет и выход ── */
-#hud.stroll > :not(.walk, .look, .glints) {
+#hud.stroll > :not(.walk, .look, .glints, .hello, .about) {
   display: none !important;
 }
 .walk {

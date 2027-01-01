@@ -11,15 +11,18 @@ import {
   readJournal,
   writeJournal,
 } from '../meta/journal';
+import { readCamp } from '../meta/camp';
+import { createAbout } from '../ui/about';
 import { createBrief } from '../ui/brief';
 import { setBuzzer } from '../ui/buzz';
 import { createCards } from '../ui/card';
 import { createCore, loadCore } from '../ui/core';
+import { createHello } from '../ui/hello';
 import { createHud } from '../ui/hud';
 import { createPanel } from '../ui/panel';
 import { createPlan } from '../ui/plan';
 import { createShow } from '../view/show';
-import { createStage } from '../view/stage';
+import { createStage, STILL } from '../view/stage';
 import { seasoned } from './advice';
 import { createAiming } from './aiming';
 import { createBoring, rockName } from './boring';
@@ -27,18 +30,15 @@ import { createControls } from './controls';
 import type { Game } from './game';
 import { openHost } from './host';
 import { createInspect } from './inspect';
+import { createLoading } from './loading';
 import { createOverlay } from './overlay';
 import { wirePointer } from './pointer';
 import { createScreen } from './screen';
 import { createStats } from './stats';
 
-/* игра не запустилась: игрок видит причину, а не пустой экран */
-const trouble = (e: unknown) => {
-  const p = document.querySelector('#wait');
-  if (p && e) p.textContent = `Игра не запустилась: ${e instanceof Error ? e.message : String(e)}`;
-};
-addEventListener('error', (e) => trouble(e.error));
-addEventListener('unhandledrejection', (e) => trouble(e.reason));
+const loading = createLoading();
+addEventListener('error', (e) => loading.fail(e.error));
+addEventListener('unhandledrejection', (e) => loading.fail(e.reason));
 /* землю рисует видеокарта. Где WebGL 2 нет или он выключен, игрок читает причину словами, а не ошибку из кода */
 const drawable = () => {
   try {
@@ -53,7 +53,7 @@ if (!drawable()) {
   const e = new Error(
     'этому браузеру не хватает WebGL 2, им рисуется земля. Обнови приложение или открой игру на другом устройстве',
   );
-  trouble(e);
+  loading.fail(e);
   throw e;
 }
 
@@ -65,6 +65,8 @@ const canvas = document.querySelector<HTMLCanvasElement>('#stage')!,
 const [stage, host] = await Promise.all([createStage(canvas), openHost()]),
   show = createShow(stage),
   journal = readJournal();
+/* заставка игры уже на экране: окно Telegram может убрать свою */
+host.ready();
 /* в Telegram журнал лежит ещё и в его облаке: он один на всех устройствах игрока */
 if (host.inside) {
   const far = parseJournal(await host.load('journal'));
@@ -110,8 +112,18 @@ createScreen(g);
 createAiming(g);
 g.hud = createHud(root, createControls(g));
 const { hud } = g;
-g.brief = createBrief(root, hud.task);
-g.cards = createCards(root, hud.chest, journal, host.open);
+g.brief = createBrief(root, hud.task, () => {
+  g.camp?.begin();
+  g.greet();
+  g.draw();
+});
+g.about = createAbout(root, host.open);
+g.cards = createCards(root, hud.chest, journal, () => g.about.show(true));
+g.hello = createHello(root, {
+  start: g.embark,
+  wander: () => g.stroll(true),
+  about: () => g.about.show(true),
+});
 g.inspect = createInspect({
   stage,
   show,
@@ -194,8 +206,17 @@ wirePointer(g);
 await show.load();
 loadCore();
 g.track('launch');
-g.start();
-document.querySelector('#wait')!.remove();
+/* снимки и проверки ставят участок сами: ни записи экспедиции, ни приветствия у них нет */
+const staged = STILL || pinned !== null || query.has('seed'),
+  saved = staged ? null : readCamp(),
+  known = journal.tasks > 0 || journal.xp > 0;
+g.keep = !staged;
+for (const e of ['pagehide', 'visibilitychange']) addEventListener(e, () => g.camp?.flush(), true);
+g.start(saved?.stage === g.task ? saved : null);
+if (query.has('brief')) g.brief.show();
+/* первый раз: встречает сама долина. Кто уже начинал, сразу попадает в свою экспедицию */
+if (query.has('hello') || (!staged && !known && !saved?.begun)) g.welcome();
+loading.done();
 /* для снимков и проверок в браузере */
 if (import.meta.env.DEV)
   Object.assign(window, {
@@ -209,4 +230,3 @@ if (import.meta.env.DEV)
     },
   });
 document.documentElement.dataset.ready = '1';
-host.ready();

@@ -22,6 +22,9 @@ export const ICON: Record<string, string> = {
   look: svg(
     '<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M6 12q6-7 12 0-6 7-12 0z"/><circle cx="12" cy="12" r="1.300" fill="currentColor"/>',
   ),
+  /* планшет со списком: контракты */
+  list: svg('<path d="M9 4H6v17h12V4h-3M9 3h6v4H9zM9 12h6M9 16h4"/>'),
+  book: svg('<path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zM12 6v14"/>'),
   up: svg('<path d="m6 15 6-6 6 6"/>'),
   down: svg('<path d="m6 9 6 6 6-6"/>'),
   chest: svg(

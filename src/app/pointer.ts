@@ -154,6 +154,7 @@ export const wirePointer = (g: Game) => {
   };
   listenKeys({
     back() {
+      if (g.about.on) return g.about.show(false);
       if (g.hud.walk.on) return g.stroll(false);
       if (g.brief.open) return g.brief.close();
       if (g.hud.look.open) return g.hud.look.show(null);

@@ -5,6 +5,7 @@ import type { OreId } from '../core/types';
 import { cash } from '../content/scale';
 import { contractAt, SEASON } from '../content/tasks';
 import { TOOLS } from '../content/tools';
+import { newCamp, replayCamp, watchCamp, type Back } from '../meta/camp';
 import { seasonDone } from '../meta/journal';
 import { listenTo } from '../signal/signal';
 import { skin } from '../skins/skin';
@@ -111,35 +112,68 @@ export const createScreen = (g: Game) => {
     root.classList.toggle('tight', innerHeight - foot < 300);
     stage.resize(g.session.W, g.session.D, foot);
   };
-  g.start = () => {
-    const t = contractAt(g.task, journal.streak),
+  /* участок контракта. Каждый раз новый: его зерно случайное, а недра знает только сессия.
+     Экран получает не место руды, а измеренный сигнал */
+  const site = (seed: number, streak: number) => {
+    const t = contractAt(g.task, streak),
       cfg = cloneConfig();
     Object.assign(cfg.map, t.c);
     cfg.money.budget = t.budget;
-    /* участок каждый раз новый: его зерно случайное, а недра знает только сессия.
-       Экран получает не место руды, а измеренный сигнал */
-    g.session = listenTo(
-      createSession({
-        seed: +(query.get('seed') ?? Math.floor(Math.random() * 1e6)),
-        mineral: (query.get('ore') as OreId) ?? t.m,
-        cfg,
-        tools: KIT,
-      }),
+    return listenTo(
+      createSession({ seed, mineral: (query.get('ore') as OreId) ?? t.m, cfg, tools: KIT }),
     );
-    g.track('contract', {
-      stage: g.task,
-      ore: g.session.mineral,
-      budget: t.budget,
-      streak: journal.streak,
-    });
+  };
+  g.start = (saved = null) => {
+    /* вернулся: те же дела на том же участке. Не сошлось, значит правила с тех пор поменялись, и участок будет новый */
+    let back: Back | null = null;
+    if (saved) {
+      g.session = site(saved.seed, saved.streak);
+      back = replayCamp(g.session, saved);
+    }
+    const seed = +(query.get('seed') ?? Math.floor(Math.random() * 1e6));
+    if (!back) g.session = site(seed, journal.streak);
+    const s = g.session,
+      budget = s.cfg.money.budget;
+    g.camp = g.keep
+      ? watchCamp(
+          s,
+          back ? saved! : newCamp({ seed, ore: s.mineral, stage: g.task, streak: journal.streak }),
+        )
+      : null;
+    if (!back)
+      g.track('contract', { stage: g.task, ore: s.mineral, budget, streak: journal.streak });
     g.tool = null;
     g.over = false;
     g.size = g.was ?? g.size;
     g.was = null;
-    /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать */
-    g.aimed = { x: g.session.W / 2, depth: 260 };
+    /* прицел есть с первой секунды: посередине, чтобы ничего не подсказывать. Вернулся: там, где мерил последним */
+    g.aimed = { x: s.readings.at(-1)?.x ?? s.W / 2, depth: 260 };
     g.hover = null;
-    /* самый первый контракт начинается с дела, а не с чтения: какой прибор взять, сказано и в задании */
+    g.message = '';
+    g.brief.task({
+      ore: s.mineral,
+      name: g.contract(),
+      budget: cash(budget),
+      novice: !seasoned(journal),
+      taken: !!back && saved!.begun,
+    });
+    g.hud.look.show(null);
+    g.inspect.forget();
+    g.boring.begin();
+    g.cards.verdict(null);
+    show.begin(s);
+    if (back) {
+      show.restore();
+      if (saved!.begun) g.message = skin().word.back;
+      if (back.bore) g.boring.resume(back.bore, back.aims, back.event);
+    } else if (STILL || query.has('seed')) g.greet();
+    g.draw();
+    g.fit();
+    stage.home();
+    stage.render();
+  };
+  /* самый первый контракт начинается с дела, а не с чтения: какой прибор взять, сказано и в справочнике */
+  g.greet = () => {
     const first = g.first();
     g.message = first
       ? `Начни с прибора «${skin().name[first] ?? TOOLS[first].n}»`
@@ -148,21 +182,18 @@ export const createScreen = (g: Game) => {
         : g.inspect.count() >= KNOWS
           ? ''
           : look();
-    g.brief.task(
-      g.session.mineral,
-      !STILL || query.has('brief'),
-      !seasoned(journal),
-      `${g.contract()} · бюджет ${cash(t.budget)}`,
-    );
-    g.hud.look.show(null);
-    g.inspect.forget();
-    g.boring.begin();
-    g.cards.verdict(null);
-    show.begin(g.session);
-    g.draw();
-    g.fit();
-    stage.home();
-    stage.render();
+  };
+  g.welcome = () => {
+    g.stroll(true);
+    g.hello.show(true);
+    g.hud.walk.quiet(true);
+    /* край луга уходит в тень под кнопками */
+    show.stroll(true, Math.min(74, innerHeight * 0.12));
+  };
+  g.embark = () => {
+    g.camp?.begin();
+    g.stroll(false);
+    g.brief.show();
   };
   g.first = () =>
     g.task === 0 && !journal.wins ? skin().brief[g.session.mineral].tells[0][1] : null;

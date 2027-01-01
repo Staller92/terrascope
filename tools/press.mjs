@@ -16,7 +16,7 @@ for (const [size, width, height] of [
 ]) {
   const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
   page.on('pageerror', (e) => fail(size, e.message));
-  await page.goto('http://localhost:5198/?seed=26&ore=copper&task=1');
+  await page.goto('http://localhost:5198/?hello&seed=26&ore=copper&task=1');
   await page.waitForSelector('html[data-ready]', { timeout: 120000 });
   const is = (f) => page.evaluate(f),
     wait = (ms) => page.waitForTimeout(ms);
@@ -44,13 +44,40 @@ for (const [size, width, height] of [
     await page.mouse.dblclick(width * 0.5, 110);
     await wait(400);
   };
+  /* первая встреча: приветствие, контракт, справочник */
+  await hit(
+    'Начать экспедицию',
+    word('Начать экспедицию'),
+    () => !!document.querySelector('.brief:not([hidden])'),
+  );
+  await wait(500);
+  await hit(
+    'Полевой справочник',
+    word('Полевой справочник'),
+    () => document.querySelector('.guide').open,
+  );
+  await hit(
+    'Принять контракт',
+    word('Принять контракт'),
+    () => !document.querySelector('.brief:not([hidden])'),
+  );
+  await hit(
+    'контракт в шапке',
+    page.locator('#hud .task'),
+    () => !!document.querySelector('.brief:not([hidden])'),
+  );
+  await hit(
+    'К работе',
+    page.locator('.brief .go'),
+    () => !document.querySelector('.brief:not([hidden])'),
+  );
   await twice();
   if (!(await is(() => document.querySelector('#hud').classList.contains('stroll'))))
     fail(size, 'двойное нажатие не открыло прогулку');
   else
     await hit(
       'К работе',
-      word('К работе'),
+      page.locator('.walk button'),
       () => !document.querySelector('#hud').classList.contains('stroll'),
     );
   await at(width * 0.55, height * 0.45);
