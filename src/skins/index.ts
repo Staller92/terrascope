@@ -2,8 +2,9 @@
 import { CINE } from './cine';
 import { DERRICK } from './derrick';
 import { dress, wear, type Mod } from './skin';
+import { VALLEY } from './valley';
 
-export const MODS: Mod[] = [DERRICK];
+export const MODS: Mod[] = [DERRICK, VALLEY];
 
 export const choose = (id: string | null) =>
   wear(

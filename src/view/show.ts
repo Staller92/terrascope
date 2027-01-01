@@ -22,7 +22,9 @@ import { loadRig } from './well';
 /* вариант разреза с пластами внутри слоёв лежит рядом и включается адресом ?strata=2, пока автор не выбрал.
    Старый вид закрыт замком `base` и остаётся по умолчанию */
 const { buildRegion, buildTruth, loadRocks } =
-  new URLSearchParams(location.search).get('strata') === '2' ? beds : flat;
+  (new URLSearchParams(location.search).get('strata') ?? import.meta.env.VITE_STRATA) === '2'
+    ? beds
+    : flat;
 
 export const createShow = (stage: Stage) => {
   let session: Session;
