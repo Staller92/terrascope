@@ -61,6 +61,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   e.textContent = text;
   return e;
 };
+/* условный знак слоя, а у цветной шкалы ещё и слова по концам */
+const swatch = (id: ToolId) => {
+  const [from, to] = skin().scale[id] ?? [],
+    sign = el('i', `swatch ${id}`);
+  return from ? [el('small', 'end', from), sign, el('small', 'end', to)] : [sign];
+};
 const icon = (name: string) => {
   const e = el('i');
   e.innerHTML = skin().icon[name] ?? '';
@@ -199,11 +205,7 @@ export const createHud = (
         /* в свёрнутой панели видны не все дорожки */
         if (!home) continue;
         button.style.setProperty('--tone', skin().tone[l.id]);
-        button.append(
-          inside ? el('i', `swatch ${l.id}`) : icon(l.id),
-          el('span', '', l.name),
-          value,
-        );
+        button.append(...(inside ? swatch(l.id) : [icon(l.id)]), el('span', '', l.name), value);
         button.onclick = () => on.layer(l.id);
         chips.set(l.id, { button, value });
         home.append(button);

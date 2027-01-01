@@ -97,6 +97,15 @@
   background: radial-gradient(ellipse at center, #ff4a26 0 32%, transparent 36%);
 }
 
+/* концы цветной шкалы ERT */
+#hud .chip .end {
+  font-size: 12px;
+  color: #fff6e8b0;
+}
+#hud .chip .end + .swatch + .end {
+  margin-right: 5px;
+}
+
 /* ручка над графиками */
 #hud footer {
   position: relative;

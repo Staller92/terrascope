@@ -36,6 +36,6 @@ test('низкое окно: счёт панели и hud.css знают одн�
 test('телефон прямо и компьютер под низкое окно не попадают', () => {
   for (const screen of [738, 844, 900]) expect(screen).toBeGreaterThan(LOW.screen);
   const sizes = (screen: number) => layout(new Set(all), screen).lanes.map((l) => l.height);
-  expect(sizes(844)).toEqual([18, 20, 137, 18, 34, 34]);
-  expect(sizes(900)).toEqual([19, 22, 149, 18, 37, 37]);
+  expect(sizes(844)).toEqual([17, 24, 128, 18, 32, 32]);
+  expect(sizes(900)).toEqual([19, 24, 149, 18, 37, 37]);
 });

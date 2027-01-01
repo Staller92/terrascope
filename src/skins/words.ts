@@ -203,3 +203,15 @@ export const VERSION: Record<string, Version> = {
     next: '',
   },
 };
+
+/* что именно геохимия ищет в почве. У нефти и алмазов это не сама руда, а её спутник */
+export const PROBE: Record<OreId, string> = {
+  iron: 'железо',
+  copper: 'медь',
+  oil: 'газ',
+  diamond: 'пироп',
+  gold: 'золото',
+  uranium: 'уран',
+};
+/* концы цветной шкалы ERT */
+export const SCALE = { cur: ['ток', 'нет тока'] };

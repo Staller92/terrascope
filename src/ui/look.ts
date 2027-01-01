@@ -39,7 +39,8 @@ export const createLook = (root: HTMLElement) => {
       );
       card.classList.toggle('left', at.x > innerWidth / 2);
       card.classList.remove('up', 'over');
-      if (innerWidth > 660) return;
+      const aside = innerHeight <= 500 && innerWidth >= 561;
+      if (innerWidth > 660 && !aside) return;
       /* телефон прямо: карточка ложится на графики, если они есть. Нет их, а прицел стоит низко: уходит наверх */
       const panel = root.querySelector('.panel')?.clientHeight ?? 0;
       if (panel > card.offsetHeight) card.classList.add('over');

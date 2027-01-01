@@ -12,7 +12,7 @@ import { seismic } from '../view/survey/seismic';
 import { soil } from '../view/survey/soil';
 import type { Skin } from './skin';
 import { ROCK } from './wall';
-import { BRIEF, LESSON, VERSION } from './words';
+import { BRIEF, LESSON, PROBE, SCALE, VERSION } from './words';
 
 export const CINE: Skin = {
   art: {},
@@ -113,6 +113,8 @@ export const CINE: Skin = {
   lesson: LESSON,
   version: VERSION,
   brief: BRIEF,
+  probe: PROBE,
+  scale: SCALE,
   rock: ROCK,
   word: {
     where: 'Где искать',

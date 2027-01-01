@@ -3,7 +3,7 @@ import type { Reading, ToolId } from '../../core/types';
 import { METRE } from '../../content/scale';
 import { skin } from '../../skins/skin';
 import { pick } from '../profile';
-import { drawCurve, drawGamma, drawSamples, scaleOf, zeroOf, type Strip } from './lanes';
+import { drawCurve, drawGamma, drawSamples, scaleOf, topOf, zeroOf, type Strip } from './lanes';
 import { drawContours } from './contour';
 import type { Lane } from './layout';
 import { DEPTH, drawDepths, drawEchoes, drawHeat } from './section';
@@ -37,6 +37,16 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
   const cx = canvas.getContext('2d')!,
     frame = canvas.parentElement!;
   let last = '';
+  /* число у края: с тёмной обводкой, чтобы читалось и поверх кривой */
+  const mark = (t: string, x: number, y: number) => {
+    cx.textAlign = 'right';
+    cx.strokeStyle = 'rgba(13,12,16,.85)';
+    cx.lineWidth = 3;
+    cx.lineJoin = 'round';
+    cx.strokeText(t, x, y);
+    cx.fillStyle = 'rgba(255,240,220,.85)';
+    cx.fillText(t, x, y);
+  };
   return (g: PanelState) => {
     const box = canvas.getBoundingClientRect(),
       W = box.width,
@@ -115,11 +125,17 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
       }
       cx.fillStyle = 'rgba(255,236,210,.07)';
       for (const x of marks) cx.fillRect(X(x), l.top, 1, l.height);
-      if (l.id === 'soil') for (const o of of('soil')) drawSamples(cx, o, strip('soil'));
+      if (l.id === 'soil') {
+        const all = of('soil'),
+          done = all.filter((o) => g.part(o) >= 1);
+        for (const o of all) drawSamples(cx, o, strip('soil'));
+        if (done.length && l.height >= 14)
+          mark(`до ×${topOf(done).toFixed(1).replace('.', ',')}`, W - 8, l.top + l.height / 2 + 4);
+      }
       if (l.id === 'rad') {
         const all = of('rad'),
-          end = Math.max(...all.map((o) => o.pts[o.pts.length - 1][0]));
-        for (const o of all) drawGamma(cx, o, strip('rad'), o.pts[o.pts.length - 1][0] === end);
+          from = Math.min(...all.map((o) => o.pts[0][0]));
+        for (const o of all) drawGamma(cx, o, strip('rad'), o.pts[0][0] === from);
       }
       if (l.id === 'mag' || l.id === 'grav') {
         const all = g.readings.filter((o) => o.id === l.id),
@@ -132,15 +148,16 @@ export const createPanel = (canvas: HTMLCanvasElement) => {
         for (const o of of(l.id)) drawCurve(cx, o, f, scale, zero, full);
         cx.font = FONT;
         if (mates.length > 1) continue;
-        cx.textAlign = 'right';
-        cx.fillStyle = 'rgba(255,240,220,.7)';
-        cx.fillText(
-          l.id === 'mag' ? `+${Math.round(scale)}` : `+${scale.toFixed(2).replace('.', ',')}`,
+        /* единицы у шкалы. На узком экране они и так стоят в подписи */
+        const unit = W < 700 ? '' : l.id === 'mag' ? ' нТл' : ' мГал';
+        mark(
+          (l.id === 'mag' ? `+${Math.round(scale)}` : `+${scale.toFixed(2).replace('.', ',')}`) +
+            unit,
           W - 8,
           l.top + 12,
         );
         if (zero.y - l.top > 27)
-          cx.fillText('0', W - 8, Math.min(zero.y - 3, l.top + l.height - 3));
+          mark(l.height > 54 ? '0, фон' : '0', W - 8, Math.min(zero.y - 3, l.top + l.height - 3));
       }
       if (l.id === 'section') {
         const f = (id: ToolId) => ({

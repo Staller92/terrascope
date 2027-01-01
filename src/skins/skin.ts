@@ -30,6 +30,10 @@ export interface Skin {
   version: Record<string, Version>;
   /* задание: где руда лежит, чем выдаёт себя, с чем её путают */
   brief: Record<OreId, Brief>;
+  /* что ищет геохимия, одним словом у её графика */
+  probe: Record<OreId, string>;
+  /* слова по концам цветной шкалы прибора */
+  scale: Partial<Record<ToolId, string[]>>;
   /* что сказать, когда игрок рассматривает примету на земле */
   sign: Record<string, string>;
   /* то же про следы руд в слоях */

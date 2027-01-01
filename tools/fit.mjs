@@ -164,12 +164,12 @@ for (const size of names) {
       ? (await go(() => document.querySelector('.order').click()), await tick(9))
       : await buy(n);
   await check('4-графики');
+  await page.mouse.click(
+    width * 0.3,
+    5 + (await go(() => document.querySelector('footer').getBoundingClientRect().top - 50)),
+  );
+  await check('4b-осмотр-при-графиках');
   await tool('Магнитка');
-  await go(() => {
-    const g = document.querySelector('#graph').getBoundingClientRect();
-    game.session; /* только чтобы упасть, если игры нет */
-    return g.top;
-  });
   await check('5-прибор-при-графиках');
   await press('Больше места графикам');
   await tick();

@@ -66,12 +66,20 @@ export const hudState = (g: {
     message: g.message,
     panel: panelOf(s, g.live, g.size, g.buttons),
     layers: KIT.filter((id) => has.has(id)).map((id) => {
-      const value = say(done, id, g.cursor?.x ?? null),
+      const heard = say(done, id, g.cursor?.x ?? null),
+        value =
+          heard && id === 'soil'
+            ? `${skin().probe[s.mineral]}${heard[0] === '×' ? '' : ':'} ${heard}`
+            : heard,
         none = !value && !!g.cursor && done.some((o) => o.id === id);
       return {
         id,
         name: name(id),
-        value: none ? 'здесь не мерили' : brief(id, value),
+        value: none
+          ? innerWidth <= 480 || terse(innerHeight, innerWidth)
+            ? 'не мерили'
+            : 'здесь не мерили'
+          : brief(id, value),
         none,
         on: !g.hidden.has(id),
         active: tool === id,

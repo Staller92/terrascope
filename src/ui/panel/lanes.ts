@@ -32,7 +32,8 @@ export const drawSamples = (cx: CanvasRenderingContext2D, o: Reading, f: Strip) 
 const HEAT = ['#15304e', '#1c6f7d', '#3fae5a', '#d9d63c', '#f28b26', '#e8321c'];
 const heat = (v: number) => HEAT[Math.min(5, Math.max(0, Math.floor(((v - 0.8) / 2.6) * 6)))];
 export const ELEMENT = ['U', 'Th', 'K'];
-export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip, last: boolean) => {
+/* U уран, Th торий, K калий. Буквы стоят слева и не уезжают вместе с картой */
+export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip, first: boolean) => {
   const pts = o.pts as number[][],
     row = f.height / 3,
     n = Math.max(2, Math.ceil(pts.length * f.part(o))),
@@ -43,11 +44,17 @@ export const drawGamma = (cx: CanvasRenderingContext2D, o: Reading, f: Strip, la
     pts.forEach((p, i) => g.addColorStop(i / (pts.length - 1), heat(p[e + 1])));
     cx.fillStyle = g;
     cx.fillRect(from, f.top + e * row, to - from, row - 1);
-    cx.fillStyle = 'rgba(255,244,228,.8)';
-    cx.textAlign = 'left';
-    cx.font = '600 9.5px system-ui, sans-serif';
-    if (last && f.part(o) >= 1 && row >= 8)
-      cx.fillText(ELEMENT[e], to + 5, f.top + e * row + row - 1);
+    if (!first || to < 24 || row < 6) continue;
+    cx.textAlign = 'right';
+    const size = Math.min(11, row + 1);
+    cx.font = `600 ${size}px system-ui, sans-serif`;
+    const x = Math.max(18, from - 5),
+      y = f.top + (e + 0.5) * row + size * 0.34;
+    cx.fillStyle = 'rgba(255,244,228,.9)';
+    cx.strokeStyle = '#0b0d14';
+    cx.lineWidth = 3;
+    cx.strokeText(ELEMENT[e], x, y);
+    cx.fillText(ELEMENT[e], x, y);
   }
 };
 
@@ -64,6 +71,9 @@ export const zeroOf = (all: Reading[], scale: number, f: Strip) => {
     share = 1 / (1 + Math.max(0.16, -low));
   return { y: f.top + 3 + (f.height - 6) * share, unit: (f.height - 6) * share };
 };
+/* сколько это в самом большом кружке: без числа кружки разных съёмок не сравнить */
+export const topOf = (all: Reading[]) =>
+  Math.max(...all.flatMap((o) => o.pts.map((p: number[]) => p[1])));
 export const drawCurve = (
   cx: CanvasRenderingContext2D,
   o: Reading,

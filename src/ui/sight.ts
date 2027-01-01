@@ -75,7 +75,7 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
       stand(ghost, v.ghost, v.floor);
       const at = v.spot && v.spot.y <= v.floor ? v.spot : null;
       /* под ручку графиков прицел не лезет */
-      spot.hidden = !at || at.y > v.floor - (document.querySelector('footer.open') ? 38 : 14);
+      spot.hidden = !at || at.y > v.floor - (document.querySelector('footer.open') ? 46 : 14);
       if (at) move(spot, at);
       for (const e of [line, spot]) e.classList.toggle('quiet', v.quiet);
       /* подпись живёт сама по себе: прицел может стоять у края, а кнопка должна быть на экране целиком */

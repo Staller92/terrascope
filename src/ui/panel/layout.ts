@@ -29,13 +29,13 @@ export interface Look {
 export const IN_SECTION: ToolId[] = ['cur', 'ip', 'snd'];
 const TALL: Record<LaneId, number> = {
     soil: 24,
-    rad: 27,
+    rad: 30,
     section: 186,
     axis: 18,
     mag: 46,
     grav: 46,
   },
-  LEAST: Record<LaneId, number> = { soil: 16, rad: 18, section: 78, axis: 18, mag: 24, grav: 24 };
+  LEAST: Record<LaneId, number> = { soil: 16, rad: 24, section: 78, axis: 18, mag: 24, grav: 24 };
 const GAP = 5,
   BUTTONS = 150,
   SHARE = 0.5 /* окно без кнопок делим пополам: земля и показания */,
@@ -43,6 +43,13 @@ const GAP = 5,
   SKYLINE = 200; /* земле всегда остаётся столько: прицел, вышка и фраза видны */
 /* короткий телефон прямо: две кривые делят строку подписей, промежутки тоньше, иначе кнопки не поместятся */
 const SHORT = { screen: 700, gap: 3, sky: 176 };
+const SMALL: Partial<Record<LaneId, number>> = {
+  soil: 14,
+  rad: 21,
+  section: 72,
+  mag: 22,
+  grav: 22,
+};
 const short = (screen: number, wide: number) => screen < SHORT.screen && wide <= 480;
 const squat = (screen: number, wide: number) => screen <= LOW.screen && wide >= LOW.wide;
 /* у кривых в подписи остаётся только число: на слова нет места, их говорит фраза */
@@ -57,7 +64,7 @@ const MOST: Partial<Record<LaneId, number>> = { soil: 1.2, rad: 1.3, mag: 2, gra
 export const LOW = { screen: 500, wide: 561, row: 61, land: 124, sky: 110, gap: 3 };
 const SLIM: Record<LaneId, number> = {
   soil: 14,
-  rad: 15,
+  rad: 21,
   section: 66,
   axis: 16,
   mag: 19,
@@ -123,7 +130,7 @@ export const layout = (
   const low = squat(screen, wide),
     tight = short(screen, wide);
   if (size === 'low') return strip(has, low);
-  const least = low ? SLIM : LEAST,
+  const least = low ? SLIM : tight ? { ...LEAST, ...SMALL } : LEAST,
     gap = low ? LOW.gap : tight ? SHORT.gap : GAP,
     /* больше этого панель не растёт никогда: иначе она вытолкнет кнопки за край */
     most =
