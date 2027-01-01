@@ -154,6 +154,8 @@
 .handle i {
   width: 34px;
   height: 4px;
+  /* между стрелками место под палец: касание здесь убирает графики */
+  margin: 0 6px;
   border-radius: 2px;
   background: #fff6e866;
 }
@@ -550,7 +552,7 @@
 @media (min-width: 661px) {
   .look.plain,
   .tight .look.plain {
-    width: 530px;
+    width: 520px;
     grid-template-columns: 1fr;
   }
   .look.plain dl,
@@ -563,5 +565,12 @@
   }
   .tight .look.plain dl > div:first-child {
     border-top: 1px solid #ffffff14;
+  }
+  /* последняя строка без пары занимает всю ширину: длинному ответу сейсмики есть где лечь */
+  .look.plain dl > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .look.plain.left {
+    left: 70px;
   }
 }

@@ -23,6 +23,7 @@ export const createHandle = (on: {
   const step = (d: 1 | -1) => () => !moved && on.step(d),
     less = button('down', 'Меньше графиков, больше земли', step(-1)),
     more = button('up', 'Больше места графикам', step(1));
+  grip.title = 'Убрать графики или вернуть их';
   root.className = 'handle';
   root.append(less, grip, more);
   root.onpointerdown = (e) => {
@@ -37,7 +38,8 @@ export const createHandle = (on: {
     moved = true;
   };
   root.onpointerup = (e) => {
-    if (from !== null && !moved && e.target === grip) on.fold();
+    /* сама полоска тонкая: считаем всё место между стрелками */
+    if (from !== null && !moved && !(e.target as Element).closest('button')) on.fold();
     from = null;
   };
   root.onpointercancel = () => (from = null);
