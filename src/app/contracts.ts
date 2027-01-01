@@ -3,7 +3,7 @@
 import { ORES } from '../content/ores';
 import { cash } from '../content/scale';
 import { contractAt, SEASON } from '../content/tasks';
-import { isOpen, nextTask } from '../meta/journal';
+import { isOpen, nextTask, writeJournal } from '../meta/journal';
 import { skin } from '../skins/skin';
 import type { Row } from '../ui/board';
 import type { Terms } from '../ui/brief';
@@ -19,7 +19,11 @@ export const createContracts = (g: Game) => {
     w = () => skin().word,
     level = (task: number) => w()[`level-${contractAt(task, 0).level}`];
   const status = (task: number): Row['status'] =>
-    g.active && g.task === task ? 'active' : isOpen(journal, task) ? 'open' : 'done';
+    g.active && g.task === task && g.session.state !== 'won'
+      ? 'active'
+      : isOpen(journal, task)
+        ? 'open'
+        : 'done';
   /* что пропадёт, если бросить нынешний участок */
   const risk = (task: number) => {
     const s = g.session;
@@ -83,6 +87,11 @@ export const createContracts = (g: Game) => {
   /* взяли контракт: доска закрыта, камера опускается к разрезу, и одна подсказка, с чего начать */
   g.take = (task) => {
     g.show.hurry();
+    /* бросил участок свободной разведки: серия обрывается, как после промаха. Иначе трудные места можно было бы перебирать */
+    if (g.task >= SEASON.length && g.task !== task && risk(task)) {
+      journal.streak = 0;
+      writeJournal(journal);
+    }
     g.task = task;
     g.active = true;
     g.start();

@@ -65,6 +65,7 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       }
       if (g.boring.phase !== 'off') return g.boring.press(id);
       g.brief.close();
+      g.board.close();
       g.hud.look.show(null);
       g.tool = g.tool === id ? null : (id as Choice);
       g.message =

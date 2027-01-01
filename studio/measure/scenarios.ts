@@ -418,7 +418,13 @@ export const SCENARIOS: Test[] = [
         () => JSON.parse(localStorage.getItem('terrascope.journal') ?? '{}').xp,
       );
       must(xp > 0, 'опыт не записан');
-      await press(p, '(Новый участок|Следующий контракт|Свободная разведка)');
+      await press(p, 'К контрактам');
+      const done = p.locator('.board .done');
+      must((await done.count()) === 1, 'на доске отмечен не один контракт');
+      /* адрес проверки просит третий контракт с медью: отметка должна стоять у третьей строки */
+      must(/нефть/.test(await done.innerText()), `отмечен не тот: ${await done.innerText()}`);
+      await p.locator('.board .row', { hasText: 'железо' }).click();
+      await p.locator('.brief .go').click();
       await run(p, 0.5);
       must((await facts(p)).state === 'play', 'новый участок не начался');
       await p.context().close();

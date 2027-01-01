@@ -329,8 +329,12 @@
 }
 
 /* ── доска контрактов ── */
-#hud:has(.board:not([hidden])) .hello {
+#hud:has(.board:not([hidden])) :is(.hello, .walk) {
   visibility: hidden;
+}
+/* над участком доска притемняет всё вокруг: сейчас выбирают, а не работают */
+#hud:not(.stroll) .board {
+  box-shadow: 0 0 0 100vmax #0d0a0894;
 }
 .board {
   z-index: 6;
@@ -531,6 +535,13 @@
   }
 }
 @media (max-width: 380px) {
+  .walk {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  #hud .walk button {
+    padding: 0 12px;
+  }
   #hud .row {
     gap: 8px;
     padding-right: 9px;

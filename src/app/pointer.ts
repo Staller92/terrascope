@@ -56,6 +56,11 @@ export const wirePointer = (g: Game) => {
       return g.hud.walk.on !== on;
     },
     tap(px, py, touch) {
+      /* нажали мимо доски или условий: они закрываются, прицел остаётся где был */
+      if (g.board.open || g.brief.open) {
+        g.board.close();
+        return void g.brief.close();
+      }
       const p = under(px, py);
       if (g.hud.walk.on) {
         /* на прогулке нажимается только то, что лежит на земле */
