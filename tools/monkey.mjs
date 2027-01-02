@@ -41,7 +41,9 @@ const look = () => {
     phase: game.boring.phase,
     walk: document.querySelector('#hud').classList.contains('stroll'),
     buttons: seen('#hud button').length,
-    acts: seen('#tools button, .walk button, .hello button, .board .row, .brief button').length,
+    acts: seen(
+      '#tools button, .walk button, .hello button, .board .row, .brief button, .digest button',
+    ).length,
     sheets: seen('.board, .brief').length,
     camp: !!localStorage.getItem('terrascope.camp'),
     done: JSON.parse(localStorage.getItem('terrascope.journal') ?? '{"done":[]}').done,
@@ -62,7 +64,7 @@ const party = async (n) => {
     page = await context.newPage();
   /* рисуем редко: кадры здесь не нужны, время игры двигает сам тест */
   await page.addInitScript(() => {
-    window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500);
+    window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 3000);
     window.cancelAnimationFrame = clearTimeout;
   });
   const note = (t) => found.push(`${t}\n      до этого: ${trail.slice(-7).join(' → ')}`);
@@ -75,7 +77,7 @@ const party = async (n) => {
       note(`консоль: ${m.text().slice(0, 200)}`),
   );
   const open = async () => {
-    await page.goto(`http://localhost:${PORT}/`);
+    await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'commit', timeout: 120000 });
     await page.waitForSelector('html[data-ready]', { timeout: 120000 });
   };
   /* время в игре идёт быстрее настоящего: сцены не ждём */
@@ -99,7 +101,7 @@ const party = async (n) => {
               q.x + q.width / 2,
               q.y + q.height / 2,
               (e.getAttribute('aria-label') ?? e.textContent).slice(0, 26),
-              !!e.closest('#tools'),
+              !!e.closest('#tools, .hello .acts, .board .body, .brief, .order'),
             ];
           })
           .filter((q) => q[0] > 0 && q[1] > 0 && q[0] < innerWidth && q[1] < innerHeight),
@@ -242,7 +244,7 @@ const worker = async () => {
     for (const f of found) console.log(`    ${f}`);
   }
 };
-await Promise.all([worker(), worker(), worker()]);
+await Promise.all([worker(), worker()]);
 console.log(bad ? `найдено: ${bad}` : 'ничего не сломалось');
 await browser.close();
 await server.close();

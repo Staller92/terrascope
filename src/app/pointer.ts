@@ -176,6 +176,7 @@ export const wirePointer = (g: Game) => {
         g.draw();
       }
     },
+    reading: () => g.about.on || g.brief.open || g.board.open || g.hello.on || g.hud.walk.on,
     main() {
       if (g.boring.phase === 'off') g.buy();
       return g.boring.phase === 'off';
