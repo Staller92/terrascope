@@ -190,11 +190,15 @@ export const createInspect = (d: {
     /* что ещё не рассматривали: там иногда вспыхивает искра */
     spots(): Spot[] {
       const s = d.session(),
+        /* земля ещё не приехала: рассматривать в стене нечего */
+        wall = !!d.show.column(0),
         column = (x: number) => d.show.column(x)!,
         put = (key: string, x: number, y: number) => ({ key, ...d.stage.toScreen(x, y) });
       return [
-        ...s.traces.map((q) => put(`trace${q.x}`, q.x, seat(column, q).y)),
-        ...s.fossils.filter((q) => !q.gone).map((q) => put(`fossil${q.x}`, q.x, seat(column, q).y)),
+        ...(wall ? s.traces : []).map((q) => put(`trace${q.x}`, q.x, seat(column, q).y)),
+        ...(wall ? s.fossils : [])
+          .filter((q) => !q.gone)
+          .map((q) => put(`fossil${q.x}`, q.x, seat(column, q).y)),
         ...onGround(s).map((q) => put(`sign${q.x}`, q.x, s.ground(q.x) - 12)),
       ].filter((q) => !seen.has(q.key));
     },

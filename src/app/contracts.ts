@@ -86,6 +86,7 @@ export const createContracts = (g: Game) => {
   };
   /* взяли контракт: доска закрыта, камера опускается к разрезу, и одна подсказка, с чего начать */
   g.take = (task) => {
+    if (!g.show.dug()) return g.dig(() => g.take(task));
     g.show.hurry();
     /* бросил участок свободной разведки: серия обрывается, как после промаха. Иначе трудные места можно было бы перебирать */
     if (g.task >= SEASON.length && g.task !== task && risk(task)) {

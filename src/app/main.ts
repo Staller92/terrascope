@@ -231,19 +231,28 @@ rescue(canvas, loading.stop, () => g.camp?.flush());
 /* вторая вкладка закрыла контракт: открытая здесь доска это покажет */
 shareJournal(journal, () => g.board.open && g.choose());
 
-await show.load();
-loadCore();
+/* контракт взяли раньше, чем доехала земля */
+g.dig = (then) => {
+  loading.back();
+  show.dig().then(() => {
+    then();
+    loading.done();
+  }, loading.stuck);
+};
 g.track('launch');
 /* снимки и проверки ставят участок сами: ни записи экспедиции, ни доски у них нет */
 const staged = STILL || pinned !== null || query.has('seed'),
   saved = staged ? null : readCamp();
 g.keep = !staged;
+/* контракт уже в работе: нужна и земля. Иначе игрок сперва увидит долину, а земля едет, пока он читает */
+const work = staged || (!!saved?.begun && isOpen(journal, saved.stage));
+await Promise.all([show.load(), ...(work ? [show.dig()] : [])]);
 for (const e of ['pagehide', 'visibilitychange']) addEventListener(e, () => g.camp?.flush(), true);
 if (query.has('hello')) g.rest();
 else if (staged) {
   g.active = true;
   g.start();
-} else if (saved?.begun && isOpen(journal, saved.stage)) {
+} else if (saved && work) {
   /* контракт в работе: сразу к нему, без приветствия и без вопросов */
   g.task = saved.stage;
   g.active = true;
@@ -251,6 +260,8 @@ else if (staged) {
 } else g.rest();
 if (query.has('brief')) g.conditions();
 loading.done();
+/* остальное едет, пока игрок в долине. Не вышло сейчас: попробуем ещё раз, когда он возьмёт контракт */
+show.dig().then(loadCore, () => {});
 /* для снимков и проверок в браузере */
 if (import.meta.env.DEV)
   Object.assign(window, {

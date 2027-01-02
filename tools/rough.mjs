@@ -44,7 +44,7 @@ const player = async ({ store = {}, init, route, size = [390, 844] } = {}) => {
 };
 const ready = (page, ms = 60000) => page.waitForSelector('html[data-ready]', { timeout: ms });
 const open = async (page, q = '') => {
-  await page.goto(URL + q);
+  await page.goto(URL + q, { waitUntil: 'commit' });
   await ready(page);
 };
 const pass = (page, s) => page.evaluate((s) => game.stage.advance(s, false), s);
@@ -128,17 +128,52 @@ const cases = {
       route: [/rock\/clay\.webp/, (r) => (n++ < 2 ? r.abort() : r.continue())],
     });
     await open(p.page);
+    await p.page.waitForFunction(() => game.show.dug(), null, { timeout: 60000 });
     wrong(n >= 3, `запросов ${n}`);
     wrong(!p.errors.length, p.errors[0]);
     await p.context.close();
   },
   async 'картинки нет совсем: игрок читает почему'() {
-    const p = await player({ route: [/rock\/clay\.webp/, (r) => r.abort()] });
-    await p.page.goto(URL);
-    await p.page.waitForSelector('#wait.failed', { timeout: 60000 });
-    const text = await p.page.evaluate(() => document.querySelector('#wait .load').innerText);
-    wrong(!/\[object|undefined/.test(text), `причина непонятна: ${text}`);
-    wrong(/Ещё раз/.test(text), `нет кнопки: ${text}`);
+    /* нет долины: видно сразу. Нет земли: когда взяли контракт */
+    for (const art of [/land\/near\.webp/, /rock\/clay\.webp/]) {
+      const p = await player({ route: [art, (r) => r.abort()] });
+      await p.page.goto(URL);
+      if (/rock/.test(art.source)) {
+        await ready(p.page);
+        await click(p.page, 'контракт');
+        await p.page.evaluate(() => document.querySelectorAll('.board .row')[0].click());
+        await click(p.page, 'Принять контракт');
+      }
+      await p.page.waitForSelector('#wait.failed', { timeout: 60000 });
+      const text = await p.page.evaluate(() => document.querySelector('#wait .load').innerText);
+      wrong(!/\[object|undefined/.test(text), `причина непонятна: ${text}`);
+      wrong(/Ещё раз/.test(text), `нет кнопки: ${text}`);
+      await p.context.close();
+    }
+  },
+  async 'контракт взяли раньше, чем приехала земля'() {
+    let free = () => {};
+    const gate = new Promise((r) => (free = r)),
+      p = await player({ route: [/\/rock\//, (r) => gate.then(() => r.continue())] });
+    await open(p.page);
+    wrong((await facts(p.page)).walk, 'долина не открылась без земли');
+    await click(p.page, 'контракт');
+    await p.page.evaluate(() => document.querySelectorAll('.board .row')[0].click());
+    await click(p.page, 'Принять контракт');
+    await p.page.waitForTimeout(400);
+    wrong(
+      await p.page.evaluate(() => !!document.querySelector('#wait:not(.gone)')),
+      'нет заставки',
+    );
+    free();
+    await p.page.waitForFunction(() => !document.querySelector('#wait'), null, { timeout: 60000 });
+    await pass(p.page, 1);
+    const q = await p.page.evaluate(() => ({
+      walk: document.querySelector('#hud').classList.contains('stroll'),
+      parts: game.stage.scene.children.length,
+    }));
+    wrong(!q.walk && q.parts > 7, JSON.stringify(q));
+    wrong(!p.errors.length, p.errors[0]);
     await p.context.close();
   },
   async 'руда не догрузилась, а скважина попала'() {
