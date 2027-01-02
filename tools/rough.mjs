@@ -354,13 +354,16 @@ const cases = {
     wrong((await done()).done.length === 0, 'провал засчитан как выполненный');
     await click(p.page, 'Другой участок').catch(() => click(p.page, 'участок'));
     await pass(p.page, 1);
+    let again = true;
     for (let n = 0; n < 7; n++) {
-      if (n) await take(p.page, n < 6 ? n : 0);
+      /* после неудачи контракт и так в работе */
+      if (!again) await take(p.page, n < 6 ? n : 0);
+      again = false;
       if (n === 3) {
         await open(p.page);
         wrong(!(await facts(p.page)).walk, 'после перезагрузки контракт пропал');
       }
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < 12; k++) {
         if (await p.page.evaluate(() => game.session.state !== 'play')) break;
         await drill('руда');
       }
@@ -374,6 +377,7 @@ const cases = {
         /* честно не повезло с помехами: тот же контракт на новом участке */
         await click(p.page, 'участок');
         await pass(p.page, 1);
+        again = true;
         n--;
         continue;
       }
