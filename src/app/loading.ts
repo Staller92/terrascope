@@ -15,7 +15,11 @@ export const createLoading = () => {
     line?.style.setProperty('scale', `${now} 1`);
   };
   to(CODE);
-  pictures.tell = () => to(CODE + (DRAWN - CODE) * (pictures.got / Math.max(1, pictures.asked)));
+  const follow = () => {
+    pictures.tell = () => to(CODE + (DRAWN - CODE) * (pictures.got / Math.max(1, pictures.asked)));
+    pictures.tell();
+  };
+  follow();
   /* дальше никак: заставка возвращается со словами и кнопкой */
   const stop = (why: string) => {
     if (!wait || !text) return;
@@ -31,6 +35,14 @@ export const createLoading = () => {
     document.body.append(wait);
   };
   return {
+    /* игрок взял контракт раньше, чем приехала земля: заставка ненадолго возвращается, и полоса идёт дальше */
+    back() {
+      if (!wait) return;
+      now = 0;
+      wait.classList.remove('gone');
+      follow();
+      document.body.append(wait);
+    },
     /* участок нарисован: заставка растворяется, а игра под ней уже слушается */
     done() {
       pictures.tell = () => {};
@@ -39,6 +51,8 @@ export const createLoading = () => {
       wait.classList.add('gone');
       setTimeout(() => wait.classList.contains('gone') && wait.remove(), 700);
     },
+    /* картинки так и не дошли */
+    stuck: (e: unknown) => stop(`Не получилось: ${e instanceof Error ? e.message : 'нет связи'}`),
     /* игра не запустилась: игрок видит причину, а не вечную полосу */
     fail(e: unknown) {
       if (!e || !wait?.isConnected || wait.classList.contains('gone')) return;

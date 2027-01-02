@@ -52,7 +52,9 @@ export const createOverlay = (d: {
       x = stage.center(),
       /* пока камера внизу, разрез не приближается вместе с ней: по нему видно, где ты */
       whole = Math.min(s.W, Math.max(1200, stage.full())),
+      /* размеры спрашиваем разом и до первой правки: иначе браузер пересчитывает страницу по нескольку раз за кадр */
       footer = hud.footer.getBoundingClientRect().top,
+      words = hud.message.getBoundingClientRect(),
       live = boring.live,
       tool = d.tool(),
       side = (px: number) => Math.min(s.W, Math.max(0, x - span / 2 + (px * span) / innerWidth));
@@ -83,7 +85,6 @@ export const createOverlay = (d: {
     hud.glints.draw(calm ? d.spots().filter((q) => !hud.walk.on || q.key.startsWith('sign')) : []);
     if (hud.walk.on) return;
     const at = live ? null : aim,
-      words = hud.message.getBoundingClientRect(),
       goal = boring.goal && stage.toScreen(boring.goal.x, boring.goal.y),
       mid = innerWidth / 2,
       /* цель скважины оказалась под сметой: плашка отходит на другую половину экрана */

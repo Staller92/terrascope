@@ -38,7 +38,9 @@ export const createShow = (stage: Stage) => {
   let field = new THREE.Group();
   let signs: ReturnType<typeof buildSigns> | null = null;
   let work: Tween | null = null;
-  let finds: Promise<void> | undefined;
+  let finds: Promise<void> | undefined,
+    digging: Promise<void> | null = null,
+    dug = false;
   let rocks: ReturnType<typeof buildRegion> | null = null,
     drawn = 0;
   let fossils: ReturnType<typeof buildFossils> | null = null,
@@ -75,22 +77,32 @@ export const createShow = (stage: Stage) => {
   };
 
   return {
-    /* породы и пейзаж нужны сразу, руды догружаются, пока игрок думает */
+    /* грузим в три захода. Сначала долина: с неё начинает новичок, и она в пять раз легче всего остального */
     async load() {
-      await Promise.all([
+      await Promise.all([loadLand(), loadWater(), loadSigns()]);
+    },
+    /* потом земля, приборы и вышка: без них нельзя взять контракт. Руды догружаются, пока игрок думает.
+       Не дошло: следующий вызов попробует ещё раз */
+    dig: () =>
+      (digging ??= Promise.all([
         loadRocks(),
-        loadLand(),
-        loadWater(),
         loadRig(),
         loadGear(),
         aim.load(),
         pole.load(),
         bore.load(),
         loadFossils(),
-        loadSigns(),
-      ]);
-      finds = loadBodies();
-    },
+      ]).then(
+        () => {
+          dug = true;
+          finds = loadBodies();
+        },
+        (e) => {
+          digging = null;
+          throw e;
+        },
+      )),
+    dug: () => dug,
     begin(s: Session) {
       session = s;
       stage.stroll(null);
@@ -106,17 +118,22 @@ export const createShow = (stage: Stage) => {
       stage.calm(0);
       land = buildLand(s.ground, s.W);
       water = buildWater(s.ground, s.W);
+      stage.scene.add(
+        land.group,
+        water.group,
+        (field = new THREE.Group()),
+        (signs = buildSigns(s)),
+      );
+      rocks = fossils = traces = null;
+      /* игрок ещё в долине, и земля под ней не приехала: её здесь и не видно */
+      if (!dug) return;
       rocks = buildRegion(s);
       drawn = s.known!.turn;
       fossils = buildFossils(s, rocks.column);
       traces = buildTraces(s.traces);
       traces.settle(rocks.column);
       stage.scene.add(
-        land.group,
-        water.group,
-        (field = new THREE.Group()),
         rocks.group,
-        (signs = buildSigns(s)),
         traces.group,
         fossils.group,
         ...s.cracks.map((c) => buildCrack(c, s.ground(c.x), s.D, false)),

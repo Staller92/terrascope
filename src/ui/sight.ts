@@ -66,6 +66,11 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
     move(e, p);
     e.style.height = `${Math.max(0, floor - p.y)}px`;
   };
+  const small = matchMedia('(max-width: 660px), (max-height: 500px)');
+  let said = '',
+    wide = 0,
+    tall = 0;
+  void document.fonts?.ready.then(() => (said = ''));
   return {
     parts: [scale, ghost, line, spot, note],
     draw(v: SightView) {
@@ -81,7 +86,7 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
       const by = at ?? v.top;
       root.dataset.aim = by && by.x < innerWidth / 2 ? 'left' : 'right';
       note.hidden = !by || v.quiet;
-      const home = matchMedia('(max-width: 660px), (max-height: 500px)').matches ? dock : note;
+      const home = small.matches ? dock : note;
       if (order.parentElement !== home) home.append(order);
       if (!by || v.quiet) order.hidden = true;
       if (by && !v.quiet) {
@@ -97,8 +102,15 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
           price.hidden = !v.order.price;
           order.disabled = v.order.off;
         }
-        const w = note.offsetWidth,
-          h = note.offsetHeight,
+        /* размер подписи меняется только вместе со словами: лишний раз браузер не спрашиваем */
+        const now = `${note.textContent}|${note.className}|${order.hidden}|${innerWidth}|${innerHeight}`;
+        if (now !== said || !wide) {
+          said = now;
+          wide = note.offsetWidth;
+          tall = note.offsetHeight;
+        }
+        const w = wide,
+          h = tall,
           put = (p: Dot) => move(note, p),
           low = v.limit - h - 8,
           fit = (x: number) => Math.max(8, Math.min(innerWidth - w - 8, x));
@@ -111,9 +123,11 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
             y: by.y + 28 > low ? Math.max(48, Math.min(low, by.y - h - 28)) : by.y + 28,
           });
         else {
-          const right = by.x + 30 + w < innerWidth - 8;
+          /* телефон боком: рядом встаёт карточка породы, подпись чуть отходит от неё */
+          const gap = innerHeight <= 500 ? 38 : 30,
+            right = by.x + gap + w < innerWidth - 8;
           put({
-            x: fit(right ? by.x + 30 : by.x - 30 - w),
+            x: fit(right ? by.x + gap : by.x - gap - w),
             /* посередине шапка пуста: там подпись может подняться до самого верха */
             y: Math.max(
               by.x > (root.classList.contains('tight') ? 300 : 420) && by.x < innerWidth - 420

@@ -2,6 +2,7 @@
    ?still в адресе останавливает движение: так снимаются образцы */
 import * as THREE from 'three/webgpu';
 import { quiet, time } from './art';
+import { createLoop } from './loop';
 import { keepInside, restTop, SKY, viewOf, ZOOM, zoomAt, type Eye, type View } from './frame';
 
 const query = new URLSearchParams(location.search);
@@ -71,7 +72,6 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
   let now: Eye & View = { x: 0, top: SKY, z: 1, wide: 1, tall: 1 },
     aim: Eye & View = { ...now },
     hush = 0,
-    last = 0,
     back: Eye | null = null,
     chase: { x: number; y: number; tall: number; at: number } | null = null,
     walk: ((x: number) => number) | null = null,
@@ -205,12 +205,17 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     if (glass) magnify();
     renderer.render(scene, camera);
   };
-  if (!STILL)
-    renderer.setAnimationLoop((t: number) => {
-      const dt = Math.min(0.1, (t - last) / 1000 || 0.016);
-      last = t;
-      frame(dt);
-    });
+  const { size } = createLoop(
+    renderer,
+    frame,
+    /* ничего не едет и не бурит */
+    () =>
+      !tweens.size &&
+      !chase &&
+      !slide &&
+      Math.abs(aim.x - now.x) < 0.5 &&
+      Math.abs(aim.z - now.z) < 0.002,
+  );
 
   return {
     scene,
@@ -218,8 +223,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
     resize(width, depth, footer) {
       const v = viewOf(width, depth, footer, innerWidth, innerHeight);
       if (!v) return;
-      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-      renderer.setSize(innerWidth, innerHeight, false);
+      size();
       const first = !map.width;
       Object.assign(map, { width, depth, clear: 1 - Math.min(0.6, footer / innerHeight) });
       Object.assign(aim, v);

@@ -44,7 +44,7 @@ const player = async ({ store = {}, init, route, size = [390, 844] } = {}) => {
 };
 const ready = (page, ms = 60000) => page.waitForSelector('html[data-ready]', { timeout: ms });
 const open = async (page, q = '') => {
-  await page.goto(URL + q);
+  await page.goto(URL + q, { waitUntil: 'commit' });
   await ready(page);
 };
 const pass = (page, s) => page.evaluate((s) => game.stage.advance(s, false), s);
@@ -128,17 +128,52 @@ const cases = {
       route: [/rock\/clay\.webp/, (r) => (n++ < 2 ? r.abort() : r.continue())],
     });
     await open(p.page);
+    await p.page.waitForFunction(() => game.show.dug(), null, { timeout: 60000 });
     wrong(n >= 3, `запросов ${n}`);
     wrong(!p.errors.length, p.errors[0]);
     await p.context.close();
   },
   async 'картинки нет совсем: игрок читает почему'() {
-    const p = await player({ route: [/rock\/clay\.webp/, (r) => r.abort()] });
-    await p.page.goto(URL);
-    await p.page.waitForSelector('#wait.failed', { timeout: 60000 });
-    const text = await p.page.evaluate(() => document.querySelector('#wait .load').innerText);
-    wrong(!/\[object|undefined/.test(text), `причина непонятна: ${text}`);
-    wrong(/Ещё раз/.test(text), `нет кнопки: ${text}`);
+    /* нет долины: видно сразу. Нет земли: когда взяли контракт */
+    for (const art of [/land\/near\.webp/, /rock\/clay\.webp/]) {
+      const p = await player({ route: [art, (r) => r.abort()] });
+      await p.page.goto(URL);
+      if (/rock/.test(art.source)) {
+        await ready(p.page);
+        await click(p.page, 'контракт');
+        await p.page.evaluate(() => document.querySelectorAll('.board .row')[0].click());
+        await click(p.page, 'Принять контракт');
+      }
+      await p.page.waitForSelector('#wait.failed', { timeout: 60000 });
+      const text = await p.page.evaluate(() => document.querySelector('#wait .load').innerText);
+      wrong(!/\[object|undefined/.test(text), `причина непонятна: ${text}`);
+      wrong(/Ещё раз/.test(text), `нет кнопки: ${text}`);
+      await p.context.close();
+    }
+  },
+  async 'контракт взяли раньше, чем приехала земля'() {
+    let free = () => {};
+    const gate = new Promise((r) => (free = r)),
+      p = await player({ route: [/\/rock\//, (r) => gate.then(() => r.continue())] });
+    await open(p.page);
+    wrong((await facts(p.page)).walk, 'долина не открылась без земли');
+    await click(p.page, 'контракт');
+    await p.page.evaluate(() => document.querySelectorAll('.board .row')[0].click());
+    await click(p.page, 'Принять контракт');
+    await p.page.waitForTimeout(400);
+    wrong(
+      await p.page.evaluate(() => !!document.querySelector('#wait:not(.gone)')),
+      'нет заставки',
+    );
+    free();
+    await p.page.waitForFunction(() => !document.querySelector('#wait'), null, { timeout: 60000 });
+    await pass(p.page, 1);
+    const q = await p.page.evaluate(() => ({
+      walk: document.querySelector('#hud').classList.contains('stroll'),
+      parts: game.stage.scene.children.length,
+    }));
+    wrong(!q.walk && q.parts > 7, JSON.stringify(q));
+    wrong(!p.errors.length, p.errors[0]);
     await p.context.close();
   },
   async 'руда не догрузилась, а скважина попала'() {
@@ -259,6 +294,100 @@ const cases = {
           .length,
     );
     wrong(done === 2, `на доске выполнено ${done}, а в записи 2`);
+    await p.context.close();
+  },
+  async 'весь сезон подряд, провал, перезагрузка и свободная разведка'() {
+    const p = await player();
+    await open(p.page);
+    /* ведёт скважину туда, куда велели, и на каждой развилке едет дальше */
+    const drill = async (to) => {
+      await click(p.page, 'Бурить');
+      await p.page.evaluate((to) => {
+        const s = game.session,
+          t = to === 'руда' ? s._cheat().target : { x: 60 + ((s.holes.length * 97) % 500), y: 560 };
+        game.boring.point(t.x, t.y);
+      }, to);
+      const ok = await p.page.evaluate(() => {
+        const b = document.querySelector('#tools .main');
+        if (!b || b.disabled) return false;
+        b.click();
+        return true;
+      });
+      if (!ok) return click(p.page, 'К приборам').then(() => false);
+      for (let i = 0; i < 200; i++) {
+        await pass(p.page, 1);
+        const q = await p.page.evaluate((to) => {
+          if (game.boring.phase === 'off') return 'всё';
+          const list = [...document.querySelectorAll('#tools button')].filter((b) => !b.disabled),
+            b =
+              (to === 'руда' &&
+                list.find((e) =>
+                  /^(Дальше|Насквозь|Закрыть трубой|Ещё|Левее|Правее)/.test(e.textContent),
+                )) ||
+              list.find((e) => e.textContent.startsWith('Поднять'));
+          b?.click();
+          return '';
+        }, to);
+        if (q) return true;
+      }
+      throw new Error('скважина не кончается');
+    };
+    const card = () =>
+      p.page.evaluate(() => document.querySelector('.verdict:not([hidden])')?.innerText ?? '');
+    const done = () =>
+      p.page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{"done":[]}'), JOURNAL);
+    await take(p.page, 0);
+    /* провал: деньги уходят в пустые скважины, контракт остаётся за игроком */
+    for (let i = 0; i < 40; i++) {
+      if (await p.page.evaluate(() => game.session.state !== 'play')) break;
+      if (!(await drill('мимо'))) {
+        await p.page.evaluate(() => {
+          const s = game.session;
+          for (let x = 100; x < s.W; x += 130) s.measure('mag', x);
+        });
+      }
+    }
+    await pass(p.page, 6);
+    await p.page.waitForTimeout(200);
+    await pass(p.page, 3);
+    wrong(/в земле/.test(await card()), `нет карточки провала: ${(await card()).slice(0, 80)}`);
+    wrong((await done()).done.length === 0, 'провал засчитан как выполненный');
+    await click(p.page, 'Другой участок').catch(() => click(p.page, 'участок'));
+    await pass(p.page, 1);
+    let again = true;
+    for (let n = 0; n < 7; n++) {
+      /* после неудачи контракт и так в работе */
+      if (!again) await take(p.page, n < 6 ? n : 0);
+      again = false;
+      if (n === 3) {
+        await open(p.page);
+        wrong(!(await facts(p.page)).walk, 'после перезагрузки контракт пропал');
+      }
+      for (let k = 0; k < 12; k++) {
+        if (await p.page.evaluate(() => game.session.state !== 'play')) break;
+        await drill('руда');
+      }
+      for (let k = 0; k < 20 && !(await card()); k++) {
+        await pass(p.page, 1);
+        await p.page.waitForTimeout(60);
+      }
+      const j = await done(),
+        won = await p.page.evaluate(() => game.session.state);
+      if (won !== 'won') {
+        /* честно не повезло с помехами: тот же контракт на новом участке */
+        await click(p.page, 'участок');
+        await pass(p.page, 1);
+        again = true;
+        n--;
+        continue;
+      }
+      wrong(j.stage === n + 1, `выполнено ${j.stage}, а должно быть ${n + 1}`);
+      wrong(!/NaN|undefined/.test(await card()), 'мусор в карточке');
+      await p.page.evaluate(() => document.querySelector('#tools .main, #tools button').click());
+      await pass(p.page, 1);
+      await p.page.evaluate(() => document.querySelector('.board .x')?.click());
+    }
+    wrong(!p.errors.length, p.errors[0]);
     await p.context.close();
   },
   async 'память за тридцать контрактов'() {
