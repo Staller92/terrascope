@@ -34,11 +34,15 @@ const blank = (): Journal => ({ ...EMPTY, relics: {}, done: [] });
 /* запись старой версии или испорченная: чего нет, то ноль */
 const counts = (q: any) =>
   Object.fromEntries(
-    (['stage', 'streak', 'cash'] as const).map((k) => [
+    (['xp', 'wins', 'tasks', 'stage', 'streak', 'cash'] as const).map((k) => [
       k,
-      Number.isFinite(q[k]) && q[k] > 0 ? Math.floor(q[k]) : 0,
+      Number.isFinite(q[k]) && q[k] > 0 ? Math.min(Math.floor(q[k]), 1e12) : 0,
     ]),
   );
+const trophies = (q: unknown): Journal['relics'] =>
+  q && typeof q === 'object'
+    ? Object.fromEntries(Object.entries(q).filter(([, n]) => Number.isInteger(n) && n > 0))
+    : {};
 /* до 1 января 2027 контракты шли по порядку, и запись хранила только их число: три значит первые три на доске.
    Так же дополняется запись, в которой старая версия игры на другом устройстве засчитала ещё один контракт */
 const settle = (list: unknown, stage: number): Pick<Journal, 'done' | 'stage'> => {
@@ -58,11 +62,20 @@ export const parseJournal = (text: string | null | undefined): Journal | null =>
     const q = JSON.parse(text ?? 'null');
     if (!q || !Number.isFinite(q.xp)) return null;
     const n = counts(q);
-    return { ...EMPTY, ...q, ...n, ...settle(q.done, n.stage), relics: { ...q.relics } };
+    return { ...EMPTY, ...q, ...n, ...settle(q.done, n.stage), relics: trophies(q.relics) };
   } catch {
     return null;
   }
 };
+/* игра открыта ещё в одной вкладке: что выполнено там, выполнено и здесь. Иначе последняя запись стёрла бы чужую */
+export const shareJournal = (j: Journal, done: () => void = () => {}) =>
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    const far = parseJournal(e.newValue);
+    if (!far) return;
+    Object.assign(j, mergeJournals(j, far));
+    done();
+  });
 /* хранилища может не быть или в нём чужая запись: тогда начинаем с чистого листа */
 export const readJournal = (): Journal => {
   try {

@@ -146,8 +146,16 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
   };
 };
 
-/* повторить записанное на свежей сессии. Не сошлось: null, и игрок получит новый участок того же контракта */
+/* повторить записанное на свежей сессии. Не сошлось или запись испорчена: null, и игрок получит новый участок
+   того же контракта */
 export const replayCamp = (s: Session, c: Camp): Back | null => {
+  try {
+    return replay(s, c);
+  } catch {
+    return null;
+  }
+};
+const replay = (s: Session, c: Camp): Back | null => {
   let b: Bore | null = null,
     event: BoreEvent | null = null,
     aims: Point[] = [];

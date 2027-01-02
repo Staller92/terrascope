@@ -11,10 +11,14 @@ const SOLID = ['copper', 'iron', 'gold', 'oil', 'diamond', 'uranium', 'graphite'
 const VEIN = 2.7;
 const art = new Map<string, THREE.Texture>();
 export const loadBodies = async () => {
-  await Promise.all([
-    ...SOLID.map(async (id) => art.set(id, await picture(`ore/${id}`, 'both'))),
-    picture('rock/basalt', 'both').then((t) => art.set('cave', t)),
-  ]);
+  const cave = await picture('rock/basalt', 'both');
+  art.set('cave', cave);
+  /* руда не дошла: в развязке будет тёмный камень вместо неё, но игра дойдёт до конца */
+  await Promise.all(
+    SOLID.map(async (id) =>
+      art.set(id, await picture(`ore/${id}`, 'both').catch(() => art.get(id) ?? cave)),
+    ),
+  );
 };
 
 /* один материал на вид тела. Размер и наклон приходят с вершинами */

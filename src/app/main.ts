@@ -11,6 +11,7 @@ import {
   nextTask,
   parseJournal,
   readJournal,
+  shareJournal,
   writeJournal,
 } from '../meta/journal';
 import { readCamp } from '../meta/camp';
@@ -38,6 +39,7 @@ import { createInspect } from './inspect';
 import { createLoading } from './loading';
 import { createOverlay } from './overlay';
 import { wirePointer } from './pointer';
+import { rescue } from './rescue';
 import { createScreen } from './screen';
 import { createStats } from './stats';
 
@@ -225,6 +227,9 @@ stage.onFrame((dt) => {
   overlay(g.session, g.aimed, g.hover);
 });
 wirePointer(g);
+rescue(canvas, loading.stop, () => g.camp?.flush());
+/* вторая вкладка закрыла контракт: открытая здесь доска это покажет */
+shareJournal(journal, () => g.board.open && g.choose());
 
 await show.load();
 loadCore();

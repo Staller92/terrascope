@@ -49,7 +49,7 @@ export interface Stage {
   /* лупа: квадрат стены шириной wide единиц вокруг точки, заново нарисованный крупно */
   loupe: (x: number, y: number, wide: number, to: HTMLCanvasElement) => void;
   /* сколько работы у видеокарты в последнем кадре: для замеров */
-  stats: () => { calls: number; triangles: number; textures: number };
+  stats: () => { calls: number; triangles: number; textures: number; shapes: number };
 }
 
 export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => {
@@ -316,6 +316,7 @@ export const createStage = async (canvas: HTMLCanvasElement): Promise<Stage> => 
       calls: renderer.info.render.drawCalls,
       triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures,
+      shapes: renderer.info.memory.geometries,
     }),
   };
 };
