@@ -123,9 +123,11 @@ export const createSight = (root: HTMLElement, dock: HTMLElement, onOrder: () =>
             y: by.y + 28 > low ? Math.max(48, Math.min(low, by.y - h - 28)) : by.y + 28,
           });
         else {
-          const right = by.x + 30 + w < innerWidth - 8;
+          /* телефон боком: рядом встаёт карточка породы, подпись чуть отходит от неё */
+          const gap = innerHeight <= 500 ? 38 : 30,
+            right = by.x + gap + w < innerWidth - 8;
           put({
-            x: fit(right ? by.x + 30 : by.x - 30 - w),
+            x: fit(right ? by.x + gap : by.x - gap - w),
             /* посередине шапка пуста: там подпись может подняться до самого верха */
             y: Math.max(
               by.x > (root.classList.contains('tight') ? 300 : 420) && by.x < innerWidth - 420
