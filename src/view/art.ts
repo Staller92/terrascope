@@ -19,6 +19,20 @@ export const ramp = (a: number, b: number, x: Node): Node => {
 const loader = new THREE.TextureLoader();
 const base = import.meta.env.BASE_URL;
 const cache = new Map<string, Promise<THREE.Texture>>();
+/* связь в телефоне рвётся на секунду: прежде чем сдаться, просим картинку ещё дважды */
+const AGAIN = [700, 2200];
+const fetchPicture = async (url: string): Promise<THREE.Texture> => {
+  for (const wait of AGAIN) {
+    try {
+      return await loader.loadAsync(url);
+    } catch {
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  return loader.loadAsync(url).catch(() => {
+    throw new Error('не дошли картинки. Проверь связь и попробуй ещё раз');
+  });
+};
 /* сколько картинок попросили и сколько пришло: по ним идёт полоса загрузки */
 export const pictures = { asked: 0, got: 0, tell: () => {} };
 export const picture = (path: string, wrap: 'both' | 'x' | 'none' = 'none', color = true) => {
@@ -27,7 +41,7 @@ export const picture = (path: string, wrap: 'both' | 'x' | 'none' = 'none', colo
     pictures.asked++;
     cache.set(
       key,
-      loader.loadAsync(`${base}${skin().art[path] ?? path}.webp`).then((t) => {
+      fetchPicture(`${base}${skin().art[path] ?? path}.webp`).then((t) => {
         t.flipY = false; /* верх картинки это v = 0: глубина растёт вниз, как в карте */
         t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.wrapS = wrap === 'none' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
@@ -38,6 +52,8 @@ export const picture = (path: string, wrap: 'both' | 'x' | 'none' = 'none', colo
         return t;
       }),
     );
+    /* не пришла: в следующий раз попросим заново, а не вернём старую неудачу */
+    cache.get(key)!.catch(() => cache.delete(key));
   }
   return cache.get(key)!;
 };

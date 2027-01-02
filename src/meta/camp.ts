@@ -92,6 +92,12 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
       c.begun = true;
       keep();
     };
+  /* спуск пишется раз в FAR. Перед поворотом и подъёмом, и когда окно закрывают, дописываем пройденное до метра:
+     иначе деньги при повторе не сойдутся */
+  const settle = (b: Bore) => {
+    const last = c.deeds[c.deeds.length - 1];
+    if (last?.[0] === 'go') last[1] = b.s;
+  };
   const follow = (b: Bore) => {
     const { go, steer, through, lift } = b;
     b.go = (ds) => {
@@ -105,6 +111,7 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
       return e;
     };
     b.steer = (aims) => {
+      settle(b);
       const r = steer(aims);
       if (r) add(['steer', aims.map((a) => ({ x: a.x, y: a.y }))]);
       return r;
@@ -115,8 +122,9 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
       return r;
     };
     b.lift = () => {
-      const over = b.over,
-        h = lift();
+      const over = b.over;
+      if (!over) settle(b);
+      const h = lift();
       if (!over) add(['lift']);
       return h;
     };
@@ -138,16 +146,23 @@ export const watchCamp = (s: Session, c: Camp, save: (c: Camp | null) => void = 
   return {
     /* окно закрывают: последние метры спуска тоже в записи */
     flush() {
-      const last = c.deeds[c.deeds.length - 1];
-      if (s.state !== 'play' || !s.bore || last?.[0] !== 'go') return;
-      last[1] = s.bore.s;
+      if (s.state !== 'play' || !s.bore) return;
+      settle(s.bore);
       keep();
     },
   };
 };
 
-/* повторить записанное на свежей сессии. Не сошлось: null, и игрок получит новый участок того же контракта */
+/* повторить записанное на свежей сессии. Не сошлось или запись испорчена: null, и игрок получит новый участок
+   того же контракта */
 export const replayCamp = (s: Session, c: Camp): Back | null => {
+  try {
+    return replay(s, c);
+  } catch {
+    return null;
+  }
+};
+const replay = (s: Session, c: Camp): Back | null => {
   let b: Bore | null = null,
     event: BoreEvent | null = null,
     aims: Point[] = [];

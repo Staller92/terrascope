@@ -16,6 +16,20 @@ export const createLoading = () => {
   };
   to(CODE);
   pictures.tell = () => to(CODE + (DRAWN - CODE) * (pictures.got / Math.max(1, pictures.asked)));
+  /* дальше никак: заставка возвращается со словами и кнопкой */
+  const stop = (why: string) => {
+    if (!wait || !text) return;
+    wait.classList.remove('gone');
+    wait.classList.add('failed');
+    text.textContent = why;
+    if (!wait.querySelector('button')) {
+      const again = document.createElement('button');
+      again.textContent = 'Ещё раз';
+      again.onclick = () => location.reload();
+      text.after(again);
+    }
+    document.body.append(wait);
+  };
   return {
     /* участок нарисован: заставка растворяется, а игра под ней уже слушается */
     done() {
@@ -23,13 +37,13 @@ export const createLoading = () => {
       to(1);
       if (!wait) return;
       wait.classList.add('gone');
-      setTimeout(() => wait.remove(), 700);
+      setTimeout(() => wait.classList.contains('gone') && wait.remove(), 700);
     },
     /* игра не запустилась: игрок видит причину, а не вечную полосу */
     fail(e: unknown) {
-      if (!e || !wait?.isConnected || wait.classList.contains('gone') || !text) return;
-      wait.classList.add('failed');
-      text.textContent = `Игра не запустилась: ${e instanceof Error ? e.message : String(e)}`;
+      if (!e || !wait?.isConnected || wait.classList.contains('gone')) return;
+      stop(`Игра не запустилась: ${e instanceof Error ? e.message : 'попробуй ещё раз'}`);
     },
+    stop,
   };
 };

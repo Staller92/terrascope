@@ -107,6 +107,17 @@
 .failed .load span {
   display: none;
 }
+.load button {
+  margin-top: 16px;
+  padding: 13px 34px;
+  border: 0;
+  border-radius: 12px;
+  background: #d39a57;
+  color: #1c130b;
+  font: 600 16px/1.2 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
 
 /* ── приветствие: живая долина ── */
 .hello {
