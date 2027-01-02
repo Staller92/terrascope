@@ -54,10 +54,10 @@ export const drillNoise = (power: number, hard: number, warm: number) => {
   const t = q.ac.currentTime,
     to = (p: AudioParam, v: number, k = 0.09) => p.setTargetAtTime(v, t, k);
   to(hum.a.gain, 0.075 * power, power ? 0.09 : 0.03);
-  to(hum.b.gain, (0.1 + 0.12 * hard) * power, power ? 0.09 : 0.03);
+  to(hum.b.gain, (0.08 + 0.15 * hard) * power, power ? 0.09 : 0.03);
   to(hum.c.gain, 0.05 * power * warm, power ? 0.2 : 0.03);
   to(hum.low.frequency, 38 + 22 * hard);
-  to(hum.grit.frequency, 240 + 1100 * hard);
+  to(hum.grit.frequency, 200 + 1250 * hard, 0.22);
   to(hum.rise.frequency, 170 + 330 * warm, 0.3);
 };
 const CHORD: Record<OreId, number[]> = {
@@ -76,6 +76,16 @@ export const sting = {
   joint() {
     tone(1250, 0.12, 0.06, 'triangle', 840);
     hiss(0.05, 0.12, 2600, 3);
+  },
+  /* новая порода помягче: глухой толчок и шорох */
+  layer() {
+    tone(92, 0.24, 0.26, 'sine', 54);
+    hiss(0.3, 0.14, 480, 0.9, 0, 220);
+  },
+  /* порода покрепче: зубья зацепились и заскрипели */
+  crust() {
+    tone(120, 0.3, 0.32, 'square', 58);
+    hiss(0.42, 0.24, 1500, 1.6, 0, 700);
   },
   ping(v: number) {
     for (const t of [0, 0.34]) tone(700 + 500 * v, 0.55, 0.16, 'sine', 690 + 500 * v, t);

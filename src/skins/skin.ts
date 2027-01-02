@@ -56,6 +56,8 @@ export interface Skin {
   mark: Record<string, { risk: string; check: string }>;
   /* остальные слова на экране */
   word: Record<string, string>;
+  /* ориентиры долины для локатора. at: место на слое land/mid, от 0 до 1 */
+  places: Record<string, { name: string; at: number }>;
   icon: Record<string, string>;
   sound: PerTool<() => void>;
   /* цвет вкраплений и искр руды */

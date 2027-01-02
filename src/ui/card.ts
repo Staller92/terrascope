@@ -69,7 +69,7 @@ export const createCards = (
       pic.src = `${import.meta.env.BASE_URL}${skin().art[file] ?? file}.webp`;
       pic.alt = ORES[c.m as OreId].n;
       pic.title = ORES[c.m as OreId].n;
-      if (i >= journal.stage) pic.className = 'none';
+      if (!journal.done.includes(i)) pic.className = 'none';
       row.append(pic);
     });
     return row;
@@ -172,9 +172,9 @@ export const createCards = (
         el(
           'b',
           '',
-          journal.stage >= SEASON.length
+          journal.done.length >= SEASON.length
             ? word().free
-            : `${word().contract} ${journal.stage + 1} из ${SEASON.length}`,
+            : `${word().closed}о ${journal.done.length} из ${SEASON.length}`,
         ),
         ores(),
       );

@@ -514,7 +514,7 @@ body {
   visibility: hidden;
 }
 /* пока открыт контракт, прицел и подсказки его не перебивают */
-#hud:has(.brief:not([hidden])) :is(.note, .spot, .cursor, .ghost, .say, .scale) {
+#hud:has(:is(.brief, .board):not([hidden])) :is(.note, .spot, .cursor, .ghost, .say, .scale) {
   visibility: hidden;
 }
 .card {

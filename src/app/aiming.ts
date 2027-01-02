@@ -39,7 +39,6 @@ export const createAiming = (g: Game) => {
     if (!o || o.off || !g.aimed) return;
     const r = g.session.measure(g.tool as ToolId, g.aimed.x);
     if (!r) return;
-    g.brief.accept();
     g.track('survey', {
       stage: g.task,
       ore: g.session.mineral,
@@ -56,7 +55,10 @@ export const createAiming = (g: Game) => {
     const done = show.read(r);
     g.aim();
     g.draw();
+    const here = g.session;
     void done.then(() => {
+      /* контракт сменили посреди съёмки: её ответ больше не нужен */
+      if (g.session !== here) return;
       /* прибор отработал и отложен: дальше снова осмотр, ответ остаётся на графике.
          Пока шла съёмка, игрок мог взять другой прибор: тогда его урок важнее */
       if (g.tool === r.id || (!g.tool && !g.hud.look.open)) {

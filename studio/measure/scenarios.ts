@@ -47,14 +47,16 @@ export const SCENARIOS: Test[] = [
         f = await facts(p),
         head = p.locator('#hud .task'),
         card = p.locator('.brief');
-      /* задание ждёт в кнопке и само не открывается */
-      must(/Контракты/.test(await head.innerText()), 'нет кнопки «Контракты»');
-      must(!(await card.isVisible()), 'контракт открылся сам');
+      must(/Найди/.test(await head.innerText()), 'в шапке нет контракта, который в работе');
+      must(!(await card.isVisible()), 'условия открылись сами');
       await head.click();
       const terms = await card.innerText();
-      must(/Найди/.test(terms) && /\$/.test(terms), `в контракте нет цели или бюджета: ${terms}`);
+      must(/Найди/.test(terms) && /\$/.test(terms), `в условиях нет цели или бюджета: ${terms}`);
+      must(
+        await card.locator('.guide').evaluate((e) => (e as HTMLDetailsElement).open),
+        'у контракта в работе справочник свёрнут',
+      );
       await card.locator('.go').click();
-      must(/Найди/.test(await head.innerText()), 'принятый контракт не встал в шапку');
       must(
         f.money > 0 && f.state === 'play' && !f.readings.length,
         'задача началась не с чистого листа',
@@ -74,27 +76,101 @@ export const SCENARIOS: Test[] = [
   },
   {
     id: 'hello',
-    name: 'Новичка встречает долина, вернувшийся сразу в экспедиции',
+    name: 'Доска: выбрал сам, сменил с подтверждением, вернулся в ту же экспедицию',
     async run(d) {
       const p = await d.open('', DESK),
-        hello = p.locator('.hello');
-      must(await hello.isVisible(), 'новичка никто не встретил');
-      must(!(await p.locator('.brief').isVisible()), 'контракт открылся сам');
-      await hello.getByText('Начать экспедицию').click();
-      await p.locator('.brief .go').click();
-      await p.evaluate(() => (window as any).game.session.measure('mag', 1500));
-      const now = () =>
+        hello = p.locator('.hello'),
+        board = p.locator('.board'),
+        card = p.locator('.brief'),
+        now = () =>
           p.evaluate(() => {
             const s = (window as any).game.session;
-            return JSON.stringify([s.seed, s.money, s.readings.length]);
-          }),
-        was = await now();
+            return JSON.stringify([s.mineral, s.seed, s.money, s.readings.length]);
+          });
+      must(await hello.isVisible(), 'новичка никто не встретил');
+      must(!(await board.isVisible()) && !(await card.isVisible()), 'что-то открылось само');
+      await hello.getByText('Выбрать контракт').click();
+      must((await board.locator('.row').count()) === 6, 'на доске не шесть контрактов');
+      must(
+        /железо/.test(await board.locator('.best').innerText()),
+        'новичку не посоветовали железо',
+      );
+      await board.locator('.row', { hasText: 'нефть' }).click();
+      await card.locator('.go').click();
+      must(!(await board.isVisible()) && !(await card.isVisible()), 'доска не закрылась');
+      must(/^\["oil"/.test(await now()), `выбрал нефть, а досталось ${await now()}`);
+      await p.evaluate(() => (window as any).game.session.measure('cur', 1500));
+      const was = await now();
+      await p.locator('#hud .task').click();
+      await card.getByText('Все контракты').click();
+      await board.locator('.row', { hasText: 'золото' }).click();
+      await card.locator('.go').click();
+      must((await now()) === was, 'участок сменился без подтверждения');
+      await card.getByText('Остаться на участке').click();
+      must((await now()) === was, 'остался, а участок другой');
       await p.reload();
       await p.waitForSelector('html[data-ready]', { timeout: 120000 });
       must((await now()) === was, `экспедиция не продолжилась: ${was} и ${await now()}`);
-      must(!(await hello.isVisible()), 'приветствие показали второй раз');
-      must(!(await p.locator('.brief').isVisible()), 'контракт открылся сам');
-      return 'участок, деньги и замер на месте';
+      must(!(await hello.isVisible()) && !(await board.isVisible()), 'вернувшегося задержали');
+      return 'выбор, подтверждение и возвращение на месте';
+    },
+  },
+  {
+    id: 'moved',
+    name: 'Старые сохранения переходят на доску',
+    async run(d) {
+      const p = await d.open('', DESK);
+      const load = async (journal: object, camp: object | null) => {
+        await p.evaluate(
+          ([j, c]) => {
+            localStorage.setItem('terrascope.journal', j!);
+            if (c) localStorage.setItem('terrascope.camp', c);
+            else localStorage.removeItem('terrascope.camp');
+          },
+          [JSON.stringify(journal), camp && JSON.stringify(camp)],
+        );
+        /* уходя, страница дописывает свою экспедицию: открываем чистую вкладку того же сайта */
+        await p.goto('about:blank');
+      };
+      const url = p.url(),
+        board = p.locator('.board'),
+        open = async () => {
+          await p.goto(url);
+          await p.waitForSelector('html[data-ready]', { timeout: 120000 });
+        },
+        old = { xp: 21, wins: 5, tasks: 8, relics: { tooth: 2 }, streak: 0, cash: 9100 };
+      /* прошёл три по порядку, экспедиции нет */
+      await load({ ...old, stage: 3 }, null);
+      await open();
+      await p.locator('.hello .go').click();
+      must((await board.locator('.done').count()) === 3, 'три пройденных контракта не отмечены');
+      must(/3 \/ 6/.test(await board.innerText()), 'счёт на доске не сошёлся');
+      must(/9\s100/.test(await board.innerText()), 'счёт экспедиции потерялся');
+      /* был посреди четвёртого: сразу к нему */
+      const money = 6000;
+      await load(
+        { ...old, stage: 3 },
+        { rules: 1, seed: 77, ore: 'gold', stage: 3, streak: 0, begun: true, deeds: [], money },
+      );
+      await open();
+      const now = await p.evaluate(() => {
+        const s = (window as any).game.session;
+        return `${s.mineral} ${s.seed} ${s.money}`;
+      });
+      must(now === `gold 77 ${money}`, `начатый контракт не продолжился: ${now}`);
+      /* закрыл сезон: на доске появляется свободная разведка */
+      await load({ ...old, stage: 9 }, null);
+      await open();
+      await p.locator('.hello .go').click();
+      must((await board.locator('.done').count()) === 6, 'сезон не отмечен целиком');
+      must(
+        /Свободная разведка/.test(await board.locator('.row').first().innerText()),
+        'нет свободной разведки',
+      );
+      await board.locator('.row').first().click();
+      await p.locator('.brief .go').click();
+      must(!(await board.isVisible()), 'свободная разведка не началась');
+      return 'три по порядку, начатый четвёртый и закрытый сезон';
     },
   },
   {
@@ -342,7 +418,13 @@ export const SCENARIOS: Test[] = [
         () => JSON.parse(localStorage.getItem('terrascope.journal') ?? '{}').xp,
       );
       must(xp > 0, 'опыт не записан');
-      await press(p, '(Новый участок|Следующий контракт|Свободная разведка)');
+      await press(p, 'К контрактам');
+      const done = p.locator('.board .done');
+      must((await done.count()) === 1, 'на доске отмечен не один контракт');
+      /* адрес проверки просит третий контракт с медью: отметка должна стоять у третьей строки */
+      must(/нефть/.test(await done.innerText()), `отмечен не тот: ${await done.innerText()}`);
+      await p.locator('.board .row', { hasText: 'железо' }).click();
+      await p.locator('.brief .go').click();
       await run(p, 0.5);
       must((await facts(p)).state === 'play', 'новый участок не начался');
       await p.context().close();

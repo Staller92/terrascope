@@ -4,7 +4,8 @@ import type { Session, ToolId } from '../core/types';
 import type { Journal } from '../meta/journal';
 import type { Camp, watchCamp } from '../meta/camp';
 import type { createAbout } from '../ui/about';
-import type { createBrief } from '../ui/brief';
+import type { createBoard } from '../ui/board';
+import type { createBrief, Terms } from '../ui/brief';
 import type { createHello } from '../ui/hello';
 import type { createCards } from '../ui/card';
 import type { createHud, HudState, Say } from '../ui/hud';
@@ -40,8 +41,8 @@ export interface Game {
   told: boolean;
   /* сколько места внизу заняли сами кнопки: от этого зависит, до какой высоты можно раскрыть графики */
   buttons: number | undefined;
-  /* на прогулке уже были */
-  strolled: boolean;
+  /* есть ли контракт в работе. Нет: игрок в долине, приборов и денег ещё нет */
+  active: boolean;
   /* двойное нажатие на кнопку: второе попадает уже на землю, его пропускаем до этого времени */
   hush: number;
   /* высота панели в начале жеста и та, что сейчас под пальцем */
@@ -60,6 +61,7 @@ export interface Game {
   journal: Journal;
   hud: ReturnType<typeof createHud>;
   brief: ReturnType<typeof createBrief>;
+  board: ReturnType<typeof createBoard>;
   hello: ReturnType<typeof createHello>;
   about: ReturnType<typeof createAbout>;
   /* запись экспедиции. keep: вести ли её */
@@ -79,10 +81,17 @@ export interface Game {
   start: (saved?: Camp | null) => void;
   /* первая подсказка на участке */
   greet: () => void;
-  /* встретить новичка: живая долина, имя игры и кнопка */
+  /* живая долина, имя игры и кнопка «Выбрать контракт» */
   welcome: () => void;
-  /* начать первую экспедицию: из долины к работе, контракт открыт */
-  embark: () => void;
+  /* доска контрактов */
+  choose: () => void;
+  /* условия контракта и справочник. Без номера: того, что в работе */
+  conditions: (task?: number) => void;
+  terms: (task: number) => Terms;
+  /* взять контракт: новый участок и первая подсказка */
+  take: (task: number) => void;
+  /* контракта в работе нет: в долину */
+  rest: () => void;
   /* с какого прибора начать в самом первом контракте */
   first: () => ToolId | null;
   /* «Контракт 2 из 6», после сезона «Свободная разведка» */

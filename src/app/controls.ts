@@ -11,7 +11,7 @@ import { KIT, panelOf, type Choice } from './state';
 import { summaryOf } from './summary';
 
 export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
-  const { stage, show, journal, pinned } = g;
+  const { stage, show, journal } = g;
   g.resize = (to: Size) => {
     if (to === g.size) return;
     g.size = to;
@@ -20,6 +20,8 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
   };
   /* двойное нажатие на долину: ни кнопок, ни разреза, только природа и то, что лежит на земле */
   g.stroll = (v) => {
+    /* без контракта возвращаться не к чему: выход из долины один, к доске */
+    if (!v && !g.active) return g.choose();
     if (v === g.hud.walk.on && !g.hello.on) return;
     g.hello.show(false);
     if (v && (g.boring.phase !== 'off' || g.session.state !== 'play' || show.working())) return;
@@ -27,9 +29,10 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
     g.message = '';
     g.hud.look.show(null);
     g.brief.close();
-    g.hud.walk.show(v);
-    g.strolled = true;
+    g.hud.walk.show(v, g.active ? skin().word.work : skin().word.begin);
     show.stroll(v, g.hud.walk.height);
+    /* куда здесь можно дойти: водопад, река, озеро */
+    if (v) g.hud.locator.wake(3200);
     g.aim();
     g.draw();
     g.fit();
@@ -48,14 +51,10 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       wake();
       tick();
       if (id === 'next') {
-        /* выполнен: журнал выдаёт следующий. Сорван: тот же контракт на новом участке */
-        g.task = pinned === null ? journal.stage : g.task + 1;
-        const won = g.session.state === 'won';
-        g.start();
-        /* следующий контракт игрок попросил сам: его и показываем */
-        if (won) g.brief.show();
-        else g.greet();
-        return g.draw();
+        /* сорван: тот же контракт на новом участке. Выполнен: назад к доске, следующий игрок выберет сам */
+        if (g.session.state !== 'won') return g.take(g.task);
+        g.rest();
+        return g.choose();
       }
       /* графики были раскрыты, приборы сложены: возвращаем и то и другое. Бурить тоже надо видя землю */
       if (id === 'up') return g.resize('mid');
@@ -68,6 +67,7 @@ export const createControls = (g: Game): Parameters<typeof createHud>[1] => {
       }
       if (g.boring.phase !== 'off') return g.boring.press(id);
       g.brief.close();
+      g.board.close();
       g.hud.look.show(null);
       g.tool = g.tool === id ? null : (id as Choice);
       g.message =

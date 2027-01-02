@@ -42,11 +42,11 @@ test('экспедиция продолжается с того же места,
     let b: Bore | null = null;
     /* сверяемся после каждого дела: именно тогда игру и могут закрыть */
     const check = () => {
-      if (!saved) return;
+      if (!saved || s.state !== 'play') return;
       const q = fresh(n, stage),
         back = replayCamp(q, saved);
       expect(back, `участок ${n}`).not.toBeNull();
-      expect(seen(q, back!.bore)).toBe(seen(s, b));
+      expect(seen(q, back!.bore) === seen(s, b), `участок ${n}`).toBe(true);
       whole++;
       if (back!.bore) mid++;
       if (back!.bore?.stuck) stuck++;
@@ -83,4 +83,15 @@ test('чужая, битая и старая запись не открывае�
     expect(parseCamp(t)).toBeNull();
   const c = { ...newCamp({ seed: 5, ore: 'iron', stage: 0, streak: 0 }), money: 1 };
   expect(replayCamp(fresh(5, 0), c)).toBeNull();
+});
+test('контракт сорван: он остаётся в работе, а участок и деньги новые', () => {
+  const s = fresh(7, 1),
+    kept: (Camp | null)[] = [];
+  watchCamp(s, newCamp({ seed: 7, ore: s.mineral, stage: 1, streak: 0 }), (c) =>
+    kept.push(c && parseCamp(JSON.stringify(c))),
+  );
+  while (s.state === 'play') s.measure('snd', 1500);
+  const c = kept.at(-1)!;
+  expect([c.stage, c.begun, c.deeds, c.money]).toEqual([1, true, [], s.cfg.money.budget]);
+  expect(replayCamp(fresh(c.seed, 1), c)).toMatchObject({ bore: null });
 });

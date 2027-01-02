@@ -39,6 +39,8 @@ export interface Deps {
   verdict: (v: Verdict) => void;
   /* как называется контракт, который сейчас идёт */
   contract: () => string;
+  /* номер этого контракта на доске */
+  task: () => number;
   /* анонимный счёт событий: скважина и итог контракта */
   track?: (event: string, data?: Record<string, string | number | boolean>) => void;
 }
@@ -60,6 +62,8 @@ export const newRun = () => ({
   pace: 0,
   tall: 300,
   tubes: 0,
+  /* в какой породе сейчас долото. -1: ещё не начали */
+  bed: -1,
   warm: 0,
   title: '',
   /* самое богатое место керна, вместе с брошенными стволами */

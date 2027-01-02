@@ -1,11 +1,14 @@
-/* ═══ КОНТРАКТЫ ═══ сезон: шесть контрактов, по одному на ископаемое, от простого к трудному.
+/* ═══ КОНТРАКТЫ ═══ сезон: доска из шести контрактов, по одному на ископаемое. Порядок выбирает игрок.
    Заказчик даёт денег по глубине цели: до гранита бурить дороже, чем до дна песчаника.
    После сезона идёт свободная разведка: сложность растёт вместе с серией находок */
 
 import type { Config, OreId } from '../core/types';
 
+/* сложность словами автора: её видно на доске */
+export type Level = 'start' | 'easy' | 'mid' | 'hard';
 export interface Contract {
   m: OreId;
+  level: Level;
   budget: number;
   c: Partial<Config['map']>;
 }
@@ -28,20 +31,22 @@ export const BUDGET: Record<OreId, number> = {
 };
 const EASY = { guardMin: 0, guardMax: 0, decoys: 0, strays: 0, falseSigns: 0 };
 export const SEASON: Contract[] = [
-  { m: 'iron', budget: BUDGET.iron, c: { ...EASY, size: 1.35 } },
-  { m: 'copper', budget: BUDGET.copper, c: { ...EASY, size: 1.35, decoys: 1 } },
+  { m: 'iron', level: 'start', budget: BUDGET.iron, c: { ...EASY, size: 1.35 } },
+  { m: 'copper', level: 'easy', budget: BUDGET.copper, c: { ...EASY, size: 1.35, decoys: 1 } },
   {
     m: 'oil',
+    level: 'mid',
     budget: BUDGET.oil,
     c: { ...EASY, size: 1.25, guardMin: 1, guardMax: 1, decoys: 1, strays: 1 },
   },
   {
     m: 'gold',
+    level: 'mid',
     budget: BUDGET.gold,
     c: { size: 1.2, guardMin: 0, guardMax: 1, decoys: 1, strays: 1, falseSigns: 1 },
   },
-  { m: 'uranium', budget: BUDGET.uranium, c: levelForStreak(1) },
-  { m: 'diamond', budget: BUDGET.diamond, c: levelForStreak(2) },
+  { m: 'uranium', level: 'hard', budget: BUDGET.uranium, c: levelForStreak(1) },
+  { m: 'diamond', level: 'hard', budget: BUDGET.diamond, c: levelForStreak(2) },
 ];
 /* прежнее имя первых задач: им пользуются проверки */
 export const FIRST_TASKS = SEASON;
@@ -49,5 +54,5 @@ export const FIRST_TASKS = SEASON;
 export const contractAt = (stage: number, streak: number): Contract => {
   if (stage < SEASON.length) return SEASON[stage];
   const m = SEASON[stage % SEASON.length].m;
-  return { m, budget: BUDGET[m], c: levelForStreak(2 + streak) };
+  return { m, level: 'hard', budget: BUDGET[m], c: levelForStreak(2 + streak) };
 };

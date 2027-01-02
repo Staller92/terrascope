@@ -18,6 +18,8 @@ export const buzz = (pulse: number | number[], kind = '') => {
 /* толчок на каждое событие буровой. Ключ тот же, что у звука в `sting` */
 export const PULSE: Record<string, number | number[]> = {
   hard: [30, 40, 30],
+  layer: 12,
+  crust: 26,
   water: 45,
   fall: [20, 30, 70],
   dud: 25,
